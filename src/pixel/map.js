@@ -55,7 +55,10 @@ export function buildMap() {
     objects.push({ kind: 'house', x: yd.x + 2, y: hy, w: 5, d: 3, face: yd.side === 'n' ? 's' : 'n', id: yd.id });
     objects.push({ kind: 'jeongnang', x: gx + 1, y: gy + 0.5, poles: yd.id === 'sundeok' ? 3 : yd.id === 'okja' ? 1 : 0 });
     const jx = yd.x + 7, jy = yd.side === 'n' ? yd.y + 5 : yd.y + 1.6;
-    objects.push({ kind: 'jars', x: jx + 0.2, y: jy + 0.4 });
+    if (yd.id === 'h3') { // 갈옷 옷방: persimmon-dyed cloth drying on a line, a shop sign by the gate
+      objects.push({ kind: 'clothesline', x: yd.x + 5.6, y: yd.y + 4.4 });
+      objects.push({ kind: 'shopsign', x: gx - 0.5, y: gy + 1.4 });
+    } else objects.push({ kind: 'jars', x: jx + 0.2, y: jy + 0.4 });
     objects.push({ kind: 'camellia', x: yd.x + 1.6, y: yd.side === 'n' ? yd.y + 5.2 : yd.y + 1.8, big: false });
     if (yd.id === 'sundeok') objects.push({ kind: 'heobeok', x: yd.x + 3.3, y: yd.y + 2.4 });
     yd.gate = { x: gx + 1, y: gy };

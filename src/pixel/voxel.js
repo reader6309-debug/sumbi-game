@@ -11,7 +11,7 @@ export class Vox {
   del(x, y, z) { this.m.delete(this.key(x | 0, y | 0, z | 0)); }
   has(x, y, z) { return this.m.has(this.key(x, y, z)); }
   get(x, y, z) { return this.m.get(this.key(x, y, z)); }
-  box(x0, y0, z0, x1, y1, z1, c) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) this.set(x, y, z, typeof c === 'function' ? c(x, y, z) : c); return this; }
+  box(x0, y0, z0, x1, y1, z1, c) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const col = typeof c === 'function' ? c(x, y, z) : c; if (col != null) this.set(x, y, z, col); } return this; }
   ball(cx, cy, cz, rx, ry, rz, c, test) {
     for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
       const d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + ((z + 0.5 - cz) / rz) ** 2;

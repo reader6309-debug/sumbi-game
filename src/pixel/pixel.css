@@ -64,3 +64,24 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 30px rgba(200, 40, 60, .55); }
 #hurt.on { animation: hurt .5s ease-out; }
 @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 옷장 / 옷방 */
+#closet { position: fixed; right: 18px; top: 90px; width: 300px; padding: 14px 16px 12px; font: 15px 'Galmuri11';
+  background: #fbf8ef; border: 4px solid #4a5a78; border-radius: 10px; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #b8c6d8, 0 6px 0 rgba(0,0,0,.25); }
+#closet.shop { border-color: #7a4720; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #e0c8a8, 0 6px 0 rgba(0,0,0,.25); }
+#closet.hide { display: none; }
+#closet > b { display: block; color: #3f7d8c; font-size: 17px; }
+#closet.shop > b { color: #9a5a2a; }
+#closet .don { position: absolute; right: 16px; top: 14px; font: 12px 'Galmuri9'; color: #6a7a90; }
+#closet .don strong { font: 700 16px 'Galmuri11'; color: #2a3a58; margin-left: 4px; }
+#closet .tabs { display: flex; gap: 4px; margin: 10px 0 8px; flex-wrap: wrap; }
+#closet .tabs span { padding: 2px 8px; font: 12px 'Galmuri9'; border-radius: 5px; background: #e8eef4; color: #6a7a90; }
+#closet .tabs span.on { background: #3f7d8c; color: #fff; }
+#closet.shop .tabs span.on { background: #9a5a2a; }
+#closet .list div { position: relative; padding: 4px 0; }
+#closet .list div.on { color: #d0503a; }
+#closet .list span { position: absolute; right: 0; font: 12px 'Galmuri9'; color: #2a3a58; top: 6px; }
+#closet .list span.have { color: #3f8a6a; } #closet .list span.poor { color: #b0b0b8; }
+#closet .list em { font-style: normal; font: 11px 'Galmuri9'; color: #8a9ab0; margin-left: 6px; }
+#closet .list .empty { color: #9aa8b8; font-size: 13px; }
+#closet small { display: block; margin-top: 10px; font: 11px 'Galmuri9'; color: #6a7a90; }

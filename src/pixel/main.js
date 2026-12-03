@@ -13,6 +13,7 @@ import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
 import { createCombat } from './combat.js';
+import { createWardrobe, lookFrom } from './wardrobe.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -50,17 +51,9 @@ const LOOKS = {
   okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x9a3542, head: 'hood', acc: ['tewak'] },
   sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0x22304a, bottom: 0x22304a, shoe: 0x22304a, accent: 0xe8742c, head: 'hood', acc: ['tewak', 'bitchang'] },
   old: { skin: 0xb98262, hair: 0xf1ece0, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xb98262, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] },
+  otjip: { skin: 0xc89070, hair: 0x3a3030, top: 0xb06a32, bottom: 0x8c5428, shoe: 0x3a2e26, accent: 0x7a4720, head: 'scarf', acc: ['cloth'] },
   samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0x2a2420, accent: 0x3c4a5d, head: 'cap', acc: ['carrot'] },
 };
-// the player's wardrobe (옷 바꾸기)
-const OUTFITS = [
-  { name: '육지 패딩', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0x2c3f66, bottom: 0x4a5a78, shoe: 0xf0ece0, accent: 0xe0aa3a, head: 'hair', acc: ['pack'] } },
-  { name: '갈옷', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0xb06a32, bottom: 0x8c5428, shoe: 0x3a2e26, accent: 0x7a4720, head: 'hair', acc: [] } },
-  { name: '해녀 고무옷', look: { skin: 0xf0c8a6, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x2f8a8a, head: 'hood', acc: ['tewak'] } },
-  { name: '감귤 후드', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0xf28a1a, bottom: 0x3c4a63, shoe: 0xf0ece0, accent: 0xffd27a, head: 'hair', acc: ['gyul', 'pack'] } },
-  { name: '무명 물옷', look: { skin: 0xf0c8a6, hair: 0xf4f0e6, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xf0c8a6, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] } },
-];
-let outfit = params.has('outfit') ? +params.get('outfit') : (saved.outfit ?? 0);
 class Actor {
   constructor(look, tx, ty, dir = 'down') {
     this.group = new THREE.Group();
@@ -89,13 +82,14 @@ class Actor {
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const player = new Actor(OUTFITS[outfit].look, ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
+const player = new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
 const bs = shoreRow(20);
 const npcs = !VILLAGE ? [] : [
   { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
   { id: 'sang', name: '복순 · 상군 해녀', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
   { id: 'old', name: '할망 해녀', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
   { id: 'samchon', name: '마을 삼촌', actor: new Actor(LOOKS.samchon, 25, 20, 'down') },
+  { id: 'otjip', name: '갈옷 옷방 삼춘', actor: new Actor(LOOKS.otjip, 35, 18, 'down') },
 ];
 
 // ---------------- collectibles & things to look at
@@ -145,6 +139,10 @@ const SCRIPT = {
     ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많이 있으니, 주워 봐.']]),
   sang: () => [['물에 들젠 허믄 숨부터 잘 쉬어사 혼다.', '물에 들어가려면 숨부터 잘 쉬어야 해.'], ['숨비소리 들어봐시냐? 휘이— 허는 거.', '숨비소리 들어 봤니? 휘이— 하는 거.']],
   old: () => [['나 젊을 땐 무명 물옷 입엉 물질 해서.', '나 젊을 땐 무명 물옷 입고 물질 했어.'], ['순덕이는 나보다 숨이 질었주.', '순덕이는 나보다 숨이 길었지.']],
+  otjip: () => (talked.otjip ? [['또 완? 골라 보라.', '또 왔니? 골라 보렴.']] : [
+    ['어서 옵서. 갈옷 옷방이우다.', '어서 오세요. 갈옷 옷방이에요.'],
+    ['풋감 즙으로 물들영 햇볕에 말리믄 이추룩 고운 갈색이 나주.', '덜 익은 감 즙으로 물들여 햇볕에 말리면 이렇게 고운 갈색이 나지.'],
+    ['돈 어시믄 보말이영 구쟁기 가졍 오라. 검은 숨 조각도 받으키여.', '돈이 없으면 보말이랑 소라를 가져와. 검은 숨 조각도 받을게.']]),
   samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불 켜지는 걸 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
     ['혼저 옵서예. 이디가 숨비마을이우다.', '어서 오세요. 여기가 숨비마을이에요.'],
     ['이 폭낭은 마을 지켜주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년을 여기 서 있었어.'],
@@ -157,7 +155,7 @@ function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who
 function nextLine() { if (!dq) return; di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
 function toast(t, s = '') { const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 function hud() {
-  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
+  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0], ['돌전', bag.don ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
 }
 hud();
 
@@ -179,7 +177,7 @@ const shakeV = { a: 0 };
 const combat = createCombat({
   scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
   enemySpots: enemySpots(), fireShrine: map.fireShrine,
-  busy: () => !!dq || wardrobeOpen || sleeping,
+  busy: () => !!dq || closet.isOpen() || sleeping,
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -193,6 +191,13 @@ const combat = createCombat({
     }, 1900);
   },
 });
+const closet = createWardrobe({
+  $, bag, hud, toast,
+  preview: (look) => { player.setLook(look); combat.attachBitchang(); },
+  onClose: () => {},
+}, saved);
+if (params.has('don')) bag.don = +params.get('don');
+hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
@@ -209,31 +214,19 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); if (wardrobeOpen) closeWardrobe(true); else act(); }
-  if (e.code === 'KeyV' && !dq) { wardrobeOpen ? closeWardrobe(false) : openWardrobe(); }
-  if (!e.repeat && !dq && !wardrobeOpen && !sleeping) {
+  if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
+  if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
+  if (e.code === 'KeyV' && !dq && !e.repeat) closet.open('closet');
+  if (!e.repeat && !dq && !sleeping) {
     if (e.code === 'KeyX') combat.attack();
     if (e.code === 'KeyC') combat.useSkill();
     if (e.code === 'KeyQ') combat.cycleSkill();
   }
-  if (wardrobeOpen && (e.code === 'ArrowDown' || e.code === 'KeyS')) { wsel = (wsel + 1) % OUTFITS.length; drawWardrobe(); }
-  if (wardrobeOpen && (e.code === 'ArrowUp' || e.code === 'KeyW')) { wsel = (wsel + OUTFITS.length - 1) % OUTFITS.length; drawWardrobe(); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 $('#dlg').addEventListener('click', nextLine);
-let wardrobeOpen = false, wsel = 0;
-function drawWardrobe() {
-  $('#wardrobe').innerHTML = '<b>옷 바꾸기</b>' + OUTFITS.map((o, i) => `<div class="${i === wsel ? 'on' : ''}">${i === wsel ? '▶ ' : '　'}${o.name}${i === outfit ? ' ·입는 중' : ''}</div>`).join('') + '<small>↑↓ 고르기 · E 입기 · V 닫기</small>';
-  player.setLook(OUTFITS[wsel].look); combat.attachBitchang(); // preview on the character
-}
-function openWardrobe() { wardrobeOpen = true; wsel = outfit; $('#wardrobe').classList.remove('hide'); drawWardrobe(); }
-function closeWardrobe(confirm) {
-  wardrobeOpen = false; $('#wardrobe').classList.add('hide');
-  if (confirm) { outfit = wsel; toast(`${OUTFITS[outfit].name}(으)로 갈아입었다.`); }
-  player.setLook(OUTFITS[outfit].look); combat.attachBitchang();
-}
 function heldDir() {
-  if (wardrobeOpen) return null;
+  if (closet.isOpen()) return null;
   if (keys.ArrowUp || keys.KeyW) return 'up'; if (keys.ArrowDown || keys.KeyS) return 'down';
   if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
   return null;
@@ -259,7 +252,7 @@ function act() {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
     talkingTo = npc;
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; });
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop'); });
     return;
   }
   if (combat.tryAct(fx, fy)) return;
@@ -309,7 +302,7 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true; $('#fade').classList.add('on');
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, outfit, hours, sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   setTimeout(() => { location.href = location.pathname; }, 900);
 }
 function updatePlayer(dt) {

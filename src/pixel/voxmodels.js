@@ -252,14 +252,19 @@ export function characterParts(look) {
   const head = new Vox();
   head.box(-5, 0, -4, 4, 8, 4, look.skin);
   // hair / headgear
-  const hairC = look.head === 'hood' ? look.top : look.head === 'scarf' ? 0xf4f0e6 : look.hair;
+  const hairC = look.head === 'hood' ? (look.hood ?? look.top) : look.head === 'scarf' ? 0xf4f0e6 : look.hair;
   if (look.head !== 'bald') {
     head.box(-5, 6, -4, 4, 9, 4, hairC);             // crown
     head.box(-5, 0, -4, 4, 8, -3, hairC);             // back
     head.box(-6, 1, -4, -5, 8, 3, hairC); head.box(4, 1, -4, 5, 8, 3, hairC); // sides
     if (look.head === 'hair') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.set(-3, 5, 5, hairC); head.set(1, 5, 5, hairC); head.set(2, 10, 0, hairC); head.set(3, 11, 1, hairC); }
     if (look.head === 'hood') { head.box(-5, 0, 4, -4, 8, 5, hairC); head.box(3, 0, 4, 4, 8, 5, hairC); head.box(-5, 7, 4, 4, 8, 5, hairC); head.box(-3, 7, 6, -1, 8, 6, 0x9fd6e6); head.box(1, 7, 6, 3, 8, 6, 0x9fd6e6); head.box(-3, 8, 6, 3, 8, 6, 0x2a2a2e); }
-    if (look.head === 'cap') { head.box(-6, 6, -5, 5, 7, 5, look.accent); head.box(-5, 8, -4, 4, 10, 4, look.accent); }
+    if (look.head === 'cap') { const cc = look.cap ?? look.accent; head.box(-6, 6, -5, 5, 7, 5, cc); head.box(-5, 8, -4, 4, 10, 4, cc); }
+    if (look.head === 'gyulcap') { // 감귤 모자: an orange knit cap with a leaf and stem on top
+      head.box(-6, 6, -5, 5, 7, 5, 0xe8781a); head.box(-5, 8, -4, 4, 10, 4, 0xf28a1a); head.box(-4, 11, -3, 3, 11, 3, 0xf6a040);
+      head.set(0, 12, 0, 0x5a3a22); head.box(1, 12, 0, 3, 12, 1, 0x3f8a3a); head.set(4, 13, 1, 0x56a84a);
+      for (let x = -6; x <= 5; x += 2) head.set(x, 6, 5, 0xf6a040);
+    }
     if (look.head === 'scarf') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.box(-1, 3, -6, 0, 5, -5, 0xe6dfd0); }
   }
   // face (z = 5 plane in front of the skin)
@@ -270,9 +275,15 @@ export function characterParts(look) {
   parts.head = head;
   // body
   const body = new Vox();
-  body.box(-4, 0, -2, 3, 6, 2, look.top);
+  const pc = look.pc ?? look.accent, pat = look.pat;
+  body.box(-4, 0, -2, 3, 6, 2, (x, y, z) => {
+    if (pat === 'stripe' && (y === 3)) return pc;                                           // 고무옷 stripe
+    if (pat === 'wave' && y === Math.round(2.5 + Math.sin((x + z) * 1.3) * 1.2)) return pc;  // 물결
+    if (pat === 'flower' && ((x * 3 + y * 5 + z * 7) % 9 === 0)) return y % 2 ? pc : 0x2f6b3c;  // 동백 무늬
+    return look.top;
+  });
   body.box(-4, 0, -2, 3, 0, 2, dark(look.top, 0.8));
-  body.box(-3, 6, -2, 2, 6, 2, look.accent ?? look.top); // collar / scarf
+  body.box(-3, 6, -2, 2, 6, 2, look.collar ?? look.accent ?? look.top); // collar / scarf
   parts.body = body;
   const arm = new Vox(); arm.box(-1, -5, -1, 1, 0, 1, look.top); arm.box(-1, -6, -1, 1, -6, 1, look.skin); parts.arm = arm;
   const leg = new Vox(); leg.box(-1, -4, -1, 1, 0, 1, look.bottom); leg.box(-1, -5, -1, 1, -5, 2, look.shoe); parts.leg = leg;
@@ -289,6 +300,7 @@ export function characterParts(look) {
   for (const a of look.acc ?? []) if (a === 'camellia') { headAcc.box(-6, 6, 2, -5, 7, 3, 0xd8203a); headAcc.set(-6, 8, 2, 0xff6a7a); headAcc.set(-7, 6, 3, 0x2f6b3c); }
   parts.headAcc = headAcc;
   const handAcc = new Vox();
+  for (const a of look.acc ?? []) if (a === 'cloth') { handAcc.box(-1, -9, 0, 1, -7, 3, (x, y, z) => ((y + z) % 2 ? 0xa8602c : 0xc07838)); handAcc.box(-1, -7, 3, 1, -7, 3, 0xf1ece0); }
   for (const a of look.acc ?? []) if (a === 'carrot') { handAcc.box(0, -9, 1, 0, -7, 2, 0xf08a2a); handAcc.set(0, -6, 2, 0x46a03e); handAcc.set(1, -5, 2, 0x7cd060); handAcc.set(-1, -5, 1, 0x46a03e); }
   parts.handAcc = handAcc;
   return parts;
@@ -438,5 +450,38 @@ export function altar() {
 export function cairn() {
   const v = new Vox();
   for (let y = 0; y < 6; y++) { const rr = 3 - y * 0.45; v.ball((y % 2) * 0.5, y + 0.5, 0, rr, 0.6, rr * 0.9, (x, Y, z) => pick(BASALT, 0.3 + hash(x, Y, z) * 0.6)); }
+  return v;
+}
+
+// 갈옷 빨랫줄: two posts, a rope, persimmon-dyed cloth drying in the sun (옷집 yard)
+export function clothesline() {
+  const v = new Vox();
+  for (const x of [0, 40]) { v.box(x, 0, 0, x + 1, 20, 1, 0x6a4a2e); v.box(x - 1, 20, 0, x + 2, 20, 1, 0x5a3a22); }
+  for (let x = 1; x < 40; x++) v.set(x, 19 - Math.round(Math.sin((x / 40) * Math.PI) * 2), 0, 0xd8ccb0);
+  const cloth = (x0, w, h, c1, c2) => {
+    for (let x = x0; x < x0 + w; x++) {
+      const top = 18 - Math.round(Math.sin((x / 40) * Math.PI) * 2);
+      for (let y = top - h; y <= top; y++) v.set(x, y, 0, (x + y) % 5 === 0 ? c2 : c1);
+    }
+  };
+  cloth(3, 8, 9, 0xb06a32, 0x9a5a2a);    // 갈옷 적삼
+  cloth(13, 6, 11, 0xa05a28, 0x8c4e22);  // 갈옷 바지
+  cloth(21, 7, 7, 0xf1ece0, 0xe0d8c8);   // 무명
+  cloth(30, 6, 8, 0xc87a3a, 0xb06a32);   // 감물 천
+  return v;
+}
+
+// 옷방 간판: a post with a tiny 적삼 (jacket) shape cut from 갈옷 cloth hanging off an arm (1/16 m)
+export function shopSign() {
+  const v = new Vox();
+  v.box(0, 0, 0, 1, 26, 1, 0x6a4228);
+  v.box(-12, 25, 0, 1, 26, 1, 0x5a3a22);
+  // jacket silhouette: sleeves out, body down
+  const C = (x, y) => ((x + y) % 4 === 0 ? 0x9a5a2a : 0xb06a32);
+  v.box(-11, 21, 0, -3, 23, 0, C);       // shoulders + sleeves
+  v.box(-9, 13, 0, -5, 20, 0, C);        // body
+  v.box(-7, 14, 0, -7, 20, 0, 0x7a4720); // front seam
+  v.set(-7, 22, 0, 0xf1ece0); v.set(-8, 22, 0, 0xf1ece0); v.set(-6, 22, 0, 0xf1ece0); // collar
+  for (const x of [-10, -4]) v.box(x, 23, 0, x, 24, 0, 0xd8ccb0); // ties to the arm
   return v;
 }

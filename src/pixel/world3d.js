@@ -298,6 +298,8 @@ export function buildWorld(scene, map, sky) {
         block(o.x, o.y); break;
       }
       case 'heobeok': put(jarSmall, o.x, o.y, 0, 0.9); break;
+      case 'clothesline': { m = voxMesh(VM.clothesline(), S, [-20, 0, 0]); m.castShadow = true; block(o.x - 1.25, o.y); block(o.x + 1.25, o.y); break; }
+      case 'shopsign': { m = voxMesh(VM.shopSign(), S, [0, 0, 0]); m.castShadow = true; block(o.x, o.y); break; }
       case 'sign': { m = voxMesh(VM.signVox(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
