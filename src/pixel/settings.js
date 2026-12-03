@@ -12,18 +12,20 @@ export const ACTIONS = [
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Space: '스페이스', Enter: 'Enter', Tab: 'Tab', Backspace: '←Back' };
 const label = (code) => NAMES[code] ?? (code || '').replace(/^Key/, '').replace(/^Digit/, '');
 
-export function createSettings({ onChange }) {
+export function createSettings({ onChange, onSave, onTitle, canSave = () => false }) {
   let bind = {};
   try { bind = JSON.parse(localStorage.getItem('sumbi_keys') || '{}'); } catch (e) { bind = {}; }
   try { const v = parseFloat(localStorage.getItem('sumbi_vol')); if (!isNaN(v)) setVolume(v); } catch (e) { /* ignore */ }
   const key = (a) => bind[a.id] ?? a.def;
   const el = document.createElement('div'); el.id = 'settings'; el.className = 'hide'; document.body.appendChild(el);
   let row = 0, waiting = false;
-  const rows = () => [...ACTIONS.map((a) => ({ a })), { vol: true }, { reset: true }];
+  const rows = () => [...(canSave() ? [{ save: true }, { title: true }] : []), ...ACTIONS.map((a) => ({ a })), { vol: true }, { reset: true }];
   function draw() {
     el.innerHTML = `<b>설정</b><div class="list">` + rows().map((r, i) => {
       const on = i === row ? 'on' : '';
       if (r.vol) return `<div class="${on}"><span>소리 크기</span><em>${'■'.repeat(Math.round(getVolume() * 10))}${'□'.repeat(10 - Math.round(getVolume() * 10))}</em></div>`;
+      if (r.save) return `<div class="${on} big"><span>게임 저장</span><em>E</em></div>`;
+      if (r.title) return `<div class="${on} big"><span>저장하고 시작 화면으로</span><em></em></div>`;
       if (r.reset) return `<div class="${on}"><span>처음 키로 되돌리기</span><em></em></div>`;
       return `<div class="${on}"><span>${r.a.name}</span><em>${waiting && i === row ? '키를 누르세요…' : label(key(r.a))}</em></div>`;
     }).join('') + `</div><small>↑↓ 고르기 · E 바꾸기 · ←→ 소리 · Esc 닫기</small>`;
@@ -47,7 +49,7 @@ export function createSettings({ onChange }) {
     if (code === 'ArrowUp') row = Math.max(0, row - 1);
     const r = rows()[row];
     if (r.vol && (code === 'ArrowLeft' || code === 'ArrowRight')) { setVolume(Math.max(0, Math.min(1, getVolume() + (code === 'ArrowRight' ? 0.1 : -0.1)))); sfx('pick'); save(); }
-    if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.reset) { bind = {}; save(); } else if (r.a) waiting = true; }
+    if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.save) { close(); onSave?.(); return; } if (r.title) { onTitle?.(); return; } if (r.reset) { bind = {}; save(); } else if (r.a) waiting = true; }
     draw();
   }
   // translate a pressed key into the game's default key for that action
@@ -60,5 +62,6 @@ export function createSettings({ onChange }) {
     const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
     return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.map} 지도 · ${k.mute} 소리 · Esc 설정`;
   }
-  return { open, close, isOpen, handle, remap, helpText };
+  const keyLabel = (id) => label(key(ACTIONS.find((a) => a.id === id)));
+  return { open, close, isOpen, handle, remap, helpText, keyLabel };
 }

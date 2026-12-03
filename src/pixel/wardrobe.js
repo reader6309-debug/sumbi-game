@@ -41,8 +41,8 @@ export const SELL = [
 ];
 const BASE = { skin: 0xf0c8a6, hair: 0x3a2a22 };
 
-export function lookFrom(wear) {
-  const L = { ...BASE, accent: 0xe0aa3a, acc: [] };
+export function lookFrom(wear, gender = 'm') {
+  const L = { ...BASE, accent: 0xe0aa3a, acc: [], long: gender === 'f' };
   for (const s of SLOTS) Object.assign(L, CATALOG[s.id][wear[s.id]]?.set ?? {});
   return L;
 }
@@ -86,10 +86,10 @@ export function createWardrobe(ctx, saved) {
     const R2 = rows(), cur = R2[st.row];
     const trial = { ...st.wear };
     if (tab.id !== 'sell' && cur) trial[tab.id] = cur.id;
-    ctx.preview(lookFrom(trial));
+    ctx.preview(lookFrom(trial, ctx.gender));
   }
   function open(mode) { st.mode = mode; st.tab = 0; st.row = 0; el.classList.remove('hide'); el.classList.toggle('shop', mode === 'shop'); draw(); }
-  function close() { st.mode = null; el.classList.add('hide'); ctx.preview(lookFrom(st.wear)); ctx.onClose(); }
+  function close() { st.mode = null; el.classList.add('hide'); ctx.preview(lookFrom(st.wear, ctx.gender)); ctx.onClose(); }
   function key(code) {
     if (!st.mode) return false;
     const n = tabs().length;
@@ -115,5 +115,5 @@ export function createWardrobe(ctx, saved) {
     draw();
     return true;
   }
-  return { st, open, close, key, isOpen: () => !!st.mode, look: () => lookFrom(st.wear), save: () => ({ wear: st.wear, owned: [...st.owned] }) };
+  return { st, open, close, key, isOpen: () => !!st.mode, look: () => lookFrom(st.wear, ctx.gender), save: () => ({ wear: st.wear, owned: [...st.owned] }) };
 }

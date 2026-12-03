@@ -257,6 +257,10 @@ export function characterParts(look) {
     head.box(-5, 6, -4, 4, 9, 4, hairC);             // crown
     head.box(-5, 0, -4, 4, 8, -3, hairC);             // back
     head.box(-6, 1, -4, -5, 8, 3, hairC); head.box(4, 1, -4, 5, 8, 3, hairC); // sides
+    if (look.head === 'hair' && look.long) { // longer hair: down past the neck at the back, side locks, a tied tail
+      head.box(-5, -3, -5, 4, 8, -4, hairC); head.box(-6, -1, -4, -5, 8, 2, hairC); head.box(4, -1, -4, 5, 8, 2, hairC);
+      head.box(-1, -6, -6, 0, -2, -6, hairC); head.set(-1, -1, -6, 0xd8303a); head.set(0, -1, -6, 0xd8303a); // 댕기 ribbon
+    }
     if (look.head === 'hair') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.set(-3, 5, 5, hairC); head.set(1, 5, 5, hairC); head.set(2, 10, 0, hairC); head.set(3, 11, 1, hairC); }
     if (look.head === 'hood') { head.box(-5, 0, 4, -4, 8, 5, hairC); head.box(3, 0, 4, 4, 8, 5, hairC); head.box(-5, 7, 4, 4, 8, 5, hairC); head.box(-3, 7, 6, -1, 8, 6, 0x9fd6e6); head.box(1, 7, 6, 3, 8, 6, 0x9fd6e6); head.box(-3, 8, 6, 3, 8, 6, 0x2a2a2e); }
     if (look.head === 'cap') { const cc = look.cap ?? look.accent; head.box(-6, 6, -5, 5, 7, 5, cc); head.box(-5, 8, -4, 4, 10, 4, cc); }

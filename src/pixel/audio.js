@@ -16,7 +16,7 @@ function init() {
   const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 // browsers only allow sound after a key or click
-export function unlock() { init(); if (ctx.state === 'suspended') ctx.resume(); }
+export function unlock() { init(); if (ctx.state === 'suspended') ctx.resume(); resumeMusic(); }
 export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : volume; return muted; }
 export function setVolume(v) { volume = v; if (master && !muted) master.gain.value = v; }
 export function getVolume() { return volume; }
@@ -91,7 +91,7 @@ export function ambience(kind, dt) {
 const SCALE = [0, 3, 5, 7, 10]; // minor pentatonic, close to the feel of 제주 민요
 let nextNote = 0, phrase = [], root = 220;
 export function music(kind, night) {
-  if (!ctx || muted) return;
+  if (!ctx || muted || curTrack) return; // the real soundtrack takes over
   const t = ctx.currentTime;
   if (t < nextNote) return;
   root = kind === 'cave' ? 146.8 : 220;
@@ -110,3 +110,25 @@ export function music(kind, night) {
   }
   nextNote = t + dur;
 }
+
+// ---------------------------------------------------------------- 배경 음악 (Tanner Helland, CC BY · CREDITS.md)
+const tracks = {}; let curTrack = null; let wantTrack = null;
+export function playMusic(name, { loop = true, fade = 1.6, volume = 1 } = {}) {
+  wantTrack = name;
+  if (!ctx) return; // starts on the first key press (unlock)
+  if (curTrack && curTrack.name === name) return;
+  const t = ctx.currentTime;
+  if (curTrack) { const old = curTrack; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => old.el.pause(), fade * 1000 + 100); }
+  if (!name) { curTrack = null; return; }
+  let tr = tracks[name];
+  if (!tr) {
+    const el = new Audio(`${import.meta.env.BASE_URL}music/${name}.ogg`); el.crossOrigin = 'anonymous';
+    const src = ctx.createMediaElementSource(el), g = ctx.createGain(); g.gain.value = 0;
+    src.connect(g).connect(musBus); tr = tracks[name] = { name, el, g };
+  }
+  tr.el.loop = loop; tr.el.currentTime = 0; tr.el.play().catch(() => {});
+  tr.g.gain.cancelScheduledValues(t); tr.g.gain.setValueAtTime(0, t); tr.g.gain.linearRampToValueAtTime(volume * 2.6, t + fade);
+  curTrack = tr;
+}
+export function musicEnded() { return curTrack && curTrack.el.ended; }
+export function resumeMusic() { if (wantTrack && (!curTrack || curTrack.name !== wantTrack)) playMusic(wantTrack); }

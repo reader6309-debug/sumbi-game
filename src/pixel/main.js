@@ -22,6 +22,10 @@ import { createBoss } from './boss.js';
 import { createIntro, HALMANG } from './intro.js';
 import { sfx, unlock, toggleMute, ambience, music } from './audio.js';
 import { createSettings } from './settings.js';
+import { listSlots, readSlot, writeSlot, activeSlot, setActiveSlot, fillName, josa } from './saves.js';
+import { showTitle, prologue } from './title.js';
+import { playEnding } from './ending.js';
+import { playMusic } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -47,13 +51,19 @@ sky.sun.shadow.radius = 3;
 sky.moon.color.set(0xc4ccdc);
 
 // ---------------- world
+// state: a hand-off between areas (sessionStorage), else the active world's last save, else nothing (start page)
+const TEST = params.has('map') || params.has('spawn') || STILL || params.has('intro');
+const SLOT = activeSlot();
 let saved = {};
-try { saved = JSON.parse(sessionStorage.getItem('sumbi') || '{}'); } catch (e) { saved = {}; }
+try { saved = JSON.parse(sessionStorage.getItem('sumbi') || 'null') ?? (SLOT >= 0 ? readSlot(SLOT)?.state ?? {} : {}); } catch (e) { saved = {}; }
+const TITLE = !TEST && SLOT < 0;
+const HERO = saved.hero ?? { name: '바다', gender: 'f' };
+const WORLDNAME = saved.world ?? '숨비';
+const ENDING = !TEST && !!saved.ending;
 const MAPNAME = params.get('map') ?? saved.map ?? 'village';
 const VILLAGE = MAPNAME === 'village';
 const CAVE = MAPNAME === 'cave';
-let introSeen = false; try { introSeen = localStorage.getItem('sumbi_intro') === '1'; } catch (e) { /* private mode */ }
-const INTRO = params.has('intro') || (!introSeen && !saved.introDone && !params.has('map') && !params.has('spawn') && !STILL && !saved.map);
+const INTRO = params.has('intro') || (!TEST && !TITLE && !!saved.newGame);
 const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
@@ -104,7 +114,7 @@ class Actor {
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
+const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : ENDING ? new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), 26, 9, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
 if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
 const npcs = !VILLAGE ? [] : [
@@ -155,17 +165,18 @@ const SCRIPT = {
     ['어둡거든 할망 집이 강 자라. 이불은 그대로 이시메.', '어두워지면 할머니 집에 가서 자렴. 이불은 그대로 있으니까.']] : [
     ['할망 집 정낭 봐시냐? 세 개 다 걸쳐져 이서.', '할머니 집 정낭 봤니? 세 개가 다 걸쳐져 있어.'],
     ['주인이 멀리 갔댄 허는 뜻이여.', '주인이 멀리 갔다는 뜻이야.']]) : [
-    ['아이고, 이게 누게고? 순덕이 손지 아니가?', '아이고, 이게 누구야? 순덕이 손주 아니니?'],
-    ['육지서 혼자 완? 하영 속앗저.', '육지에서 혼자 왔어? 먼 길 고생 많았다.'],
+    ['아이고, 이게 누게고? 순덕 할망 손지 {name:이} 아니가?', '아이고, 이게 누구야? 순덕 할망 손주 {name:이} 아니니?'],
+    ['{name:아야}, 육지서 혼자 완? 하영 속앗저.', '{name:아야}, 육지에서 혼자 왔어? 먼 길 고생 많았다.'],
     ['느네 할망은… 그날 물질 나강 안 돌아와서.', '너희 할머니는… 그날 물질 나가서 돌아오지 않았어.'],
     ['요새 바당이 수상허다. 물빛이 검어지는 디가 이서.', '요즘 바다가 수상해. 물빛이 검어지는 데가 있어.'],
     ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많으니까 주워 봐.']]),
   sang: () => [['물에 들젠 허믄 숨부터 잘 쉬어사 혼다.', '물에 들어가려면 숨부터 잘 쉬어야 해.'], ['숨비소리 들어봐시냐? 휘이— 허는 거.', '숨비소리 들어 봤니? 휘이— 하는 거.']],
-  old: () => [['나 젊을 땐 무명 물옷 입엉 물질 해서.', '나 젊을 땐 무명 물옷 입고 물질 했어.'], ['순덕이는 나보다 숨이 질었주.', '순덕이는 나보다 숨이 길었지.']],
+  old: () => [['{name:이} 왔구나. 느 할망 닮아 눈이 맑다.', '{name:이} 왔구나. 네 할머니 닮아 눈이 맑네.'], ['나 젊을 땐 무명 물옷 입엉 물질 해서.', '나 젊을 땐 무명 물옷 입고 물질 했어.'], ['순덕이는 나보다 숨이 질었주.', '순덕이는 나보다 숨이 길었지.']],
   otjip: () => (talked.otjip ? [['또 완? 골라 보라.', '또 왔니? 골라 보렴.']] : [
     ['어서 옵서. 갈옷집이우다.', '어서 오세요. 갈옷집이에요.'],
+    ['{name:아야}, 옷 하나 골라 보라. 할망 손지난 싸게 주키여.', '{name:아야}, 옷 하나 골라 봐. 할머니 손주니까 싸게 줄게.'],
     ['풋감 즙으로 물들영 햇볕에 말리믄 이추룩 고운 갈색이 나주.', '덜 익은 감 즙으로 물들여 햇볕에 말리면 이렇게 고운 갈색이 나지.'],
-    ['돈 어시믄 보말이영 구쟁기 가졍 오라. 검은 숨 조각도 받으키여.', '돈이 없으면 보말이랑 소라를 가져와. 검은 숨 조각도 받을게.']]),
+    ['돈 어시믄 보말이영 구쟁기 가졍 오라. 검은 조각도 받으키여.', '돈이 없으면 보말이랑 소라를 가져와. 검은 조각도 받을게.']]),
   samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불이 켜지는 걸 봐 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
     ['혼저 옵서예. 이디가 숨비마을이우다.', '어서 오세요. 여기가 숨비마을이에요.'],
     ['이 폭낭은 마을 지켜 주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년이나 여기 서 있었지.'],
@@ -174,9 +185,10 @@ const SCRIPT = {
 const $ = (s) => document.querySelector(s);
 let dq = null, di = 0, dEnd = null, talkingTo = null;
 function say(who, lines, end) { sfx('blip'); dq = lines; di = 0; dEnd = end; $('#dlg').classList.remove('hide'); showLine(who); }
-function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who; $('#dlg .who').style.display = $('#dlg .who').textContent ? '' : 'none'; $('#dlg .jeju').textContent = dq[di][0]; $('#dlg .gloss').textContent = dq[di][1] ? dq[di][1] : ''; }
+const N = (t) => fillName(t, HERO.name);
+function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = N(who); $('#dlg .who').style.display = $('#dlg .who').textContent ? '' : 'none'; $('#dlg .jeju').textContent = N(dq[di][0]); $('#dlg .gloss').textContent = dq[di][1] ? N(dq[di][1]) : ''; }
 function nextLine() { if (!dq) return; sfx('talk'); di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
-function toast(t, s = '') { sfx('blip'); const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
+function toast(t, s = '') { sfx('blip'); const el = $('#toast'); el.innerHTML = N(t) + (s ? `<small>${N(s)}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 function hud() {
   $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0], ['돌전', bag.don ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
 }
@@ -220,7 +232,7 @@ const combat = createCombat({
   },
 });
 const closet = createWardrobe({
-  $, bag, hud, toast,
+  $, bag, hud, toast, gender: HERO.gender,
   preview: (look) => { player.setLook(look); combat.attachBitchang(); },
   onClose: () => {},
 }, saved);
@@ -263,7 +275,7 @@ if (CAVE) {
     scene, map, player, saved,
     spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 4.2),
-    seal: (on) => door.set(on),
+    seal: (on) => { door.set(on); playMusic(on ? 'boss' : 'cave', { fade: on ? 0.6 : 3 }); },
     summon: () => { combat.spawn(map.zones.boss.x - 5, map.zones.boss.y + 2, 'grunt'); combat.spawn(map.zones.boss.x + 5, map.zones.boss.y + 2, 'grunt'); toast('검은 숨이 잡귀를 불러냈다!', ''); },
     onDefeat: () => {
       saved.bossDone = true; door.set(false);
@@ -285,7 +297,7 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
+let hours = TITLE ? 16.9 : ENDING ? 17.4 : INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
 function blocked(x, y) {
@@ -297,10 +309,11 @@ function blocked(x, y) {
 }
 const keys = {};
 addEventListener('pointerdown', () => unlock());
-const settings = createSettings({ onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
+const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle: () => { saveGame(gatherState(), true); setActiveSlot(-1); location.href = location.pathname; }, canSave: () => SLOT >= 0 && !TEST && !INTRO, onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
 { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
 addEventListener('keydown', (ev) => {
   unlock();
+  if (TITLE) return;
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
   if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && growthSel < 0) { settings.open(); return; }
@@ -372,7 +385,7 @@ function act() {
   if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
     if (hours > 5 && hours < 17) { toast('아직 해가 중천이다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
     sleeping = true; $('#fade').classList.add('on');
-    setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 밴 이불을 덮고 잠이 들었다.', '아침이 밝았다.'); }, 1800);
+    setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 밴 이불을 덮고 잠이 들었다.', '아침이 밝았다 · 저장했다'); saveGame(gatherState(), true); }, 1800);
   }
 }
 function stepActor(a, dt) {
@@ -385,15 +398,28 @@ function stepActor(a, dt) {
   a.place();
 }
 let leaving = false;
+function gatherState(over = {}) {
+  return { map: MAPNAME, spawn: [player.tx, player.ty], dir: player.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, endingSeen: saved.endingSeen, sum1: sumTaken && VILLAGE ? true : saved.sum1, introDone: true, hero: HERO, world: WORLDNAME, ...combat.save(), ...over };
+}
+function saveGame(state, quiet) {
+  if (SLOT < 0 || TEST) return false;
+  const ok = writeSlot(SLOT, { hero: HERO, world: WORLDNAME, state });
+  if (!quiet) toast(ok ? '게임을 저장했다.' : '저장하지 못했다.', ok ? `${WORLDNAME} · ${HERO.name}` : '브라우저 저장 공간을 확인해 주세요');
+  return ok;
+}
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, sum1: sumTaken && VILLAGE ? true : saved.sum1, introDone: true, ...combat.save() }));
+  // leaving the lake after the snake is freed: the ending, once
+  const ending = CAVE && ex.to === 'village' && saved.bossDone && !saved.endingSeen;
+  const state = gatherState({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, ...(ending ? { ending: true, hours: 17.4 } : {}) });
+  sessionStorage.setItem('sumbi', JSON.stringify(state));
+  saveGame({ ...state, ending: false, endingSeen: state.endingSeen || ending }, true); // autosave at every area change
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 let push = false;
 function updatePlayer(dt) {
   if (combat.gliding()) return;
-  if (intro && (intro.st.stage === 'title' || intro.st.ending)) { player.moving = 0; player.frame(); return; }
+  if (TITLE || (intro && intro.busy()) || (ending && ending.busy())) { player.moving = 0; player.frame(); return; }
   if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
   if (dq || sleeping || combat.st.dead) { player.moving = 0; player.frame(); return; }
   if (!player.moving) {
@@ -571,6 +597,8 @@ function loop() {
     for (const sl of seals) if (sl.on) sl.grp.children.forEach((m, i) => { if (m.material.opacity < 1) m.material.opacity = 0.7 + Math.sin(t * 3 + i) * 0.08; });
   }
   if (intro) intro.update(dt, t);
+  if (ending) ending.update(dt, t);
+  if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 12; player.place(); } // slow drift along the shore behind the start page
   ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
@@ -582,14 +610,35 @@ function loop() {
 }
 window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
-  scene, player, map, combat, grade, toast,
+  scene, player, map, combat, grade, toast, bag,
+  keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),
   finish: () => {
-    try { localStorage.setItem('sumbi_intro', '1'); } catch (e) { /* ignore */ }
-    sessionStorage.setItem('sumbi', JSON.stringify({ introDone: true, arrived: true, map: 'village', spawn: [9, 11], dir: 'down', hours: 10.5, bag: {}, talked: {} }));
+    const state = { introDone: true, arrived: true, map: 'village', spawn: [9, 11], dir: 'down', hours: 10.5, bag: {}, talked: {}, hero: HERO, world: WORLDNAME };
+    sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame(state, true);
     location.href = location.pathname;
   },
 }) : null;
-if (!STILL && !INTRO) {
+const ending = ENDING ? playEnding({
+  scene, player, hero: HERO, world: WORLDNAME, say, fill: N,
+  onDone: () => { saved.endingSeen = true; saved.ending = false; saveGame(gatherState({ endingSeen: true }), true); toast('엔딩을 보았다. 모험은 계속된다.', '저장했다'); playMusic('village'); },
+}) : null;
+// background music for where we are
+if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : 'oreum', { loop: !saved.arrived });
+if (saved.arrived) setTimeout(() => playMusic('village', { fade: 4 }), 70000);
+if (TITLE) {
+  // start page over the living village
+  document.body.classList.add('titling');
+  playMusic('title');
+  showTitle({
+    onLoad: (i, slot) => { setActiveSlot(i); sessionStorage.setItem('sumbi', JSON.stringify(slot.state)); location.href = location.pathname; },
+    onNew: (i, { hero, world }) => {
+      const state = { newGame: true, hero, world };
+      writeSlot(i, { hero, world, state }); setActiveSlot(i);
+      playMusic('prologue', { fade: 2 });
+      prologue(hero, world, () => { sessionStorage.setItem('sumbi', JSON.stringify(state)); location.href = location.pathname; });
+    },
+  });
+} else if (!STILL && !INTRO && !ENDING) {
   cine.arrive(...AREA);
   if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 뒤, 육지에서 온 배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200); }
 }
