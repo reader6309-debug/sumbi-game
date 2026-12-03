@@ -223,6 +223,7 @@ body.cinema #bag, body.cinema #vital, body.cinema #skill, body.cinema #minimap, 
 #goal.hide { display: none; } #goal.in { animation: goalin .45s cubic-bezier(.2,.8,.2,1); }
 #goal small { display: block; font: 11px 'Galmuri9'; color: #8cf0e0; letter-spacing: .2em; }
 #goal b { display: block; font: 700 18px 'Galmuri11'; margin: 3px 0; } #goal span { font: 12px 'Galmuri9'; color: #c8d8e0; }
+#goal span { display: block; line-height: 1.6; }
 #goal.done { border-color: #f4d070; box-shadow: 0 0 30px rgba(244,208,112,.6); } #goal.done b::before { content: '✔ '; color: #f4d070; }
 @keyframes goalin { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 #intro.dim { background: rgba(0,0,0,.55); }
@@ -281,3 +282,10 @@ body.titling #weather, body.cinema #weather { display: none; }
 #dex .detail { margin-top: 10px; min-height: 44px; padding: 8px 10px; font: 12px/1.55 'Galmuri9'; color: #4a5a58; background: #eef2ea; border-radius: 6px; border-left: 4px solid #8ab09a; }
 #dex .detail b { color: #2a4a3a; } #dex .detail p { margin: 2px 0; }
 #dex small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #8a9a90; text-align: right; }
+
+#goal kbd { display: inline-block; min-width: 26px; padding: 3px 6px 4px; margin: 2px; font: 700 13px 'Galmuri11'; color: #2a3a48; background: linear-gradient(#fffaf0, #e4dccb);
+  border: 2px solid #8a9aa8; border-bottom-width: 4px; border-radius: 6px; vertical-align: middle; }
+#goal .pad { display: block; margin: 6px auto 6px; line-height: 1; }
+#goal .pad kbd { width: 30px; animation: keytap 1.6s infinite; } #goal .pad kbd:nth-child(3) { animation-delay: .4s; } #goal .pad kbd:nth-child(4) { animation-delay: .8s; } #goal .pad kbd:nth-child(5) { animation-delay: 1.2s; }
+@keyframes keytap { 0%, 70%, 100% { transform: none; } 80% { transform: translateY(2px); background: #ffe2a8; } }
+#goal em { display: block; margin-top: 6px; font: 10px 'Galmuri9'; font-style: normal; color: #8aa0b0; }

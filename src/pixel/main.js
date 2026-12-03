@@ -35,6 +35,7 @@ import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
+const LOGIC = params.has('logic'); // test only: run the game logic at a fixed 60 Hz without drawing
 
 // ---------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
@@ -58,7 +59,7 @@ sky.moon.color.set(0xc4ccdc);
 
 // ---------------- world
 // state: a hand-off between areas (sessionStorage), else the active world's last save, else nothing (start page)
-const TEST = params.has('map') || params.has('spawn') || STILL || params.has('intro');
+const TEST = params.has('map') || params.has('spawn') || STILL || LOGIC || params.has('intro');
 const SLOT = activeSlot();
 let saved = {};
 try { saved = JSON.parse(sessionStorage.getItem('sumbi') || 'null') ?? (SLOT >= 0 ? readSlot(SLOT)?.state ?? {} : {}); } catch (e) { saved = {}; }
@@ -517,18 +518,22 @@ function goTo(ex) {
 let push = false;
 function updatePlayer(dt) {
   if (combat.gliding()) return;
-  if (TITLE || (intro && intro.busy()) || (ending && ending.busy())) { player.moving = 0; player.frame(); return; }
+  if (TITLE) { player.moving = 0; return; }
+  if ((intro && intro.busy()) || (ending && ending.busy())) { stepActor(player, dt); return; } // finish the step in progress, no new input
   if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
-  if (dq || sleeping || combat.st.dead) { player.moving = 0; player.frame(); return; }
+  if (dq || sleeping || combat.st.dead) { stepActor(player, dt); return; } // never freeze half-way between two tiles
   if (!player.moving) {
     const d = heldDir();
     if (d) {
-      if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = t - (player.lastStep ?? -9) < 0.15 ? 0.0001 : 0.07; player.frame(); }
-      const [dx, dy] = DIRS[d];
-      if (player.turnT > 0) player.turnT -= dt;
-      else if ((push = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy)) === 'blocked') player.frame();
-      else if (push === true || !blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
-      else { player.frame(); }
+      // turning on the spot gets a tiny pause so a tap only faces that way; mid-walk turns are instant
+      if (d !== player.dir) { player.dir = d; player.turnT = t - (player.lastStep ?? -9) < 0.15 ? 0 : 0.07; player.frame(); }
+      if (player.turnT > 0) player.turnT = Math.max(0, player.turnT - dt);
+      else {
+        const [dx, dy] = DIRS[player.dir]; // always step the way we face: stepActor moves along player.dir
+        if ((push = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy)) === 'blocked') player.frame();
+        else if (push === true || !blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
+        else player.frame();
+      }
     } else player.turnT = 0;
   }
   stepActor(player, dt);
@@ -536,7 +541,8 @@ function updatePlayer(dt) {
   if (!player.moving) {
     player.anim = 0; player.frame();
     const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
-    if (ex && !leaving) goTo(ex);
+    if (ex && !leaving && INTRO) { if (!player.warned) { player.warned = true; toast('아직 갈 수 없다.', '튜토리얼을 먼저 마치자'); setTimeout(() => { player.warned = false; }, 2500); } }
+    else if (ex && !leaving) goTo(ex);
   }
 }
 
@@ -679,7 +685,7 @@ function dexWatch(dt) {
   if (map.lookout && near(map.lookout[0], map.lookout[1], 10)) dex.seen('places', 'lookout');
 }
 function loop() {
-  const dt = STILL ? 1 / 30 : Math.min(clock.getDelta(), 0.05);
+  const dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(clock.getDelta(), 0.05);
   t += dt;
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
@@ -748,11 +754,11 @@ function loop() {
   weather.update(dt, t, camTarget);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
-  composer.render();
+  if (!LOGIC || frames % 120 === 0) composer.render();
   frames++;
   if (frames > 6) window.__ready = true;
   if (STILL && frames > 10) { window.__done = true; return; }
-  requestAnimationFrame(loop);
+  if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
 window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({

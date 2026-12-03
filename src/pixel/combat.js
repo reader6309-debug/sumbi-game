@@ -143,7 +143,7 @@ export function createCombat(ctx) {
   //  잡귀       ragged cape + black-breath horns · crouches, then lunges in a straight line
   //  항아리 잡귀 a cracked black jar over the head · keeps its distance and spits slow black-breath orbs
   //  거적 덩치   a straw mat over big shoulders · raises its arms (red circle on the ground), then slams
-  const BASE = { skin: 0x2a2230, hair: 0x120e18, top: 0x1a1422, bottom: 0x140f1c, shoe: 0x0c0a12, accent: 0x3a1e4a, head: 'smoke', hair: 0x120c18, glowEyes: 0x2a2230, pat: 'crack', pc: 0x7a3aaa };
+  const BASE = { skin: 0x2a2230, top: 0x1a1422, bottom: 0x140f1c, shoe: 0x0c0a12, accent: 0x3a1e4a, head: 'smoke', hair: 0x120c18, glowEyes: 0x2a2230, pat: 'crack', pc: 0x7a3aaa };
   const KINDS = {
     grunt: { name: '잡귀', look: { ...BASE, acc: ['tatters', 'horns'] }, hp: 3, scale: 1.22, speed: 2.0, eyeZ: 6.05 },
     jar: { name: '항아리귀', look: { ...BASE, head: 'bald', acc: ['jar', 'tatters'], cape: 0x1e1410 }, hp: 2, scale: 1.18, speed: 1.6, eyeZ: 6.75 },

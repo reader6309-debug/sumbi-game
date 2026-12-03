@@ -18,18 +18,21 @@ export function createIntro(ctx) {
   const st = { stage: 'opening', step: -1, waiting: false, t: 0, fog: 0, spawnT: 0, spawned: 0, ending: false, kills: 0, moved: 0, ran: 0, startBag: 0, mapSeen: false };
 
   const K = ctx.keyName;
+  const kbd = (id) => `<kbd>${K(id)}</kbd>`;
+  const arrows = () => `<div class="pad"><kbd>${K('up')}</kbd><br><kbd>${K('left')}</kbd><kbd>${K('down')}</kbd><kbd>${K('right')}</kbd></div>`;
   const STEPS = [
-    { text: '갯가로 걸어 보자', hint: () => '방향키로 이동', done: () => st.moved >= 3 },
-    { text: '달려 보자', hint: () => `${K('run')}를 누른 채로 이동`, done: () => st.ran > 0.8 },
-    { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `가까이 가서 ${K('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
-    { text: '지도를 펼쳐 보자', hint: () => `${K('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },
-    { text: '바다로 들어가자', hint: () => '물가로 걸어 들어간다', done: () => WATER(map.at(player.tx, player.ty)) },
-    { text: '물속으로 자맥질해 보자', hint: () => `${K('skill')} · 숨을 쓴다`, done: () => combat.diving() },
-    { text: '검은 숨을 빗창으로 물리치자', hint: () => `${K('attack')} · 연달아 누르면 3연타`, done: () => st.kills >= 2 },
+    { text: '갯가로 걸어 보자', hint: () => `${arrows()}방향키를 눌러 걷는다 · 누르고 있으면 계속 걷는다`, done: () => st.moved >= 3 },
+    { text: '달려 보자', hint: () => `${arrows()}${kbd('run')} 를 누른 채로 방향키`, done: () => st.ran > 0.8 },
+    { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `반짝이는 곳 가까이 가서 ${kbd('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
+    { text: '지도를 펼쳐 보자', hint: () => `${kbd('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },
+    { text: '바다로 들어가자', hint: () => `${arrows()}물가 쪽으로 걸어 들어간다`, done: () => WATER(map.at(player.tx, player.ty)) },
+    { text: '물속으로 자맥질해 보자', hint: () => `${kbd('skill')} · 숨을 쓴다`, done: () => combat.diving() },
+    { text: '검은 숨을 빗창으로 물리치자', hint: () => `${kbd('attack')} · 연달아 누르면 3연타`, done: () => st.kills >= 2 },
   ];
+
   function showGoal() {
     const s = STEPS[st.step];
-    goal.innerHTML = `<small>할 일 ${st.step + 1} / ${STEPS.length}</small><b>${s.text}</b><span>${s.hint()}</span>`;
+    goal.innerHTML = `<small>할 일 ${st.step + 1} / ${STEPS.length}</small><b>${s.text}</b><span>${s.hint()}</span><em>튜토리얼을 마쳐야 다른 곳으로 갈 수 있다</em>`;
     goal.classList.remove('hide', 'done', 'in'); void goal.offsetWidth; goal.classList.add('in');
   }
   function nextStep() {
