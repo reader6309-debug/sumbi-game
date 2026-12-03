@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 export default defineConfig({
   build: {
     chunkSizeWarningLimit: 2000,
+    target: 'esnext',
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),

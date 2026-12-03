@@ -6,6 +6,32 @@ import { mulberry32, fbm2, noise2, smooth } from './noise.js';
 import { heightAt, shoreZ, coveMask, pathMask, fieldAt, FIELDS, COMPOUNDS, toLocal, PLAZA } from './world.js';
 
 const std = (color, rough = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+
+// shared wind clock; plants sway with gusts that roll across the island from the north-east
+export const wind = { value: 0 };
+export function windify(mat, amount = 1, mode = 'height') {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uWind = wind;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        {
+#ifdef USE_INSTANCING
+          vec3 wpos = (modelMatrix * instanceMatrix * vec4(0.0,0.0,0.0,1.0)).xyz;
+#else
+          vec3 wpos = (modelMatrix * vec4(0.0,0.0,0.0,1.0)).xyz;
+#endif
+          float h = ${mode === 'height' ? 'max(position.y, 0.0)' : 'length(position)'};
+          float gust = 0.55 + 0.45*sin(uWind*0.9 + wpos.x*0.11 + wpos.z*0.07);
+          float sway = sin(uWind*2.3 + wpos.x*0.7 + wpos.z*0.5) * gust;
+          float flick = sin(uWind*7.1 + wpos.x*3.0 + position.x*20.0) * 0.25;
+          vec2 dir = normalize(vec2(-0.6, 0.8));
+          transformed.xz += dir * (sway + flick) * h * h * ${(0.9 * amount).toFixed(3)};
+          transformed.y -= abs(sway) * h * h * ${(0.25 * amount).toFixed(3)};
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'wind' + amount + mode;
+  return mat;
+}
 const shadowed = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
 // ---------- 테왁 + 망사리 ----------
@@ -204,7 +230,7 @@ export function buildCamellia(seed) {
   cg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
   cg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
   cg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  g.add(shadowed(new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }))));
+  g.add(shadowed(new THREE.Mesh(cg, windify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }), 0.012))));
   const fg = new THREE.SphereGeometry(0.06, 8, 6);
   const fm = new THREE.InstancedMesh(fg, std(0xc4142a, 0.55), flowers.length);
   const d = new THREE.Object3D();
@@ -259,14 +285,14 @@ export function buildCrops(scene) {
   }
   const d = new THREE.Object3D();
   const c = new THREE.Color();
-  const cm = new THREE.InstancedMesh(carrotTop(), std(0xffffff, 0.75, { side: THREE.DoubleSide }), carrots.length);
+  const cm = new THREE.InstancedMesh(carrotTop(), windify(std(0xffffff, 0.75, { side: THREE.DoubleSide }), 0.8), carrots.length);
   carrots.forEach(([x, z, r], i) => {
     d.position.set(x, heightAt(x, z) - 0.02, z); d.rotation.set(0, r * 6, 0); d.scale.setScalar(0.8 + r * 0.5); d.updateMatrix();
     cm.setMatrixAt(i, d.matrix); cm.setColorAt(i, c.setHSL(0.27 + r * 0.04, 0.55, 0.26 + r * 0.08));
   });
   cm.receiveShadow = true; scene.add(cm);
   const rt = radishTop();
-  const rm = new THREE.InstancedMesh(rt.leaves, std(0xffffff, 0.6, { side: THREE.DoubleSide }), radish.length);
+  const rm = new THREE.InstancedMesh(rt.leaves, windify(std(0xffffff, 0.6, { side: THREE.DoubleSide }), 0.3), radish.length);
   const rr = new THREE.InstancedMesh(rt.root, std(0xeeeadc, 0.5), radish.length);
   radish.forEach(([x, z, r], i) => {
     d.position.set(x, heightAt(x, z) - 0.02, z); d.rotation.set(0, r * 6, 0); d.scale.setScalar(0.85 + r * 0.4); d.updateMatrix();
@@ -301,7 +327,7 @@ export function buildGrass(scene, avoid) {
     blades.push(g);
   }
   const geo = mergeGeometries(blades);
-  const mat = std(0xffffff, 0.92, { side: THREE.DoubleSide, vertexColors: true });
+  const mat = windify(std(0xffffff, 0.92, { side: THREE.DoubleSide, vertexColors: true }), 1.2);
   const N = 42000;
   const im = new THREE.InstancedMesh(geo, mat, N);
   const d = new THREE.Object3D(); const c = new THREE.Color();

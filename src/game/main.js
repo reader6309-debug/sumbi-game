@@ -6,6 +6,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { N8AOPass } from 'n8ao';
 
 import { mulberry32, smooth } from './noise.js';
 import { heightAt, shoreZ, coveMask, COMPOUNDS, PATHS, PLAZA, FIELDS, toLocal, toWorld } from './world.js';
@@ -16,7 +18,8 @@ import { createSky } from './sky.js';
 import { StoneBatch, basaltMaterial } from './stones.js';
 import { makeHouseMaterials, buildChoga, buildJeongnang, buildJangdokdae, buildHeobeok } from './house.js';
 import { buildBulteok, buildDodaebul, buildTeu, buildPoknang, buildCamellia, buildCrops, buildGrass, scatterShoreRocks, buildWondam, buildShell, buildSumgyeol, buildTewak } from './props.js';
-import { buildCharacter, animateCharacter } from './character.js';
+import { buildCharacter, animateCharacter, loadCharacterAssets } from './character.js';
+import { wind } from './props.js';
 import { UI, Dialog } from './ui.js';
 
 const params = new URLSearchParams(location.search);
@@ -36,10 +39,36 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb0c4d0, 90, 700);
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2500);
 
-const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
+const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType });
 const composer = new EffectComposer(renderer, rt);
-composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 0.92);
+// ambient occlusion: contact shadows between stones, under eaves, at the feet
+const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
+ao.setQualityMode(params.has('still') ? 'High' : 'Medium');
+Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: 0.5, intensity: 2.6, color: new THREE.Color(0x1a2433), gammaCorrection: false });
+composer.addPass(ao);
+// screen-space god rays: light streaming past roofs, trees and walls toward the sun
+const rays = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, tDepth: { value: null }, sun: { value: new THREE.Vector2(0.5, 0.5) }, strength: { value: 0 }, tint: { value: new THREE.Color(1, 0.85, 0.6) } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
+  fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 sun; uniform float strength; uniform vec3 tint; varying vec2 vUv;
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (strength <= 0.001) { gl_FragColor = base; return; }
+      vec2 d = (sun - vUv) / 64.0; vec2 uv = vUv; float acc = 0.0, decay = 1.0;
+      float jitter = fract(sin(dot(vUv, vec2(12.9898,78.233)))*43758.5453);
+      uv += d*jitter;
+      for (int i = 0; i < 64; i++) {
+        uv += d;
+        float sky = step(0.99995, texture2D(tDepth, clamp(uv, 0.001, 0.999)).r);
+        float near = 1.0 - smoothstep(0.0, 0.4, length((uv - sun)*vec2(1.7,1.0)));
+        acc += sky * near * decay; decay *= 0.968;
+      }
+      acc /= 64.0;
+      gl_FragColor = vec4(base.rgb + tint * acc * strength, base.a);
+    }`,
+});
+composer.addPass(rays);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.38, 0.6, 0.9);
 composer.addPass(bloom);
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uNight: { value: 0 } },
@@ -60,6 +89,7 @@ const grade = new ShaderPass({
 });
 composer.addPass(grade);
 composer.addPass(new OutputPass());
+composer.addPass(new SMAAPass());
 
 // ---------------- world ----------------
 const sky = createSky(scene);
@@ -147,7 +177,7 @@ for (const c of COMPOUNDS) {
       gs.scale.set(1.4, 1.1, 1); pnl.add(gs); gs.position.z = 0.25; glowSprites.push(gs);
     }
     const fp = h.userData.footprint;
-    colliders.push({ type: 'obb', x: wx, z: wz, hx: fp.hx, hz: fp.hz + 0.4, rot: c.rot + theta });
+    colliders.push({ type: 'obb', x: wx, z: wz, hx: fp.hx, hz: fp.hz + 0.4, rot: c.rot + theta, top: gy + 3.7 });
     const door = h.userData.door.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), c.rot + theta).add(h.position);
     return { group: h, door };
   };
@@ -313,12 +343,13 @@ scene.add(sum1);
 interactables.push({ kind: 'sumgyeol', mesh: sum1, pos: sum1.position.clone().setY(0), r: 1.6, label: '숨결 거두기' });
 
 // ---------------- characters ----------------
-const player = buildCharacter({ top: 'puffer', topColor: 0x22304a, bottomColor: 0x33415a, shoeColor: 0xeeeeea, hair: 'short', hairColor: 0x15110e, skin: 0xedc3a2, scarf: true, accent: 0xd9a63a, backpack: 0x7a3a2e });
+await loadCharacterAssets(['player', 'haenyeo', 'samchon']);
+const player = buildCharacter('player');
 scene.add(player);
 window.__player = player; window.__bag = () => ({ ...bag });
-const okja = buildCharacter({ top: 'wetsuit', topColor: 0x1e2024, bottomColor: 0x1e2024, shoeColor: 0x1e2024, hair: 'none', hood: true, skin: 0xc08c6a, goggles: true, gloves: false, wrinkles: true, scale: 0.93, browTilt: -0.15, trim: 0x9a3b46 });
+const okja = buildCharacter('haenyeo');
 scene.add(okja);
-const samchon = buildCharacter({ top: 'galot', topColor: 0xa8622e, bottomColor: 0x8a5528, shoeColor: 0x2a2420, hair: 'cap', accent: 0x3d4a5a, skin: 0xc8926c, wrinkles: true, browTilt: -0.05 });
+const samchon = buildCharacter('samchon');
 scene.add(samchon);
 
 const okjaPos = new THREE.Vector3(bx + 1.0, 0, bz + 0.4);
@@ -328,6 +359,10 @@ const tw = buildTewak(); tw.position.set(okjaPos.x + 0.6, heightAt(okjaPos.x + 0
 const samPos = new THREE.Vector3(PLAZA.x - 2.0, 0, PLAZA.z + 1.6);
 samchon.position.set(samPos.x, heightAt(samPos.x, samPos.z), samPos.z);
 samchon.rotation.y = -0.4;
+if (params.has('lineup')) {
+  const [lx, lz] = params.get('lineup').split(',').map(Number);
+  [[player, -1.1], [okja, 0], [samchon, 1.1]].forEach(([ch, o]) => { ch.position.set(lx + o, heightAt(lx + o, lz), lz); ch.rotation.y = 0; });
+}
 colliders.push({ type: 'circle', x: okjaPos.x, z: okjaPos.z, r: 0.45 }, { type: 'circle', x: samPos.x, z: samPos.z, r: 0.45 });
 
 // Dialogue is Jeju speech with a 표준어 gloss. (Lines are flagged for review by a native speaker.)
@@ -368,25 +403,40 @@ const date = params.get('date') ? new Date(params.get('date')) : new Date();
 let hours = params.has('t') ? parseFloat(params.get('t')) : 15.6;
 const state = { hp: 3, hpMax: 3, breath: 1, started: STILL || params.has('notitle') };
 const spawn = params.get('spawn')?.split(',').map(Number) ?? [-9, 3.2];
-player.position.set(spawn[0], heightAt(spawn[0], spawn[1]), spawn[1]);
-let facing = Math.PI / 2;
+if (!params.has('lineup')) player.position.set(spawn[0], heightAt(spawn[0], spawn[1]), spawn[1]);
+let facing = params.has('face') ? parseFloat(params.get('face')) : Math.PI / 2;
 player.rotation.y = facing;
+const vel = new THREE.Vector3();   // horizontal velocity (inertia)
+let turnRate = 0;
 
-// camera rig
-const cam = { yaw: parseFloat(params.get('yaw') ?? -2.3), pitch: parseFloat(params.get('pitch') ?? 0.32), dist: parseFloat(params.get('dist') ?? 7.5), target: new THREE.Vector3() };
-let dragging = false, lastX = 0, lastY = 0;
-renderer.domElement.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
-addEventListener('pointerup', () => (dragging = false));
-addEventListener('pointermove', (e) => {
-  if (!dragging) return;
-  cam.yaw -= (e.clientX - lastX) * 0.005; cam.pitch = Math.min(1.2, Math.max(0.05, cam.pitch + (e.clientY - lastY) * 0.004));
-  lastX = e.clientX; lastY = e.clientY;
+// camera rig — a Zelda-style spring arm behind the player
+const cam = {
+  yaw: params.has('yaw') ? parseFloat(params.get('yaw')) : facing + Math.PI,
+  pitch: parseFloat(params.get('pitch') ?? 0.3), dist: parseFloat(params.get('dist') ?? 5.0), distNow: 5.0,
+  target: new THREE.Vector3(), lastInput: -10, recenter: false, fov: 50,
+};
+const canvas = renderer.domElement;
+canvas.addEventListener('click', () => {
+  if (Dialog.open) { Dialog.next(); return; }
+  if (state.started && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
 });
-addEventListener('wheel', (e) => { cam.dist = Math.min(16, Math.max(3, cam.dist * (1 + e.deltaY * 0.001))); });
+let dragging = false, lastX = 0, lastY = 0;
+canvas.addEventListener('pointerdown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+addEventListener('pointerup', () => (dragging = false));
+addEventListener('mousemove', (e) => {
+  let dx = 0, dy = 0;
+  if (document.pointerLockElement === canvas) { dx = e.movementX; dy = e.movementY; }
+  else if (dragging) { dx = e.clientX - lastX; dy = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; }
+  else return;
+  cam.yaw -= dx * 0.0032;
+  cam.pitch = Math.min(1.25, Math.max(-0.35, cam.pitch + dy * 0.0026));
+  cam.lastInput = t; cam.recenter = false;
+});
+addEventListener('wheel', (e) => { cam.dist = Math.min(11, Math.max(2.5, cam.dist * (1 + e.deltaY * 0.001))); });
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space') interact(); });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyE' || e.code === 'Space') interact(); if (e.code === 'KeyQ') cam.recenter = true; });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
-document.getElementById('dialog').addEventListener('click', () => Dialog.next());
+document.getElementById('dialog').addEventListener('click', (e) => { e.stopPropagation(); Dialog.next(); });
 
 const title = document.getElementById('title');
 if (state.started) title.classList.add('gone');
@@ -492,52 +542,103 @@ function resolve(p) {
 let seaWarned = 0;
 const tmpV = new THREE.Vector3();
 function updatePlayer(dt) {
-  let speed = 0;
+  let ix = 0, iz = 0, run = false;
   if (state.started && !Dialog.open && !sleeping) {
     const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-    const s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-    if (f || s) {
-      const run = (keys.ShiftLeft || keys.ShiftRight) && state.breath > 0.02;
-      speed = run ? 4.8 : 2.4;
-      if (run) state.breath = Math.max(0, state.breath - dt * 0.16);
+    const sd = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    if (f || sd) {
       const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
-      const dx = fx * f - fz * -s * -1, dz = fz * f + fx * -s * -1;
-      const mx = fx * f + (-fz) * s, mz = fz * f + fx * s;
-      const len = Math.hypot(mx, mz) || 1;
-      const want = Math.atan2(mx / len, mz / len);
-      let dA = ((want - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      facing += dA * Math.min(1, dt * 12);
-      const next = tmpV.set(player.position.x + mx / len * speed * dt, 0, player.position.z + mz / len * speed * dt);
-      resolve(next);
-      if (heightAt(next.x, next.z) < -0.35) {
-        if (performance.now() - seaWarned > 4000) { UI.toast('아직 깊은 바다에는 들어갈 수 없다.', '바다의 신당에서 헤엄을 배워야 한다.'); seaWarned = performance.now(); }
-      } else {
-        player.position.x = next.x; player.position.z = next.z;
-      }
-      void dx; void dz;
+      ix = fx * f - fz * sd; iz = fz * f + fx * sd;
+      const l = Math.hypot(ix, iz); ix /= l; iz /= l;
+      run = (keys.ShiftLeft || keys.ShiftRight) && state.breath > 0.02;
     }
   }
-  if (speed < 4) state.breath = Math.min(1, state.breath + dt * 0.22);
+  const top = run ? 5.2 : 2.1;
+  const moving = ix || iz;
+  // accelerate toward the wanted velocity; brake a little faster than we speed up
+  const acc = moving ? (run ? 14 : 11) : 16;
+  const k = 1 - Math.exp(-acc * dt);
+  vel.x += (ix * top - vel.x) * k;
+  vel.z += (iz * top - vel.z) * k;
+  const speed = Math.hypot(vel.x, vel.z);
+  if (run && speed > 2.5) state.breath = Math.max(0, state.breath - dt * 0.15);
+  else state.breath = Math.min(1, state.breath + dt * 0.25);
+  if (moving) {
+    // turn smoothly toward the input; sharp reversals turn faster
+    const want = Math.atan2(ix, iz);
+    const dA = ((want - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    const step = dA * (1 - Math.exp(-(Math.abs(dA) > 2.4 ? 22 : 13) * dt));
+    turnRate = step / Math.max(dt, 1e-4);
+    facing += step;
+  } else turnRate *= 0.8;
+  if (speed > 0.01) {
+    const next = tmpV.set(player.position.x + vel.x * dt, 0, player.position.z + vel.z * dt);
+    resolve(next);
+    if (heightAt(next.x, next.z) < -0.35) {
+      vel.set(0, 0, 0);
+      if (performance.now() - seaWarned > 4000) { UI.toast('아직 깊은 바다에는 들어갈 수 없다.', '바다의 신당에서 헤엄을 배워야 한다.'); seaWarned = performance.now(); }
+    } else {
+      // keep velocity consistent with sliding along walls
+      vel.x = (next.x - player.position.x) / dt; vel.z = (next.z - player.position.z) / dt;
+      player.position.x = next.x; player.position.z = next.z;
+    }
+  }
   const gy = Math.max(heightAt(player.position.x, player.position.z), -0.35);
-  player.position.y += (gy - player.position.y) * Math.min(1, dt * 20);
-  player.rotation.y = facing;
-  return speed;
+  player.position.y += (gy - player.position.y) * Math.min(1, dt * 18);
+  if (!params.has('lineup')) player.rotation.y = facing;
+  return Math.hypot(vel.x, vel.z);
 }
 
-function updateCamera(dt) {
-  const goal = player.position.clone().add(new THREE.Vector3(0, 1.35, 0));
-  cam.target.lerp(goal, Math.min(1, dt * 6));
-  const cp = Math.cos(cam.pitch);
-  const want = new THREE.Vector3(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp).multiplyScalar(cam.dist).add(cam.target);
-  want.y = Math.max(want.y, heightAt(want.x, want.z) + 0.5);
-  camera.position.lerp(want, Math.min(1, dt * 8));
-  camera.lookAt(cam.target);
+// is a camera point inside something solid? (terrain, a house, a stone wall)
+function camBlocked(p) {
+  if (p.y < heightAt(p.x, p.z) + 0.25) return true;
+  for (const c of colliders) {
+    if (c.type === 'obb') {
+      const cs = Math.cos(c.rot), sn = Math.sin(c.rot), dx = p.x - c.x, dz = p.z - c.z;
+      if (Math.abs(dx * cs - dz * sn) < c.hx + 0.6 && Math.abs(dx * sn + dz * cs) < c.hz + 0.6 && p.y < (c.top ?? 4)) return true;
+    } else if (c.type === 'seg' && Math.abs(p.x - c.ax) < 6 && Math.abs(p.z - c.az) < 6) {
+      const vx = c.bx - c.ax, vz = c.bz - c.az, wx = p.x - c.ax, wz = p.z - c.az;
+      const u = Math.max(0, Math.min(1, (wx * vx + wz * vz) / (vx * vx + vz * vz || 1)));
+      if (Math.hypot(wx - vx * u, wz - vz * u) < 0.45 && p.y < heightAt(p.x, p.z) + 1.55) return true;
+    }
+  }
+  return false;
 }
+function updateCamera(dt, speed = 0) {
+  // auto-follow: when the player runs and you haven't touched the mouse for a moment,
+  // the camera eases back behind them (but never swings round when walking toward it)
+  const behind = facing + Math.PI;
+  const dy = ((behind - cam.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  if (cam.recenter) { cam.yaw += dy * (1 - Math.exp(-10 * dt)); if (Math.abs(dy) < 0.02) cam.recenter = false; }
+  else if (speed > 0.5 && t - cam.lastInput > 1.4 && Math.abs(dy) < 2.3) cam.yaw += dy * (1 - Math.exp(-1.3 * dt * Math.min(1, speed / 3)));
+  // target sits above the shoulders, leading slightly in the direction of travel
+  const goal = player.position.clone().add(new THREE.Vector3(vel.x * 0.12, 1.05, vel.z * 0.12));
+  cam.target.x += (goal.x - cam.target.x) * (1 - Math.exp(-9 * dt));
+  cam.target.z += (goal.z - cam.target.z) * (1 - Math.exp(-9 * dt));
+  cam.target.y += (goal.y - cam.target.y) * (1 - Math.exp(-5 * dt));
+  const cp = Math.cos(cam.pitch);
+  const dir = new THREE.Vector3(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp);
+  // spring arm: shorten instantly when blocked, ease back out when clear
+  let free = cam.dist;
+  for (let i = 1; i <= 14; i++) {
+    const d = (i / 14) * cam.dist;
+    if (camBlocked(tmpC.copy(cam.target).addScaledVector(dir, d))) { free = Math.max(0.9, d - 0.35); break; }
+  }
+  cam.distNow = free < cam.distNow ? free : cam.distNow + (free - cam.distNow) * (1 - Math.exp(-3 * dt));
+  camera.position.copy(cam.target).addScaledVector(dir, cam.distNow);
+  camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.3);
+  camera.lookAt(cam.target.x, cam.target.y + 0.15, cam.target.z);
+  // a touch wider when running
+  const fov = 50 + Math.min(1, Math.max(0, (speed - 2.5) / 2.5)) * 7;
+  cam.fov += (fov - cam.fov) * (1 - Math.exp(-4 * dt));
+  if (Math.abs(camera.fov - cam.fov) > 0.01) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
+}
+const tmpC = new THREE.Vector3();
 
 // fixed camera for screenshots: ?cam=x,y,z,tx,ty,tz
 const fixedCam = params.get('cam')?.split(',').map(Number);
 if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); }
-else { cam.target.copy(player.position).add(new THREE.Vector3(0, 1.35, 0)); updateCamera(1); }
+else { cam.target.copy(player.position).add(new THREE.Vector3(0, 1.05, 0)); cam.distNow = cam.dist; updateCamera(1 / 30); }
 
 // ---------------- loop ----------------
 const clock = new THREE.Clock();
@@ -553,7 +654,9 @@ function frame() {
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
 
   const speed = updatePlayer(dt);
-  animateCharacter(player.userData.rig, dt, t, speed);
+  const poseSpeed = params.has('walk') ? parseFloat(params.get('walk')) : speed;
+  animateCharacter(player.userData.rig, dt, t, poseSpeed, 0, turnRate);
+  wind.value = t;
   for (const [ch, who] of [[okja, 'okja'], [samchon, 'samchon']]) {
     const talking = talkingTo && talkingTo.who === who;
     if (talking) {
@@ -562,11 +665,19 @@ function frame() {
     }
     animateCharacter(ch.userData.rig, dt, t, 0, talking ? 1 : 0);
   }
-  if (!fixedCam) updateCamera(dt);
+  if (!fixedCam) updateCamera(dt, speed);
 
   const st = sky.update(date, hours, player.position, t);
   sea.userData.update(t);
-  scene.fog.color.copy(st.horizon).multiplyScalar(0.92);
+  // aerial perspective: distance fades toward a sky-tinted haze (blue by day, warm at dusk)
+  scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.35 * (1 - st.night)).multiplyScalar(0.95);
+  // god rays toward the sun when it is in front of the camera and not too high
+  const sv = tmpC.copy(sky.uniforms.sunDir.value).multiplyScalar(500).add(camera.position).project(camera);
+  const inFront = tmpC.z < 1 && Math.abs(tmpC.x) < 1.6 && Math.abs(tmpC.y) < 1.6;
+  rays.uniforms.sun.value.set(tmpC.x * 0.5 + 0.5, tmpC.y * 0.5 + 0.5);
+  rays.uniforms.strength.value = inFront ? 0.32 * (1 - st.night) * (0.4 + 0.6 * smooth(40, 6, st.sunEl)) : 0;
+  rays.uniforms.tint.value.copy(sky.uniforms.sunCol.value);
+  rays.uniforms.tDepth.value = ao.beautyRenderTarget?.depthTexture ?? null;
   renderer.toneMappingExposure = 1.1 + st.night * 0.9;
   grade.uniforms.uNight.value = st.night;
   const lampOn = smooth(0.15, 0.7, st.night);
@@ -585,8 +696,8 @@ function frame() {
 
   composer.render();
   window.__frames = (window.__frames || 0) + 1;
-  if (window.__frames > 3) window.__ready = true;
-  if (STILL && window.__frames > 4) return; // screenshots: stop after the image settles
+  if (window.__frames > 12) window.__ready = true;
+  if (STILL && window.__frames > 14) return; // screenshots: stop after the image settles
   requestAnimationFrame(frame);
 }
 frame();
