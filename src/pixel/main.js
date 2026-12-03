@@ -728,8 +728,53 @@ const beacon = new THREE.Group();
   beacon.userData = { beam, gem, ring }; beacon.visible = false; scene.add(beacon);
 }
 let questKey = '';
-function updateQuest(t) {
+// 빛 발자국: the walkable route to the goal, drawn as glowing dots on the ground that flow toward it
+const TRAIL_N = 18;
+const trailDots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.17, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb840).multiplyScalar(2.2), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }), TRAIL_N);
+trailDots.frustumCulled = false; trailDots.count = 0; scene.add(trailDots);
+let trailPath = [], trailFrom = '', trailT = 0;
+function routeTo(gx, gy) { // breadth-first over walkable tiles, from the player toward the goal tile
+  const sx = player.tx, sy = player.ty, tx = Math.floor(gx), ty = Math.floor(gy);
+  if (sx === tx && sy === ty) return [];
+  const prev = new Int32Array(W * H).fill(-1), q = [sy * W + sx]; prev[sy * W + sx] = sy * W + sx;
+  let best = sy * W + sx, bestD = Math.abs(sx - tx) + Math.abs(sy - ty);
+  for (let h = 0; h < q.length && q.length < 2600; h++) {
+    const c = q[h], cx = c % W, cy = (c / W) | 0;
+    const dd = Math.abs(cx - tx) + Math.abs(cy - ty);
+    if (dd < bestD) { bestD = dd; best = c; }
+    if (dd === 0) break;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx, ny = cy + dy, n = ny * W + nx;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev[n] !== -1) continue;
+      const goalTile = nx === tx && ny === ty;
+      if (!goalTile && (map.walls.has(`${nx},${ny}`) || world.solids.has(`${nx},${ny}`) || (WATER(map.at(nx, ny)) && !combat.canSwim(map.at(nx, ny))) || Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55)) continue;
+      prev[n] = c; q.push(n);
+    }
+  }
+  const path = []; for (let c = best; c !== sy * W + sx && path.length < 400; c = prev[c]) path.push([c % W, (c / W) | 0]);
+  return path.reverse();
+}
+const _m4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+function updateTrail(g, t, dt) {
+  if (!g || INTRO && !g) { trailDots.count = 0; return; }
+  const key = `${player.tx},${player.ty}>${Math.floor(g.x)},${Math.floor(g.y)}`;
+  trailT -= dt;
+  if (key !== trailFrom && trailT <= 0) { trailFrom = key; trailT = 0.25; trailPath = routeTo(g.x, g.y); }
+  const n = Math.min(TRAIL_N, trailPath.length);
+  trailDots.count = n;
+  for (let i = 0; i < n; i++) {
+    const [x, y] = trailPath[i];
+    const wave = 0.5 + 0.5 * Math.sin(t * 6 - i * 0.7); // a pulse running toward the goal
+    const fade = 1 - i / (TRAIL_N + 2);
+    _p.set(x + 0.5, (map.surface ? map.surface(x + 0.5, y + 0.5) : 0) + 0.06, y + 0.5);
+    _s.setScalar((0.7 + wave * 0.6) * fade + 0.15);
+    _m4.compose(_p, _q, _s); trailDots.setMatrixAt(i, _m4);
+  }
+  trailDots.instanceMatrix.needsUpdate = true;
+}
+function updateQuest(t, dt = 1 / 60) {
   let g = null; try { g = storyGoal(); } catch (e) { console.error(e); }
+  try { updateTrail(g, t, dt); } catch (e) { console.error(e); trailDots.count = 0; }
   const hideCard = !g || INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen();
   questEl.classList.toggle('hide', hideCard);
   beacon.visible = !!g;
@@ -785,7 +830,7 @@ function loop() {
   economy.update(dt, t);
   shrines.update(dt, t);
   dexWatch(dt);
-  updateQuest(t);
+  updateQuest(t, dt);
   for (const it of items) if (!it.taken) { const k = 0.5 + 0.5 * Math.sin(t * 3 + it.ph); it.glint.scale.setScalar(0.5 + k * 0.7); it.glint.material.opacity = 0.35 + k * 0.65; it.glint.position.y = 0.45 + k * 0.15; }
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
