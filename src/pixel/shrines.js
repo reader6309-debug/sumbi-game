@@ -146,16 +146,20 @@ export function createShrines(ctx) {
   }
 
   // ember hook (불씨 hits a lamp)
+  // light one stone lamp; all four burning together wakes the shrine
+  function lightLamp(site, l) {
+    const fresh = !(l.lit > 0);
+    l.lit = 40; // seconds — long enough to walk round all four without a race
+    const n = site.lampObjs.filter((q) => q.lit > 0).length;
+    if (fresh) { sfx('burst'); ctx.toast(`돌등에 불이 붙었다 · ${n} / 4`, n < 4 ? '불은 한동안 탄다 · 나머지 돌등에도 붙이자' : ''); }
+    if (n === 4 && !done[site.id]) {
+      site.lampObjs.forEach((q) => { q.lit = 1e9; }); done[site.id] = true;
+      setTimeout(() => ctx.say(site.name, [['네 돌등에 한꺼번에 불이 밝았다.', ''], ['어둠 속에서 길을 잃지 않게, 옛 사람덜은 당에 불을 밝혔수다.', '어둠 속에서 길을 잃지 않도록 옛사람들은 당에 불을 밝혔어요.']], () => { done[site.id] = false; reward(site); }), 500);
+    }
+  }
   function onEmber(bx, bz) {
     for (const site of sites) if (site.kind === 'lamps' && !done[site.id]) for (const l of site.lampObjs) {
-      if (Math.hypot(l.x + 0.5 - bx, l.y + 0.5 - bz) < 0.65) {
-        l.lit = 7; // seconds
-        if (site.lampObjs.every((q) => q.lit > 0)) {
-          site.lampObjs.forEach((q) => { q.lit = 1e9; });
-          setTimeout(() => ctx.say(site.name, [['네 돌등에 한꺼번에 불이 밝았다.', ''], ['어둠 속에서 길을 잃지 않게, 옛 사람덜은 당에 불을 밝혔수다.', '어둠 속에서 길을 잃지 않도록 옛사람들은 당에 불을 밝혔어요.']], () => reward(site)), 500);
-        }
-        return true;
-      }
+      if (Math.hypot(l.x + 0.5 - bx, l.y + 0.5 - bz) < 0.95) { lightLamp(site, l); return true; }
     }
     return false;
   }
@@ -213,9 +217,13 @@ export function createShrines(ctx) {
           return true;
         }
       }
+      if (site.kind === 'lamps' && !done[site.id]) {
+        const l = site.lampObjs.find((q) => Math.abs(q.x - fx) + Math.abs(q.y - fy) === 0 || Math.hypot(q.x - ctx.player.tx, q.y - ctx.player.ty) < 1.5);
+        if (l) { if (ctx.hasFire()) lightLamp(site, l); else ctx.toast('불 붙일 것이 없다.', '거문오름 굴속 불의 신당에서 불씨를 얻자'); return true; }
+      }
       if (site.kind === 'lamps' && atAltar) {
         if (done[site.id]) { ctx.say(site.name, [['네 돌등이 밝게 타고 있다.', '']]); return true; }
-        ctx.say(site.name, [['들녘 한가운데의 작은 당. 네 귀퉁이에 불 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글귀: "네 불이 한꺼번에 밝을 때 당이 깨어나리라."', ''], [ctx.hasFire() ? '불씨(C)를 던져 돌등에 불을 붙이자. 불은 금세 꺼진다.' : '불 붙일 것이 없다. 거문오름 굴속 용암석주 발치에 불씨가 있다던데…', '']]);
+        ctx.say(site.name, [['들녘 한가운데의 작은 당. 네 귀퉁이에 불 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글귀: "네 불이 한꺼번에 밝을 때 당이 깨어나리라."', ''], [ctx.hasFire() ? '돌등 앞에서 E를 누르거나 불씨(C)를 던져 불을 붙이자. 네 개를 모두 밝히면 된다.' : '불 붙일 것이 없다. 거문오름 굴속 용암석주 발치에 불씨가 있다던데…', '']]);
         return true;
       }
     }

@@ -179,7 +179,8 @@ let sumTaken = !VILLAGE || !!saved.sum1;
 if (sumTaken) sumLight.intensity = 0;
 
 const sundeok = map.yards.find((y) => y.id === 'sundeok');
-const bag = saved.bag ?? { bomal: 0, gujaenggi: 0, meyeok: 0, sum: 0 };
+const bag = { bomal: 0, gujaenggi: 0, meyeok: 0, sum: 0, ...(saved.bag ?? {}) };
+for (const k of ['bomal', 'gujaenggi', 'meyeok', 'sum', 'don', 'jogak']) if (k in bag && !Number.isFinite(bag[k])) bag[k] = 0; // repair old saves (undefined / null)
 const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
 
 // ---------------- dialogue (Jeju speech + 표준어 gloss; flagged for native review)
