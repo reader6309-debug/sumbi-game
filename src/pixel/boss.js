@@ -67,7 +67,7 @@ export function createBoss(ctx) {
 
   // UI: boss bar
   const bar = document.createElement('div'); bar.id = 'bossbar'; bar.className = 'hide';
-  bar.innerHTML = '<b>김녕굴의 큰 뱀</b><small>검은 숨에 씐 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(bar);
+  bar.innerHTML = '<b>김녕굴 큰 뱀</b><small>검은 숨에 홀린 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(bar);
   const armorLeft = () => segs.reduce((a, s) => a + Math.max(0, s.ahp), 0) + (mask ? st.maskHp : 0);
   const armorMax = 4 * 3 + 3;
   const drawBar = () => { bar.querySelector('i').style.width = `${(armorLeft() / armorMax) * 100}%`; };
@@ -76,7 +76,7 @@ export function createBoss(ctx) {
   function startFight() {
     st.phase = 'circle'; st.mt = 0; bar.classList.remove('hide'); drawBar();
     ctx.seal(true);
-    ctx.title('김녕굴의 큰 뱀', '검은 숨에 씐 굴의 수호신 · 금빛 몸은 가호에 막힌다 · 검은 갑옷을 깨라');
+    ctx.title('김녕굴 큰 뱀', '검은 숨에 홀린 굴의 수호신');
     ctx.shake(0.4); sfx('roar');
   }
   function sparkle(p, n, col) { ctx.spark(p, n, col); }
@@ -86,7 +86,7 @@ export function createBoss(ctx) {
     if (st.phase === 'free' || st.phase === 'sleep') return false;
     // head mask, only while the snake lies stunned
     if (mask && mask.visible && Math.hypot(x - head.m.position.x, z - head.m.position.z) < 1.0) {
-      if (st.phase !== 'stunned') { ctx.toast('검은 탈이 단단하다.', '먼저 몸의 검은 갑옷을 깨자.'); sparkle(head.m.position.clone().setY(1), 6, 'holy'); return true; }
+      if (st.phase !== 'stunned') { ctx.toast('검은 탈이 꿈쩍도 하지 않는다.', '먼저 몸을 덮은 검은 갑옷부터 깨자.'); sparkle(head.m.position.clone().setY(1), 6, 'holy'); return true; }
       st.maskHp -= dmg; st.flash = 0.2; ctx.shake(0.2); sparkle(head.m.position.clone().setY(1), 12, 'smoke'); drawBar();
       if (st.maskHp <= 0) purify();
       return true;
@@ -96,14 +96,14 @@ export function createBoss(ctx) {
       if (s.armor && s.ahp > 0) {
         s.ahp -= dmg; st.flash = 0.15; ctx.shake(0.15); sparkle(s.m.position.clone().setY(0.9), 10, 'smoke');
         sfx('hit');
-        if (s.ahp <= 0) { sfx('burst'); s.armor.visible = false; sparkle(s.m.position.clone().setY(0.9), 24, 'smoke'); ctx.toast('검은 갑옷이 깨졌다!', `${segs.filter((q) => q.ahp > 0).length}개 남음`); }
+        if (s.ahp <= 0) { sfx('burst'); s.armor.visible = false; sparkle(s.m.position.clone().setY(0.9), 24, 'smoke'); ctx.toast('검은 갑옷이 부서졌다!', `남은 갑옷 ${segs.filter((q) => q.ahp > 0).length}개`); }
         drawBar();
-        if (segs.every((q) => q.ahp <= 0) && st.phase !== 'stunned') { st.phase = 'stunned'; st.mt = 0; ctx.toast('큰 뱀이 쓰러졌다!', '머리의 검은 탈을 깨라!'); ctx.shake(0.5); }
+        if (segs.every((q) => q.ahp <= 0) && st.phase !== 'stunned') { st.phase = 'stunned'; st.mt = 0; ctx.toast('큰 뱀이 쓰러졌다!', '지금이다, 머리의 검은 탈을 노려라!'); ctx.shake(0.5); }
         return true;
       }
       // golden body: the divine protection turns the blow aside
       sparkle(s.m.position.clone().setY(0.9), 8, 'holy'); sfx('block');
-      if (!hit.warned) { hit.warned = true; ctx.toast('금빛 몸은 신의 가호에 막힌다.', '검은 갑옷만 깰 수 있다.'); }
+      if (!hit.warned) { hit.warned = true; ctx.toast('금빛 비늘은 가호에 지켜지고 있다.', '검은 갑옷만 노리자.'); }
       return true;
     }
     return false;
@@ -162,7 +162,7 @@ export function createBoss(ctx) {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
       head.m.rotation.z = Math.sin(t * 3) * 0.1;
       if (st.mt > 7) { // it wakes and the armor grows back a little
-        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉긴다!', '');
+        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 되살아났다.');
         for (const s of segs) if (s.armor) { s.ahp = 1; s.armor.visible = true; } drawBar();
       }
     } else if (st.phase === 'free') {

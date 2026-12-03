@@ -108,11 +108,11 @@ const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : new Actor(lookFrom(sav
 if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
 const npcs = !VILLAGE ? [] : [
-  { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
-  { id: 'sang', name: '복순 · 상군 해녀', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
-  { id: 'old', name: '할망 해녀', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
-  { id: 'samchon', name: '마을 삼촌', actor: new Actor(LOOKS.samchon, 25, 20, 'down') },
-  { id: 'otjip', name: '갈옷 옷방 삼춘', actor: new Actor(LOOKS.otjip, 35, 18, 'down') },
+  { id: 'okja', name: '옥자 삼춘', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
+  { id: 'sang', name: '상군 복순', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
+  { id: 'old', name: '춘자 할망', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
+  { id: 'samchon', name: '성철 삼춘', actor: new Actor(LOOKS.samchon, 25, 20, 'down') },
+  { id: 'otjip', name: '갈옷집 영희 삼춘', actor: new Actor(LOOKS.otjip, 35, 18, 'down') },
 ];
 
 // ---------------- collectibles & things to look at
@@ -151,24 +151,24 @@ const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
 const talked = saved.talked ?? {};
 const SCRIPT = {
   okja: () => (talked.okja ? (bag.bomal + bag.gujaenggi + bag.meyeok >= 5 ? [
-    ['잘도 줍엄저! 상군 될 상이여.', '잘도 줍는구나! 상군 될 얼굴이야.'],
+    ['잘도 줍엄저! 상군 될 상이여.', '잘도 줍는구나! 상군 해녀 될 상이네.'],
     ['어둡거든 할망 집이 강 자라. 이불은 그대로 이시메.', '어두워지면 할머니 집에 가서 자렴. 이불은 그대로 있으니까.']] : [
     ['할망 집 정낭 봐시냐? 세 개 다 걸쳐져 이서.', '할머니 집 정낭 봤니? 세 개가 다 걸쳐져 있어.'],
     ['주인이 멀리 갔댄 허는 뜻이여.', '주인이 멀리 갔다는 뜻이야.']]) : [
     ['아이고, 이게 누게고? 순덕이 손지 아니가?', '아이고, 이게 누구야? 순덕이 손주 아니니?'],
-    ['육지서 혼자 완? 하영 속앗저.', '육지에서 혼자 왔니? 많이 수고했다.'],
-    ['느네 할망은… 그날 물질 나강 안 돌아와서.', '너희 할머니는… 그날 물질 나가서 안 돌아왔어.'],
+    ['육지서 혼자 완? 하영 속앗저.', '육지에서 혼자 왔어? 먼 길 고생 많았다.'],
+    ['느네 할망은… 그날 물질 나강 안 돌아와서.', '너희 할머니는… 그날 물질 나가서 돌아오지 않았어.'],
     ['요새 바당이 수상허다. 물빛이 검어지는 디가 이서.', '요즘 바다가 수상해. 물빛이 검어지는 데가 있어.'],
-    ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많이 있으니, 주워 봐.']]),
+    ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많으니까 주워 봐.']]),
   sang: () => [['물에 들젠 허믄 숨부터 잘 쉬어사 혼다.', '물에 들어가려면 숨부터 잘 쉬어야 해.'], ['숨비소리 들어봐시냐? 휘이— 허는 거.', '숨비소리 들어 봤니? 휘이— 하는 거.']],
   old: () => [['나 젊을 땐 무명 물옷 입엉 물질 해서.', '나 젊을 땐 무명 물옷 입고 물질 했어.'], ['순덕이는 나보다 숨이 질었주.', '순덕이는 나보다 숨이 길었지.']],
   otjip: () => (talked.otjip ? [['또 완? 골라 보라.', '또 왔니? 골라 보렴.']] : [
-    ['어서 옵서. 갈옷 옷방이우다.', '어서 오세요. 갈옷 옷방이에요.'],
+    ['어서 옵서. 갈옷집이우다.', '어서 오세요. 갈옷집이에요.'],
     ['풋감 즙으로 물들영 햇볕에 말리믄 이추룩 고운 갈색이 나주.', '덜 익은 감 즙으로 물들여 햇볕에 말리면 이렇게 고운 갈색이 나지.'],
     ['돈 어시믄 보말이영 구쟁기 가졍 오라. 검은 숨 조각도 받으키여.', '돈이 없으면 보말이랑 소라를 가져와. 검은 숨 조각도 받을게.']]),
-  samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불 켜지는 걸 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
+  samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불이 켜지는 걸 봐 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
     ['혼저 옵서예. 이디가 숨비마을이우다.', '어서 오세요. 여기가 숨비마을이에요.'],
-    ['이 폭낭은 마을 지켜주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년을 여기 서 있었어.'],
+    ['이 폭낭은 마을 지켜 주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년이나 여기 서 있었지.'],
     ['겨울엔 당근이영 무 캐느라 바빠. 구좌 당근 먹어 봐시냐?', '겨울엔 당근이랑 무 캐느라 바빠. 구좌 당근 먹어 봤니?']]),
 };
 const $ = (s) => document.querySelector(s);
@@ -215,7 +215,7 @@ const combat = createCombat({
       const [sx, sy] = VILLAGE ? [25, 22] : [26, 2];
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
       revive(); updateCamera(1);
-      setTimeout(() => { cine.irisOpen(1.4); toast('숨이 다해 쓰러졌다…', '누군가 오름 어귀까지 데려다 놓았다.'); }, 700);
+      setTimeout(() => { cine.irisOpen(1.4); toast('눈앞이 캄캄해졌다…', '정신을 차려 보니 누군가 길목까지 옮겨 놓았다.'); }, 700);
     }, 1.3);
   },
 });
@@ -230,15 +230,15 @@ const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, sav
 let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
 function drawGrowth() {
-  growthEl.innerHTML = `<b>본향당 네 곳의 가호</b><p>무엇을 키울까?</p><div class="opts">` +
-    [['전복 껍데기 한 칸', '체력이 늘어난다'], ['숨 한 마디', '더 오래 달리고 잠수한다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
+  growthEl.innerHTML = `<b>본향당의 가호</b><p>무엇을 키울까?</p><div class="opts">` +
+    [['체력 한 칸', '전복 껍데기가 하나 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
 }
 function openGrowth() { growthSel = 0; growthEl.classList.remove('hide'); drawGrowth(); }
 function growthKey(code) {
   if (code === 'ArrowLeft' || code === 'ArrowRight') { growthSel = 1 - growthSel; drawGrowth(); }
   if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) {
     combat.grow(growthSel === 0 ? 'hp' : 'breath'); growthEl.classList.add('hide');
-    toast(growthSel === 0 ? '전복 껍데기가 한 칸 늘었다.' : '숨이 한 마디 길어졌다.', '본향당의 가호'); growthSel = -1;
+    toast(growthSel === 0 ? '체력이 한 칸 늘었다!' : '숨이 한 칸 길어졌다!', '본향당의 가호'); growthSel = -1;
   }
 }
 // ---------------- 김녕굴의 큰 뱀 (cave only)
@@ -264,22 +264,22 @@ if (CAVE) {
     spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 4.2),
     seal: (on) => door.set(on),
-    summon: () => { combat.spawn(map.zones.boss.x - 5, map.zones.boss.y + 2, 'grunt'); combat.spawn(map.zones.boss.x + 5, map.zones.boss.y + 2, 'grunt'); toast('검은 숨이 잡귀를 불러낸다!', ''); },
+    summon: () => { combat.spawn(map.zones.boss.x - 5, map.zones.boss.y + 2, 'grunt'); combat.spawn(map.zones.boss.x + 5, map.zones.boss.y + 2, 'grunt'); toast('검은 숨이 잡귀를 불러냈다!', ''); },
     onDefeat: () => {
       saved.bossDone = true; door.set(false);
-      setTimeout(() => say('김녕굴의 큰 뱀', [
-        ['검은 탈이 부서지며 검은 숨이 연기처럼 흩어졌다. 비늘이 금빛으로 되살아난다.', ''],
-        ['"…오래 꿈을 꾸었구나. 검고 찬 꿈이었다."', ''],
-        ['"옛 사람들은 나를 두려워해 제를 지내고, 끝내 칼을 들었지. 너는 칼 대신 숨을 들고 왔구나."', ''],
-        ['"호수 너머로 바다가 열려 있다. 그 길로 나가거라. 할망의 숨결도 바다 쪽에서 났다."', ''],
+      setTimeout(() => say('김녕굴 큰 뱀', [
+        ['검은 탈이 깨지자 검은 숨이 연기처럼 흩어졌다. 비늘이 다시 금빛으로 빛난다.', ''],
+        ['"…긴 꿈을 꾸었구나. 검고 차가운 꿈이었다."', ''],
+        ['"옛사람들은 나를 두려워해 제를 올렸고, 끝내는 칼을 들었지. 그런데 너는 칼 대신 숨을 들고 왔구나."', ''],
+        ['"호수 너머에 바다로 난 길이 있다. 그리로 나가거라. 네 할망의 숨결도 바다 쪽에서 느껴졌다."', ''],
       ], () => {
         lakeSeal.set(false); bag.sum++; hud();
-        cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당 · 정화', title: `숨결 ${bag.sum} / 40`, desc: '김녕굴의 큰 뱀이 본래 모습으로 돌아갔다 · 체력이나 숨을 키울 수 있다' }, () => openGrowth());
+        cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당을 정화했다', title: `할망의 숨결 ${bag.sum} / 40`, desc: '김녕굴 큰 뱀이 본래 모습을 되찾았다 · 체력이나 숨을 키울 수 있다' }, () => openGrowth());
       }), 900);
     },
   });
 }
-const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
 
@@ -331,7 +331,7 @@ let sleeping = false, riding = null;
 function mount(h) {
   riding = h; h.ridden = true; h.head.rotation.x = 0;
   player.tx = h.tx; player.ty = h.ty; player.fx = h.tx; player.fy = h.ty; player.place();
-  toast('제주마에 올라탔다!', '말을 타면 빨리 달릴 수 있다 · E로 내리기');
+  toast('제주마에 올라탔다!', '말을 타면 훨씬 빨리 달린다 · E로 내리기');
 }
 function dismount() {
   const h = riding; riding = null; h.ridden = false;
@@ -354,13 +354,13 @@ function act() {
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
-  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 주웠다!`, it.kind === 'bomal' ? '보말: 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기: 제주말로 소라' : '메역: 제주말로 미역'); return; }
+  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
     sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
-    say('', [['숨결 1 / 40 · 불턱의 온기', ''], ['할망은 여기서 언 몸을 녹이며, 다른 해녀들과 웃곤 했다.', '']]); return;
+    say('', [['할망의 숨결 1 / 40 · 불턱의 온기', ''], ['할망은 이곳에서 언 몸을 녹이며 다른 해녀들과 웃곤 했다.', '']]); return;
   }
   if (sundeok && Math.abs(fx - sundeok.gate.x) <= 1 && fy === sundeok.gate.y) {
-    say('정낭', [['정주석 구멍에 나무 세 개가 모두 걸쳐져 있다.', ''], ['정낭 하나면 "곧 돌아옴", 둘이면 "조금 멀리", 셋이면 "멀리 나갔음".', ''], ['할망은 어디까지 간 걸까.', '']]); return;
+    say('정낭', [['정주석 구멍에 정낭 세 개가 모두 걸쳐져 있다.', ''], ['하나는 "곧 돌아옴", 둘은 "조금 멀리 감", 셋은 "멀리 떠남"이라는 뜻이다.', ''], ['할망은… 어디까지 가 버린 걸까.', '']]); return;
   }
   const sg = map.objects.find((o) => o.kind === 'sign' && Math.floor(o.x) === fx && Math.floor(o.y) === fy);
   if (sg) { say('표지판 · ' + sg.title, sg.lines); return; }
@@ -370,9 +370,9 @@ function act() {
   if (hz) { mount(hz); return; }
   const door = sundeok?.door;
   if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
-    if (hours > 5 && hours < 17) { toast('아직 해가 떠 있다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
+    if (hours > 5 && hours < 17) { toast('아직 해가 중천이다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
     sleeping = true; $('#fade').classList.add('on');
-    setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 나는 이불에서 잤다.', '아침이 밝았다.'); }, 1800);
+    setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 밴 이불을 덮고 잠이 들었다.', '아침이 밝았다.'); }, 1800);
   }
 }
 function stepActor(a, dt) {
@@ -524,7 +524,7 @@ function loop() {
   shrines.update(dt, t);
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
-    cine.areaTitle('오름 전망대', '먹물이 번지듯 들녘이 지도에 그려진다 · M 지도', 3.6);
+    cine.areaTitle('오름 정상', '들녘이 먹물 번지듯 지도에 새겨졌다 · M 지도', 3.6);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
@@ -591,7 +591,7 @@ const intro = INTRO ? createIntro({
 }) : null;
 if (!STILL && !INTRO) {
   cine.arrive(...AREA);
-  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 후. 육지에서 온 배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개 걸린 집이다.'), 4200); }
+  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 뒤, 육지에서 온 배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200); }
 }
 loop();
 sessionStorage.removeItem('sumbi');

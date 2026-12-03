@@ -53,12 +53,12 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   for (const o of map.objects) {
     if (o.kind === 'sintree') icon(o.x, o.y, '당', '#b8324a', '본향당');
     if (o.kind === 'bulteok') icon(o.x, o.y, '불', '#d8742a', '불턱');
-    if (o.kind === 'clothesline') icon(o.x, o.y - 1, '옷', '#9a5a2a', '갈옷 옷방');
+    if (o.kind === 'clothesline') icon(o.x, o.y - 1, '옷', '#9a5a2a', '갈옷집');
     if (o.kind === 'dodaebul') icon(o.x, o.y, '등', '#c89a20', '도대불');
     if (o.kind === 'sign') icon(o.x, o.y, '·', '#6a5a40', null);
     if (o.kind === 'horse') icon(o.x, o.y, '말', '#7a5a3a', null);
   }
-  if (map.lookout) icon(map.lookout[0] + 0.5, map.lookout[1] + 0.5, '望', '#5a7a3a', '정상 전망대');
+  if (map.lookout) icon(map.lookout[0] + 0.5, map.lookout[1] + 0.5, '望', '#5a7a3a', '오름 정상');
   for (const o of map.objects) if (o.kind === 'cavemouth') icon(o.x, o.y, '굴', '#e04a1a', '불의 신당 입구');
   if (map.cave) { icon(map.zones.column.x + 0.5, map.zones.column.y + 0.5, '火', '#e04a1a', '용암석주의 방'); icon(map.zones.boss.x, map.zones.boss.y, '蛇', '#6a2a8a', '김녕굴'); icon(map.zones.lake.x, map.zones.lake.y, '水', '#2a7a98', '용천동굴 호수'); }
   const sundeok = map.yards?.find((y) => y.id === 'sundeok'); if (sundeok) icon(sundeok.door.x, sundeok.door.y - 1, '집', '#3f7d8c', '할망 집');
@@ -114,7 +114,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   document.body.appendChild(mini);
   const mg = mini.getContext('2d');
   const big = document.createElement('div'); big.id = 'bigmap'; big.className = 'hide';
-  big.innerHTML = `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망의 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>M · Esc 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
+  big.innerHTML = `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망이 그린 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>M · Esc 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
   document.body.appendChild(big);
   const bc = big.querySelector('canvas'); bc.width = base.width; bc.height = base.height;
   const bg = bc.getContext('2d');

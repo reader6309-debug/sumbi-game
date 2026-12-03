@@ -9,7 +9,7 @@ export const HALMANG = { skin: 0xb98262, hair: 0xd8d4cc, top: 0x1e2126, bottom: 
 export function createIntro(ctx) {
   const { scene, player, map, combat } = ctx;
   const el = document.createElement('div'); el.id = 'intro';
-  el.innerHTML = `<div class="logo"><h1>숨비</h1><p>제주 해녀의 숨</p><small>아무 키나 누르세요</small></div><div class="cap"></div>`;
+  el.innerHTML = `<div class="logo"><h1>숨비</h1><p>바당에 남은 숨</p><small>아무 키나 누르세요</small></div><div class="cap"></div>`;
   document.body.appendChild(el);
   const cap = el.querySelector('.cap');
   const st = { stage: 'title', t: 0, fog: 0, spawnT: 0, spawned: 0, ending: false };
@@ -28,10 +28,10 @@ export function createIntro(ctx) {
   }
   async function begin() {
     el.querySelector('.logo').classList.add('off');
-    await caption(['구좌읍 하도리. 어느 맑은 겨울 아침.'], 2600);
+    await caption(['제주, 구좌읍 하도리. 바람 한 점 없는 겨울 아침.'], 2600);
     el.classList.add('play');
     st.stage = 'shore';
-    ctx.toast('물질 나가자.', '바다로 들어가면 헤엄친다 · C 잠수 · X 빗창');
+    ctx.toast('오늘도 물질을 나간다.', '바다로 걸어 들어가자 · C 물속으로 · X 빗창');
   }
   addEventListener('keydown', function onKey(e) {
     if (st.stage !== 'title') return;
@@ -42,7 +42,7 @@ export function createIntro(ctx) {
     if (st.ending) return; st.ending = true;
     el.classList.remove('play'); el.classList.add('dark');
     setTimeout(async () => {
-      await caption(['숨이 다했다.', '그날, 할망은 물 밖으로 나오지 않았다.'], 2800);
+      await caption(['숨이 다했다.', '그날, 할망은 끝내 물 밖으로 나오지 않았다.'], 2800);
       await caption(['사흘 후'], 2400);
       ctx.finish();
     }, 1600);
@@ -63,7 +63,7 @@ export function createIntro(ctx) {
           const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 2;
           const x = Math.max(1, Math.min(54, player.fx + 0.5 + Math.cos(a) * r)), y = Math.max(1, Math.min(8, player.fy + 0.5 + Math.sin(a) * r * 0.5));
           combat.spawn(x, y, Math.random() < 0.3 ? 'jar' : 'grunt');
-          if (st.spawned === 1) ctx.toast('검은 숨이다…!', '');
+          if (st.spawned === 1) ctx.toast('바다가… 검게 물든다.', '');
         }
       }
       if (st.t > 6) combat.st.breathWait = 0.6; // no catching breath in the fog

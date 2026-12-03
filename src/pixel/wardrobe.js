@@ -13,31 +13,31 @@ export const CATALOG = {
     gyulcap: { name: '감귤 모자', price: 8, set: { head: 'gyulcap' } },
   },
   top: {
-    padding: { name: '육지 패딩', price: 0, set: { top: 0x2c3f66, collar: 0xe0aa3a } },
+    padding: { name: '패딩 점퍼', price: 0, set: { top: 0x2c3f66, collar: 0xe0aa3a } },
     mumyeong: { name: '무명 적삼', price: 6, set: { top: 0xf1ece0, collar: 0xe6dfd0 } },
-    wave: { name: '바당 물결 티', price: 7, set: { top: 0x7cc4e0, collar: 0xf4f8fc, pat: 'wave', pc: 0xf4f8fc } },
+    wave: { name: '물결무늬 티', price: 7, set: { top: 0x7cc4e0, collar: 0xf4f8fc, pat: 'wave', pc: 0xf4f8fc } },
     galot: { name: '갈옷 적삼', price: 8, set: { top: 0xb06a32, collar: 0x7a4720 } },
     gyulhood: { name: '감귤 후드', price: 9, set: { top: 0xf28a1a, collar: 0xffd27a } },
-    rubber: { name: '해녀 고무옷 웃옷', price: 10, set: { top: 0x1e2126, collar: 0x2f8a8a, pat: 'stripe', pc: 0x2f8a8a } },
+    rubber: { name: '고무옷 상의', price: 10, set: { top: 0x1e2126, collar: 0x2f8a8a, pat: 'stripe', pc: 0x2f8a8a } },
     dongbaek: { name: '동백 무늬 저고리', price: 12, set: { top: 0xf4ecd8, collar: 0x2f6b3c, pat: 'flower', pc: 0xd8203a } },
   },
   bottom: {
     jeans: { name: '청바지', price: 0, set: { bottom: 0x4a5a78, shoe: 0xf0ece0 } },
     mombbae: { name: '무명 몸뻬', price: 5, set: { bottom: 0xe6dfd0, shoe: 0x6a5a4a } },
     galpants: { name: '갈옷 바지', price: 6, set: { bottom: 0x8c5428, shoe: 0x3a2e26 } },
-    rubberpants: { name: '고무옷 바지', price: 7, set: { bottom: 0x1e2126, shoe: 0x1e2126 } },
+    rubberpants: { name: '고무옷 하의', price: 7, set: { bottom: 0x1e2126, shoe: 0x1e2126 } },
   },
   acc: {
     none: { name: '없음', price: 0, set: { acc: [] } },
-    pack: { name: '육지 가방', price: 0, set: { acc: ['pack'] } },
-    gyul: { name: '감귤 한 알', price: 3, set: { acc: ['gyul'] } },
+    pack: { name: '배낭', price: 0, set: { acc: ['pack'] } },
+    gyul: { name: '귤 한 알', price: 3, set: { acc: ['gyul'] } },
     camellia: { name: '동백꽃 머리핀', price: 5, set: { acc: ['camellia'] } },
     tewak: { name: '테왁', price: 10, set: { acc: ['tewak'] } },
   },
 };
 export const SELL = [
   { id: 'bomal', name: '보말', price: 1 }, { id: 'meyeok', name: '메역', price: 1 },
-  { id: 'gujaenggi', name: '구쟁기', price: 2 }, { id: 'jogak', name: '검은 숨 조각', price: 3 },
+  { id: 'gujaenggi', name: '구쟁기', price: 2 }, { id: 'jogak', name: '검은 조각', price: 3 },
 ];
 const BASE = { skin: 0xf0c8a6, hair: 0x3a2a22 };
 
@@ -75,11 +75,11 @@ export function createWardrobe(ctx, saved) {
     } else {
       body = R.length ? R.map((r, i) => {
         const worn = st.wear[tab.id] === r.id, have = own(tab.id, r.id);
-        const tag = st.mode === 'shop' ? (have ? '<span class="have">가짐</span>' : `<span class="${ctx.bag.don >= r.price ? '' : 'poor'}">${r.price} 돌전</span>`) : (worn ? '<span class="have">입는 중</span>' : '');
+        const tag = st.mode === 'shop' ? (have ? '<span class="have">보유</span>' : `<span class="${ctx.bag.don >= r.price ? '' : 'poor'}">${r.price} 돌전</span>`) : (worn ? '<span class="have">착용 중</span>' : '');
         return `<div class="${i === st.row ? 'on' : ''}">${i === st.row ? '▶' : '　'} ${r.name}${tag}</div>`;
       }).join('') : '<div class="empty">아직 없다</div>';
     }
-    const title = st.mode === 'shop' ? '갈옷 옷방' : '옷장';
+    const title = st.mode === 'shop' ? '갈옷집' : '옷장';
     const help = st.mode === 'shop' ? '←→ 종류 · ↑↓ 고르기 · E 사기/팔기 · Esc 나가기' : '←→ 종류 · ↑↓ 고르기 · E 입기 · V 닫기';
     el.innerHTML = `<b>${title}</b><div class="don">돌전 <strong>${ctx.bag.don}</strong></div>${head}<div class="list">${body}</div><small>${help}</small>`;
     // try it on
@@ -105,11 +105,11 @@ export function createWardrobe(ctx, saved) {
         if (!(ctx.bag[r.id] > 0)) ctx.toast(`${r.name}이(가) 없다.`);
         else { ctx.bag[r.id]--; ctx.bag.don += r.price; ctx.hud(); ctx.toast(`${r.name}을(를) 팔았다.`, `+${r.price} 돌전`); }
       } else if (st.mode === 'shop') {
-        if (own(tab.id, r.id)) ctx.toast('이미 가지고 있다.', 'V 옷장에서 갈아입을 수 있다.');
-        else if (ctx.bag.don < r.price) ctx.toast('돌전이 모자라다.', '보말이나 검은 숨 조각을 팔아 보자.');
-        else { ctx.bag.don -= r.price; st.owned.add(`${tab.id}:${r.id}`); ctx.hud(); ctx.toast(`${r.name}을(를) 샀다!`, 'V 옷장에서 갈아입을 수 있다.'); }
+        if (own(tab.id, r.id)) ctx.toast('이미 가지고 있는 옷이다.', 'V 옷장에서 갈아입을 수 있다.');
+        else if (ctx.bag.don < r.price) ctx.toast('돌전이 모자란다.', '보말이나 검은 조각을 팔아 보자.');
+        else { ctx.bag.don -= r.price; st.owned.add(`${tab.id}:${r.id}`); ctx.hud(); ctx.toast(`${r.name}을(를) 샀다!`, 'V 옷장에서 바로 갈아입을 수 있다.'); }
       } else {
-        st.wear[tab.id] = r.id; ctx.toast(`${r.name}`, '갈아입었다.');
+        st.wear[tab.id] = r.id; ctx.toast(`${r.name}(으)로 갈아입었다.`);
       }
     }
     draw();

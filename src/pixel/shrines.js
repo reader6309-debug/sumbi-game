@@ -28,7 +28,7 @@ export function shrineSites(mapName) {
   ];
   return [
     { id: 'bonhyang', kind: 'cloth', name: '본향당', altar: [9, 8], posts: [[6, 6], [12, 6], [6, 9], [12, 9]], colors: [0xd8303a, 0xf4d040, 0x3a7ad8, 0xf4f0e6] },
-    { id: 'deungbul', kind: 'lamps', name: '등불 당', altar: [47, 29], lamps: [[44, 26], [50, 26], [44, 32], [50, 32]], clear: [43, 25, 51, 33] },
+    { id: 'deungbul', kind: 'lamps', name: '등불당', altar: [47, 29], lamps: [[44, 26], [50, 26], [44, 32], [50, 32]], clear: [43, 25, 51, 33] },
   ];
 }
 
@@ -49,7 +49,7 @@ export function createShrines(ctx) {
   function reward(site) {
     done[site.id] = true; sfx('chime');
     ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
-    ctx.fanfare({ icon: ICON, kicker: `${site.name} · 본향당 ${ctx.bag.dang}곳`, title: `숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳을 돌았다 · 체력이나 숨을 키울 수 있다' : `본향당 ${4 - (ctx.bag.dang % 4)}곳을 더 돌면 체력이나 숨이 자란다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
+    ctx.fanfare({ icon: ICON, kicker: `${site.name}을(를) 깨웠다 · 본향당 ${ctx.bag.dang}곳째`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳의 가호가 모였다 · 체력이나 숨을 키울 수 있다' : `본향당을 ${4 - (ctx.bag.dang % 4)}곳 더 깨우면 체력이나 숨을 키울 수 있다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
   }
 
   // ---------------------------------------------------------------- 해신당: 먹돌 밀기
@@ -140,7 +140,7 @@ export function createShrines(ctx) {
     const ok = site.targets.every(([x, y]) => stones.some((q) => q.site === site && q.x === x && q.y === y));
     site.hollows.forEach((h, i) => { const [x, y] = site.targets[i]; h.material.opacity = stones.some((q) => q.x === x && q.y === y) ? 1 : 0.5; });
     if (ok && !done[site.id]) {
-      setTimeout(() => ctx.say(site.name, [['먹돌 두 개가 제단 앞에 나란히 놓였다.', ''], ['"요왕님아, 바당 길 열어 줍서. 물질 간 사람덜 무사히 돌아오게 해 줍서."', '용왕님, 바닷길을 열어 주세요. 물질 간 사람들이 무사히 돌아오게 해 주세요.']], () => reward(site)), 350);
+      setTimeout(() => ctx.say(site.name, [['둥근 먹돌 두 개가 제단 앞에 나란히 놓였다.', ''], ['"요왕님아, 바당 길 열어 줍서. 물질 간 사람덜 무사히 돌아오게 해 줍서."', '용왕님, 바닷길을 열어 주세요. 물질 간 사람들이 무사히 돌아오게 해 주세요.']], () => reward(site)), 350);
     }
   }
 
@@ -166,7 +166,7 @@ export function createShrines(ctx) {
       const atAltar = fx === ax && fy === ay;
       if (site.kind === 'stones' && atAltar) {
         if (done[site.id]) { ctx.say(site.name, [['요왕님께 올린 먹돌이 그대로 놓여 있다.', ''], ['바당 냄새가 난다.', '']]); return true; }
-        ctx.say(site.name, [['바닷가 해신당. 요왕(용왕)님께 무사를 비는 곳이다.', ''], ['제단 앞 움푹한 자리 둘이 비어 있다. 둥근 먹돌을 밀어서 올려 두자.', ''], ['(돌을 향해 걸으면 민다 · 막히면 제단에서 다시 놓기)', '']], () => {
+        ctx.say(site.name, [['바닷가의 해신당. 요왕(용왕)님께 뱃길과 물질의 무사를 빌던 곳이다.', ''], ['제단 앞 움푹 팬 자리 두 곳이 비어 있다. 먹돌을 밀어 채워 보자.', ''], ['(돌 쪽으로 걸으면 민다 · 꼬이면 제단을 조사해 처음부터)', '']], () => {
           for (const s of stones) if (s.site === site) { world.solids.delete(`${s.x},${s.y}`); }
           stones.filter((s) => s.site === site).forEach((s, i) => { const [x, y] = site.stones[i]; s.x0 = s.x; s.y0 = s.y; s.x = x; s.y = y; s.k = 0; world.solids.add(`${x},${y}`); });
           checkStones(site);
@@ -177,16 +177,16 @@ export function createShrines(ctx) {
         const fi = site.flags.findIndex((f) => f.x === fx && f.y === fy);
         if (atAltar) {
           if (done[site.id]) { ctx.say(site.name, [['신목의 물색 천이 바람에 흔들린다.', ''], ['고개를 숙였다.', '']]); return true; }
-          ctx.say(site.name, [['마을을 지켜 주는 신을 모시는 곳, 본향당이다.', ''], ['고개를 숙이자 바람이 일어 물색 천들이 차례로 흔들린다.', ''], ['바람이 흔든 순서대로 천을 만져 보자. (E)', '']], () => { site.state = { mode: 'show', i: 0, t: -0.4 }; });
+          ctx.say(site.name, [['마을을 지켜 주는 본향신을 모신 본향당이다.', ''], ['고개를 숙이자 바람이 일더니 물색 천이 하나씩 차례로 나부낀다.', ''], ['바람이 흔든 순서대로 천을 만져 보자. (E)', '']], () => { site.state = { mode: 'show', i: 0, t: -0.4 }; });
           return true;
         }
         if (fi >= 0) {
-          if (done[site.id] || site.state.mode !== 'input') { ctx.toast('물색 천이 바람에 흔들린다.'); return true; }
+          if (done[site.id] || site.state.mode !== 'input') { ctx.toast('물색 천이 바람에 나부낀다.'); return true; }
           const f = site.flags[fi]; f.hi = 0.6;
           if (site.seq[site.state.i] === fi) {
             site.state.i++;
-            if (site.state.i >= site.seq.length) { site.state.mode = 'done'; setTimeout(() => ctx.say(site.name, [['바람이 멎고, 신목이 크게 한 번 흔들렸다.', ''], ['"잊어불지 말라." 할망 목소리 같은 바람이다.', '"잊어버리지 마라."']], () => reward(site)), 400); }
-          } else { site.state = { mode: 'show', i: 0, t: -0.9 }; ctx.toast('바람이 다시 분다.', '순서를 다시 보자.'); }
+            if (site.state.i >= site.seq.length) { site.state.mode = 'done'; setTimeout(() => ctx.say(site.name, [['바람이 잦아들더니, 신목이 크게 한 번 몸을 떨었다.', ''], ['"잊어불지 말라." 할망 목소리를 닮은 바람이 스쳐 간다.', '"잊어버리지 마라."']], () => reward(site)), 400); }
+          } else { site.state = { mode: 'show', i: 0, t: -0.9 }; ctx.toast('바람이 다시 분다.', '순서를 처음부터 다시 보자.'); }
           return true;
         }
       }
@@ -194,27 +194,27 @@ export function createShrines(ctx) {
         if (atAltar) {
           if (done[site.id]) { ctx.say(site.name, [['아이덜 무사허게 자라게 해 줍서.', '아이들이 무사히 자라게 해 주세요.']]); return true; }
           ctx.say(site.name, [
-            ['일뤠당. 아이들 아픈 데 없이 크라고 비는 당이다. 돌에 글이 새겨져 있다.', ''],
+            ['일뤠당. 아이들이 아프지 않고 자라길 비는 당이다. 돌에 글귀가 새겨져 있다.', ''],
             ['"고씨네 할망은 아침에 밭에 잠깐 나가고,"', ''],
             ['"양씨네는 육지 가서 오래 안 오고,"', ''],
             ['"부씨네는 오일장 갔다 저녁에 온다."', ''],
-            ['"집집 정낭이 바르게 말하믄, 당이 웃으리라."', '집집마다 정낭이 바르게 말하면, 당이 웃으리라.'],
+            ['"집집마다 정낭이 바르게 말하믄, 당이 웃으리라."', '집집마다 정낭이 바르게 말하면, 당이 웃으리라.'],
           ]);
           return true;
         }
         const g = site.gateObjs.find((q) => Math.abs(q.o.x - 0.5 - fx) <= 1 && Math.floor(q.o.y) === fy);
         if (g) {
           if (done[site.id]) { ctx.toast(`${g.who} 정낭`, ['비어 있음', '곧 돌아옴', '조금 멀리', '멀리 나감'][g.o.poles]); return true; }
-          if ((g.o.poles + 1) % 4 === 3 && player.ty === Math.floor(g.o.y) && Math.abs(player.tx + 0.5 - g.o.x) < 1.1) { ctx.toast('정낭 한가운데 서 있다.', '한 걸음 물러서서 걸자.'); return true; }
+          if ((g.o.poles + 1) % 4 === 3 && player.ty === Math.floor(g.o.y) && Math.abs(player.tx + 0.5 - g.o.x) < 1.1) { ctx.toast('정낭 한가운데에 서 있다.', '한 걸음 물러나서 걸자.'); return true; }
           setPoles(g.o, (g.o.poles + 1) % 4);
           ctx.toast(`${g.who} 정낭 · 나무 ${g.o.poles}개`, ['집에 사람이 있음', '곧 돌아옴', '조금 멀리 나감', '멀리 나감'][g.o.poles]);
-          if (gatesSolved(site)) setTimeout(() => ctx.say(site.name, [['어디선가 아이 웃음소리 같은 바람이 지나간다.', ''], ['세 집 정낭이 바르게 말하고 있다.', '']], () => { done[site.id] = true; reward(site); }), 400);
+          if (gatesSolved(site)) setTimeout(() => ctx.say(site.name, [['어디선가 아이 웃음소리를 닮은 바람이 지나간다.', ''], ['세 집의 정낭이 저마다 바르게 말하고 있다.', '']], () => { done[site.id] = true; reward(site); }), 400);
           return true;
         }
       }
       if (site.kind === 'lamps' && atAltar) {
         if (done[site.id]) { ctx.say(site.name, [['네 돌등이 밝게 타고 있다.', '']]); return true; }
-        ctx.say(site.name, [['들녘 가운데 작은 당. 네 귀퉁이에 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글: "네 불이 한 번에 밝을 때 당이 깬다."', ''], [ctx.hasFire() ? '불씨(C)를 던져 돌등에 불을 붙이자. 불은 금방 꺼진다.' : '불을 붙일 것이 없다. 분화구 굴 안, 용암석주 발치에 불씨가 있다던데…', '']]);
+        ctx.say(site.name, [['들녘 한가운데의 작은 당. 네 귀퉁이에 불 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글귀: "네 불이 한꺼번에 밝을 때 당이 깨어나리라."', ''], [ctx.hasFire() ? '불씨(C)를 던져 돌등에 불을 붙이자. 불은 금세 꺼진다.' : '불 붙일 것이 없다. 거문오름 굴속 용암석주 발치에 불씨가 있다던데…', '']]);
         return true;
       }
     }

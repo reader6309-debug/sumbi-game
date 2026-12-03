@@ -9,9 +9,9 @@ import { sfx } from './audio.js';
 
 export const SKILLS = {
   bulssi: { name: '불씨', shrine: '불의 신당 · 거문오름', cost: 20, desc: '불씨를 던져 검은 숨을 태운다' },
-  dodam: { name: '돌담 쌓기', shrine: '돌의 신당 · 영실', cost: 15, desc: '눈앞에 돌담을 쌓아 길을 막는다' },
-  yeon: { name: '방패연 활공', shrine: '바람의 신당 · 섭지코지', cost: 25, desc: '방패연을 타고 앞으로 날아 건넌다' },
-  heom: { name: '헤엄', shrine: '바다의 신당 · 용머리해안', cost: 0, desc: '바다에 들어가 헤엄친다 · C로 잠수' },
+  dodam: { name: '돌담 세우기', shrine: '돌의 신당 · 영실', cost: 15, desc: '눈앞에 돌담을 세워 길을 막는다' },
+  yeon: { name: '방패연', shrine: '바람의 신당 · 섭지코지', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다' },
+  heom: { name: '자맥질', shrine: '바다의 신당 · 용머리해안', cost: 0, desc: '바다를 헤엄치고, C로 물속에 숨는다' },
 };
 const ORDER = ['bulssi', 'dodam', 'yeon', 'heom'];
 
@@ -85,10 +85,10 @@ export function createCombat(ctx) {
     vital.querySelector('#hp').innerHTML = h;
   }
   function drawSlot() {
-    if (!st.skills.length) { slot.innerHTML = '<div class="none">신당 능력 없음</div>'; slot.classList.add('empty'); return; }
+    if (!st.skills.length) { slot.innerHTML = '<div class="none">아직 얻은 힘이 없다</div>'; slot.classList.add('empty'); return; }
     slot.classList.remove('empty');
     const id = st.skills[st.sel], s = SKILLS[id];
-    slot.innerHTML = `<img src="${ICONS[id]}"><div><b>${s.name}</b><small>C 사용${st.skills.length > 1 ? ' · Q 바꾸기' : ''}</small></div>` +
+    slot.innerHTML = `<img src="${ICONS[id]}"><div><b>${s.name}</b><small>C 쓰기${st.skills.length > 1 ? ' · Q 바꾸기' : ''}</small></div>` +
       `<div class="dots">${st.skills.map((k, i) => `<img class="${i === st.sel ? 'on' : ''}" src="${ICONS[k]}">`).join('')}</div>`;
   }
   drawHp(); drawSlot();
@@ -140,8 +140,8 @@ export function createCombat(ctx) {
   const BASE = { skin: 0x2a2230, hair: 0x120e18, top: 0x1a1422, bottom: 0x140f1c, shoe: 0x0c0a12, accent: 0x3a1e4a, head: 'smoke', hair: 0x120c18, glowEyes: 0x2a2230, pat: 'crack', pc: 0x7a3aaa };
   const KINDS = {
     grunt: { name: '잡귀', look: { ...BASE, acc: ['tatters', 'horns'] }, hp: 3, scale: 1.22, speed: 2.0, eyeZ: 6.05 },
-    jar: { name: '항아리 잡귀', look: { ...BASE, head: 'bald', acc: ['jar', 'tatters'], cape: 0x1e1410 }, hp: 2, scale: 1.18, speed: 1.6, eyeZ: 6.75 },
-    brute: { name: '거적 덩치', look: { ...BASE, top: 0x221a1e, acc: ['geojeok', 'horns'], pc: 0x9a3a5a }, hp: 6, scale: 1.75, speed: 1.15, eyeZ: 6.05 },
+    jar: { name: '항아리귀', look: { ...BASE, head: 'bald', acc: ['jar', 'tatters'], cape: 0x1e1410 }, hp: 2, scale: 1.18, speed: 1.6, eyeZ: 6.75 },
+    brute: { name: '거적귀', look: { ...BASE, top: 0x221a1e, acc: ['geojeok', 'horns'], pc: 0x9a3a5a }, hp: 6, scale: 1.75, speed: 1.15, eyeZ: 6.05 },
   };
   const enemies = [];
   const warnMat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a5a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
@@ -243,7 +243,7 @@ export function createCombat(ctx) {
     // 신성한 존재: 제주마
     if (!any) for (const h of world.horses) {
       if (Math.hypot(h.tx + 0.5 - hit.x, h.ty + 0.5 - hit.y) < 0.9) {
-        ctx.toast('신의 가호가 이 생명을 감싸고 있다.', '해칠 수 없다.'); sfx('block');
+        ctx.toast('가호가 이 생명을 지키고 있다.', '신성한 존재는 해칠 수 없다.'); sfx('block');
         for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; spark(new THREE.Vector3(h.tx + 0.5, surf(h.tx + 0.5, h.ty + 0.5) + 0.7, h.ty + 0.5), { mat: holyMat, v: new THREE.Vector3(Math.cos(a) * 2, rnd(0, 0.6), Math.sin(a) * 2), life: 0.5, size: 0.05 }); }
         break;
       }
@@ -254,12 +254,12 @@ export function createCombat(ctx) {
   const embers = [];
   let glide = null, kite = null, dive = 0;
   function useBreath(n) {
-    if (st.breath < n) { ctx.toast('숨이 모자라다.', '잠깐 숨을 고르자.'); return false; }
+    if (st.breath < n) { ctx.toast('숨이 부족하다.', '잠시 숨을 고르자.'); return false; }
     st.breath -= n; st.breathWait = 0.9; return true;
   }
   function useSkill() {
     if (st.dead || glide || ctx.busy()) return;
-    if (!st.skills.length) { ctx.toast('아직 신당에서 배운 능력이 없다.', '네 신당에서 능력을 하나씩 얻을 수 있다.'); return; }
+    if (!st.skills.length) { ctx.toast('아직 신당의 힘을 얻지 못했다.', '네 신당을 깨면 힘을 하나씩 얻는다.'); return; }
     const id = st.skills[st.sel], f = facing(), p = ppos();
     if (id === 'bulssi') {
       if (!useBreath(SKILLS.bulssi.cost)) return;
@@ -270,7 +270,7 @@ export function createCombat(ctx) {
       player.model.userData.rig.arms[1].rotation.x = -2.2; castPose = 0.25;
     } else if (id === 'dodam') {
       const tx = player.tx + f.x, ty = player.ty + f.y;
-      if (!tileFree(tx, ty) || enemies.some((e) => !e.dying && Math.floor(e.x) === tx && Math.floor(e.y) === ty) || world.horses.some((h) => h.tx === tx && h.ty === ty)) { ctx.toast('여기엔 돌담을 쌓을 수 없다.'); return; }
+      if (!tileFree(tx, ty) || enemies.some((e) => !e.dying && Math.floor(e.x) === tx && Math.floor(e.y) === ty) || world.horses.some((h) => h.tx === tx && h.ty === ty)) { ctx.toast('여기에는 돌담을 세울 수 없다.'); return; }
       if (!useBreath(SKILLS.dodam.cost)) return;
       const V = new Vox(); VM.addWallTile(V, 0, 0, { base: 0, courses: 3 });
       const m = voxMesh(V, 1 / 8, [0, 0, 0]); m.castShadow = m.receiveShadow = true;
@@ -286,7 +286,7 @@ export function createCombat(ctx) {
         const tx = player.tx + f.x * k, ty = player.ty + f.y * k;
         if (tileFree(tx, ty) || (canSwim(map.at(tx, ty)) && tx >= 0 && ty >= 0 && tx < W && ty < H)) { land = [tx, ty]; break; }
       }
-      if (!land) { ctx.toast('바람이 닿을 곳이 없다.'); return; }
+      if (!land) { ctx.toast('날아갈 자리가 없다.'); return; }
       if (!useBreath(SKILLS.yeon.cost)) return;
       glide = { x0: player.fx, y0: player.fy, x1: land[0], y1: land[1], t: 0, dur: 0.3 + 0.16 * Math.hypot(land[0] - player.tx, land[1] - player.ty), h0: surf(player.fx + 0.5, player.fy + 0.5), h1: surf(land[0] + 0.5, land[1] + 0.5) };
       player.tx = land[0]; player.ty = land[1]; player.moving = 0;
@@ -302,7 +302,7 @@ export function createCombat(ctx) {
       st.inv = Math.max(st.inv, glide.dur + 0.1);
       for (let i = 0; i < 12; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.3, 0.3), glide.h0 + 0.1, player.fy + 0.5 + rnd(-0.3, 0.3)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 1.4), rnd(-1, 1)), life: 0.5, size: 0.07, grow: 1 });
     } else if (id === 'heom') {
-      if (!ctx.inWater()) { ctx.toast('바다에 들어가면 헤엄칠 수 있다.', '물에서 C를 누르면 잠수한다.'); return; }
+      if (!ctx.inWater()) { ctx.toast('물속에서만 쓸 수 있다.', '바다에서 C를 누르면 물속에 숨는다.'); return; }
       if (dive > 0 || !useBreath(25)) return;
       dive = 1.8; st.inv = Math.max(st.inv, 1.8); sfx('splash');
       for (let i = 0; i < 16; i++) spark(new THREE.Vector3(p.x + rnd(-0.3, 0.3), 0.05, p.y + rnd(-0.3, 0.3)), { mat: waterMats[i % 2], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 3), rnd(-1.5, 1.5)), g: 8, life: 0.7, size: 0.06 });
@@ -341,7 +341,7 @@ export function createCombat(ctx) {
       ['손바닥에 불씨가 옮겨붙었다. 뜨겁지 않다.', ''],
     ], () => {
       learn('bulssi');
-      ctx.fanfare({ icon: ICONS.bulssi, kicker: '신당 능력', title: '불씨', desc: 'C로 던져 검은 숨을 태운다 · Q로 능력 바꾸기' });
+      ctx.fanfare({ icon: ICONS.bulssi, kicker: '신당의 힘을 얻었다', title: '불씨', desc: 'C로 던져 검은 숨을 태운다 · Q로 힘 바꾸기' });
       let n = 0; const burst = setInterval(() => { for (let i = 0; i < 6; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.2, 0.2), surf(player.fx + 0.5, player.fy + 0.5) + 1.25, player.fy + 0.5), { mat: emberMats[i % 3], v: new THREE.Vector3(rnd(-1.2, 1.2), rnd(0.8, 2.6), rnd(-1.2, 1.2)), life: 1.0, size: 0.05 }); if (++n > 30) clearInterval(burst); }, 120);
     });
     return true;
@@ -472,7 +472,7 @@ export function createCombat(ctx) {
     if (water) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * dt; st.breathWait = 0.6; }
     if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * dt;
     st.breath = Math.max(0, Math.min(st.breathMax, st.breath));
-    if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '물 밖으로 나가자.'); } }
+    if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '어서 물 밖으로!'); } }
     const bar = vital.querySelector('#breath i');
     bar.style.width = `${(st.breath / st.breathMax) * 100}%`;
     bar.parentElement.style.width = `${150 * st.breathMax / 100}px`;
@@ -509,7 +509,7 @@ export function createCombat(ctx) {
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
       let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
-      if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('신의 가호가 이 생명을 감싸고 있다.', '해칠 수 없다.'); hit = true; }
+      if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('가호가 이 생명을 지키고 있다.', '신성한 존재는 해칠 수 없다.'); hit = true; }
       if (hit) {
         for (let k = 0; k < 22; k++) spark(b.m.position.clone(), { mat: emberMats[k % 3], v: new THREE.Vector3(rnd(-2.5, 2.5), rnd(0.5, 3), rnd(-2.5, 2.5)), g: 4, life: 0.6, size: 0.06 });
         scene.remove(b.m); embers.splice(i, 1); sfx('burst');
@@ -659,7 +659,7 @@ export function createCombat(ctx) {
       if (Math.hypot(s.x - p.x, s.y - p.y) < 0.8) {
         scene.remove(s.m); shards.splice(i, 1); sfx('pick');
         ctx.bag.jogak = (ctx.bag.jogak ?? 0) + 1; ctx.hud();
-        ctx.toast('검은 숨 조각', ctx.bag.jogak === 1 ? '잡귀가 흩어지며 남긴 조각 · 옷집에서 돌전으로 바꿀 수 있다' : `${ctx.bag.jogak}개`);
+        ctx.toast('검은 조각을 손에 넣었다!', ctx.bag.jogak === 1 ? '잡귀가 흩어지며 남긴 것 · 갈옷집에서 돌전으로 바꿔 준다' : `${ctx.bag.jogak}개째`);
       }
     }
     // the fire-shrine ember breathes
