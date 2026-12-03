@@ -26,7 +26,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xbfd6e6, 34, 90);
+scene.fog = new THREE.Fog(0xbfd6e6, 42, 110);
 const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.5, 400);
 
 const sky = createSky(scene);
@@ -161,7 +161,7 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 15.8);
+let hours = params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
@@ -317,7 +317,7 @@ const tilt = new ShaderPass({
       vec4 c = texture2D(tDiffuse, vUv);
       if (any(isnan(c))) c = vec4(0.0);
       // miniature look: the top and bottom of the frame soften
-      float b = smoothstep(0.34, 0.55, abs(vUv.y - 0.47)) * 1.8;
+      float b = smoothstep(0.26, 0.52, abs(vUv.y - 0.47)) * 2.2;
       if (b > 0.05) {
         vec3 acc = c.rgb; float n = 1.0;
         for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) / uRes * b * 1.6; acc += texture2D(tDiffuse, vUv + o).rgb; n += 1.0; }
@@ -327,7 +327,7 @@ const tilt = new ShaderPass({
     }`,
 });
 composer.addPass(tilt);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.5, 0.82);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.8, 0.7);
 composer.addPass(bloom);
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 } },
@@ -336,8 +336,17 @@ const grade = new ShaderPass({
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
-      c.rgb = mix(vec3(l), c.rgb, 1.16);                                   // a little more colour
-      c.rgb *= mix(vec3(1.0), vec3(1.07, 0.98, 0.86), uWarm);              // golden hour
+      c.rgb = mix(vec3(l), c.rgb, 1.3);                                   // colour, but not neon
+      float day = 1.0 - uNight;
+      // pastel split-tone: lavender-blue shadows, peach highlights
+      vec3 shadowTint = vec3(0.9, 0.92, 1.16), lightTint = vec3(1.12, 1.02, 0.86);
+      c.rgb *= mix(vec3(1.0), mix(shadowTint, lightTint, smoothstep(0.05, 0.55, l)), day);
+      c.rgb *= mix(vec3(1.0), vec3(1.07, 0.98, 0.88), uWarm);              // golden hour
+      // lift the blacks toward soft lavender so shade never goes navy/black
+      c.rgb = mix(c.rgb, c.rgb * 0.9 + vec3(0.045, 0.04, 0.085), day);
+      // pastel wash: pull very saturated colours a touch toward a milky version
+      float l2 = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(c.rgb, mix(vec3(l2), c.rgb, 0.8) * 0.94 + 0.06, 0.15 * day);
       c.rgb = mix(c.rgb, c.rgb * vec3(0.85, 0.92, 1.12), uNight * 0.5);   // cool night, not blue-washed
       vec2 q = vUv - 0.5; c.rgb *= mix(0.7, 1.0, smoothstep(0.85, 0.3, length(q * vec2(1.0, 1.2))));
       gl_FragColor = c;
@@ -380,7 +389,7 @@ function loop() {
     riding.head.rotation.x = player.moving ? Math.sin(t * 14) * 0.12 : 0.05;
   } else if (player.model) player.model.position.y = 0;
   for (const f of world.anims) f(t);
-  scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3);
+  scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3).lerp(new THREE.Color(1.0, 0.85, 0.78), 0.4 * (1 - st.night));
   const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
   world.mats.paper.emissiveIntensity = lampOn * 2.4;
   world.mats.pool.opacity = lampOn * 0.7;
@@ -391,9 +400,14 @@ function loop() {
   if (!sumTaken) { sum.material.map = sumImgs[Math.floor(t * 4) % 4]; sum.position.y = 0.9 + Math.sin(t * 2) * 0.08; }
   for (const it of items) if (!it.taken) it.mesh.position.y = 0.01;
   grade.uniforms.uNight.value = st.night;
-  grade.uniforms.uWarm.value = Math.max(0, 1 - Math.abs(st.sunEl - 6) / 14) * (1 - st.night);
-  renderer.toneMappingExposure = 1.2 + st.night * 0.7;
-  sky.hemi.intensity *= 1.6;
+  grade.uniforms.uWarm.value = Math.max(0.25, 1 - Math.abs(st.sunEl - 6) / 16) * (1 - st.night);
+  renderer.toneMappingExposure = 1.05 + st.night * 0.7;
+  const day = 1 - st.night;
+  sky.sun.color.lerp(new THREE.Color(1.0, 0.82, 0.58), 0.55 * day);
+  sky.sun.intensity *= 1.0 + 0.45 * day;
+  sky.hemi.color.lerp(new THREE.Color(0.62, 0.68, 1.0), 0.65 * day);       // blue sky fill tints the shadows
+  sky.hemi.groundColor.lerp(new THREE.Color(0.55, 0.45, 0.3), 0.5 * day); // warm bounce from the ground
+  sky.hemi.intensity = Math.max(sky.hemi.intensity, 0.7 * day + 0.2);
   sky.hemi.color.lerp(new THREE.Color(0.62, 0.66, 0.78), st.night * 0.7);
   clockText();
   composer.render();

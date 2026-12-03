@@ -7,7 +7,7 @@ import { W, H, T, WATER, trailDist, OREUM } from './map.js';
 
 const C = (h) => hex(h);
 const PAL = {
-  [T.GRASS]: { base: C(0x7fb456), alt: C(0x88b85c), dark: C(0x5a8f42), light: C(0xa4cf72), rim: C(0x4a7a38) },
+  [T.GRASS]: { base: C(0x8cbd68), alt: C(0x96c270), dark: C(0x6c9c55), light: C(0xb2d686), rim: C(0x5a8a4a) },
   [T.PATH]: { base: C(0xe4cc96), alt: C(0xdcc28a), dark: C(0xc8ac78), light: C(0xf4e0b0), rim: C(0xb49564) },
   [T.YARD]: { base: C(0xd8bf8a), alt: C(0xd2b882), dark: C(0xbca070), light: C(0xead4a4), rim: C(0xa88a5c) },
   [T.SAND]: { base: C(0xf6ecca), alt: C(0xf0e4be), dark: C(0xe0d0a2), light: C(0xfffbe8), rim: C(0xcfbd8a) },
