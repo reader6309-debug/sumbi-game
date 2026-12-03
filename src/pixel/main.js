@@ -17,6 +17,7 @@ import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
 import { createShrines, shrineSites } from './shrines.js';
+import { buildCaveMap, buildCaveWorld } from './cave.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -46,12 +47,20 @@ let saved = {};
 try { saved = JSON.parse(sessionStorage.getItem('sumbi') || '{}'); } catch (e) { saved = {}; }
 const MAPNAME = params.get('map') ?? saved.map ?? 'village';
 const VILLAGE = MAPNAME === 'village';
-const map = VILLAGE ? buildMap() : buildOreumMap();
+const CAVE = MAPNAME === 'cave';
+const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
   map.objects = map.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1));
 }
 const world = buildWorld(scene, map, sky);
+const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
+let lantern = null;
+if (CAVE) { // underground: no sun; the player carries a small warm lantern
+  sky.sun.castShadow = false; sky.dome.visible = false;
+  scene.fog.color.set(0x07070b); scene.fog.near = 16; scene.fog.far = 40;
+  scene.background = new THREE.Color(0x050407);
+}
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
 const LOOKS = {
@@ -90,6 +99,7 @@ class Actor {
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 const player = new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
+if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
 const npcs = !VILLAGE ? [] : [
   { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
@@ -171,11 +181,12 @@ const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // ---------------- combat & 신당 능력
 function enemySpots() {
   if (VILLAGE) return null;
+  if (CAVE) return [[27, 24], [32, 26], [38, 24], [11, 14], [17, 23]];
   const out = [];
   for (const [x0, y0] of [[16, 18], [21, 8], [13, 20], [44, 36], [49, 10], [22, 31], [36, 38]]) {
     search: for (let r = 0; r < 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const x = x0 + dx, y = y0 + dy;
-      if (map.at(x, y) === T.GRASS && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && map.height(x, y) < 0.3) { out.push([x, y]); break search; }
+      if ((map.at(x, y) === T.GRASS || map.at(x, y) === T.CAVE) && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && map.height(x, y) < 0.3) { out.push([x, y]); break search; }
     }
   }
   return out;
@@ -184,7 +195,7 @@ const shakeV = { a: 0 };
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
-  enemySpots: enemySpots(), fireShrine: map.fireShrine, trailPts: map.trailPts,
+  enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0,
@@ -222,7 +233,7 @@ function growthKey(code) {
     toast(growthSel === 0 ? '전복 껍데기가 한 칸 늘었다.' : '숨이 한 마디 길어졌다.', '본향당의 가호'); growthSel = -1;
   }
 }
-const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
 
@@ -321,7 +332,7 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 let push = false;
@@ -343,7 +354,7 @@ function updatePlayer(dt) {
   stepActor(player, dt);
   if (!player.moving) {
     player.anim = 0; player.frame();
-    const ex = map.exits?.find((e) => player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
+    const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
     if (ex && !leaving) goTo(ex);
   }
 }
@@ -387,14 +398,14 @@ composer.addPass(tilt);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.8, 0.7);
 composer.addPass(bloom);
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uNight, uWarm; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uNight, uWarm, uLift; varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.3);                                   // colour, but not neon
-      float day = 1.0 - uNight;
+      float day = (1.0 - uNight) * uLift; // pastel lift is for daylight above ground
       // pastel split-tone: lavender-blue shadows, peach highlights
       vec3 shadowTint = vec3(0.9, 0.92, 1.16), lightTint = vec3(1.12, 1.02, 0.86);
       c.rgb *= mix(vec3(1.0), mix(shadowTint, lightTint, smoothstep(0.05, 0.55, l)), day);
@@ -420,7 +431,7 @@ camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 
 // ---------------- loop
 // tall things between the camera and the player fade out so you never lose sight of yourself
-const occluders = map.objects.filter((o) => o.mesh && ['house', 'poknang', 'sintree'].includes(o.kind)).map((o) => {
+const occluders = map.objects.filter((o) => o.mesh && ['house', 'poknang', 'sintree', 'lavacolumn'].includes(o.kind)).map((o) => {
   const box = new THREE.Box3().setFromObject(o.mesh), mats = [];
   o.mesh.traverse((c) => { if (c.isMesh && !c.material.transparent) { c.material = c.material.clone(); c.material.transparent = true; mats.push(c.material); } });
   return { box, mats, a: 1 };
@@ -456,7 +467,7 @@ function loop() {
   mapui.update(dt);
   shrines.update(dt, t);
   // 오름 전망대: reaching the summit draws the whole area onto the map
-  if (map.fireShrine && !mapui.isFull() && Math.hypot(player.tx - map.fireShrine[0], player.ty - map.fireShrine[1]) < 2.5 && mapui.revealAll(map.fireShrine[0], map.fireShrine[1])) {
+  if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
     cine.areaTitle('오름 전망대', '먹물이 번지듯 들녘이 지도에 그려진다 · M 지도', 3.6);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
@@ -492,6 +503,15 @@ function loop() {
   sky.hemi.groundColor.lerp(new THREE.Color(0.55, 0.45, 0.3), 0.5 * day); // warm bounce from the ground
   sky.hemi.intensity = Math.max(sky.hemi.intensity, 0.7 * day + 0.2);
   sky.hemi.color.lerp(new THREE.Color(0.62, 0.66, 0.78), st.night * 0.7);
+  if (CAVE) {
+    sky.sun.intensity = 0; sky.moon.intensity = 0;
+    sky.hemi.intensity = 0.62; sky.hemi.color.set(0x7a8cb0); sky.hemi.groundColor.set(0x3a2a22);
+    scene.fog.color.set(0x07070b);
+    renderer.toneMappingExposure = 1.35;
+    grade.uniforms.uNight.value = 0; grade.uniforms.uWarm.value = 0.35; grade.uniforms.uLift.value = 0.15;
+    lantern.intensity = 9 * (0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 6.3));
+    caveFx.update(dt, t, player);
+  }
   clockText();
   composer.render();
   frames++;

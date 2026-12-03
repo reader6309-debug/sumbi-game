@@ -16,10 +16,13 @@ const PAL = {
   [T.FIELD]: { base: C(0x6a4a33), alt: C(0x5e412c), dark: C(0x4a3224), light: C(0x84603f), rim: C(0x3e2a1e) },
   [T.SHALLOW]: { base: C(0xd9cfa2), alt: C(0xcfc596), dark: C(0xb8ad80), light: C(0xe6dcb2), rim: C(0xa89c70) },
   [T.SEA]: { base: C(0x8a9a8a), alt: C(0x7e8e80), dark: C(0x5e6e66), light: C(0x9aaa98), rim: C(0x4e5e58) },
+  [T.CAVE]: { base: C(0x5a5056), alt: C(0x52484e), dark: C(0x3a3238), light: C(0x766a70), rim: C(0x221c22) },
+  [T.LIME]: { base: C(0xa49c8c), alt: C(0x9a9282), dark: C(0x7a7266), light: C(0xc4bcaa), rim: C(0x5a544a) },
+  [T.CWALL]: { base: C(0x0c0a0e), alt: C(0x0c0a0e), dark: C(0x08070a), light: C(0x141118), rim: C(0x050406) },
   [T.DEEP]: { base: C(0x40586a), alt: C(0x3a5062), dark: C(0x2e4252), light: C(0x4a6476), rim: C(0x24343f) },
 };
 // which material sits "on top" at a boundary
-const RANK = { [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.YARD]: 6, [T.PATH]: 6, [T.GRASS]: 7 };
+const RANK = { [T.CWALL]: 9, [T.CAVE]: 4, [T.LIME]: 4, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.YARD]: 6, [T.PATH]: 6, [T.GRASS]: 7 };
 
 function smoothNoise(x, y, s) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
@@ -65,6 +68,16 @@ export function bakeGround(map) {
       const ridge = Math.abs(smoothNoise(px / 9, py / 9, 22) - 0.5);
       if (ridge < 0.025) c = p.rim; // cracks in the lava
       if (h1 < 0.05) c = p.dark; // pores
+    } else if (t === T.CAVE) { // 빌레 floor: ropy pahoehoe ripples of an old lava flow
+      const rope = Math.sin(px * 0.35 + Math.sin(py * 0.11) * 3 + smoothNoise(px / 20, py / 20, 31) * 6);
+      if (rope > 0.92) c = p.light; else if (rope < -0.94) c = p.dark;
+      if (h1 < 0.03) c = p.dark;
+    } else if (t === T.LIME) { // 석회 피막: pale carbonate crust
+      const m = smoothNoise(px / 6, py / 6, 33);
+      if (m < 0.28) c = p.dark; else if (m > 0.8) c = p.light;
+      if (h1 < 0.02) c = C(0xe8e0cc);
+    } else if (t === T.CWALL) {
+      c = p.base;
     } else if (t === T.FIELD) {
       const row = py % 8;
       c = row < 2 ? p.dark : row < 3 ? p.alt : row < 6 ? p.light : p.base; // ridges & furrows

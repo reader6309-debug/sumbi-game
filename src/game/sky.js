@@ -151,5 +151,5 @@ export function createSky(scene) {
     state.horizon.setRGB(...k.hor);
     return state;
   }
-  return { update, sun, moon, hemi, uniforms, state };
+  return { update, sun, moon, hemi, uniforms, state, dome };
 }

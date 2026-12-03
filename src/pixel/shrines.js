@@ -213,7 +213,7 @@ export function createShrines(ctx) {
       }
       if (site.kind === 'lamps' && atAltar) {
         if (done[site.id]) { ctx.say(site.name, [['네 돌등이 밝게 타고 있다.', '']]); return true; }
-        ctx.say(site.name, [['들녘 가운데 작은 당. 네 귀퉁이에 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글: "네 불이 한 번에 밝을 때 당이 깬다."', ''], [ctx.hasFire() ? '불씨(C)를 던져 돌등에 불을 붙이자. 불은 금방 꺼진다.' : '불을 붙일 것이 없다. 오름 꼭대기에 불씨가 있다던데…', '']]);
+        ctx.say(site.name, [['들녘 가운데 작은 당. 네 귀퉁이에 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글: "네 불이 한 번에 밝을 때 당이 깬다."', ''], [ctx.hasFire() ? '불씨(C)를 던져 돌등에 불을 붙이자. 불은 금방 꺼진다.' : '불을 붙일 것이 없다. 분화구 굴 안, 용암석주 발치에 불씨가 있다던데…', '']]);
         return true;
       }
     }

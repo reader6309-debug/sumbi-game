@@ -58,9 +58,11 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     if (o.kind === 'sign') icon(o.x, o.y, '·', '#6a5a40', null);
     if (o.kind === 'horse') icon(o.x, o.y, '말', '#7a5a3a', null);
   }
-  if (map.fireShrine) icon(map.fireShrine[0] + 0.5, map.fireShrine[1] + 0.5, '火', '#e04a1a', '불의 신당 · 전망대');
+  if (map.lookout) icon(map.lookout[0] + 0.5, map.lookout[1] + 0.5, '望', '#5a7a3a', '정상 전망대');
+  for (const o of map.objects) if (o.kind === 'cavemouth') icon(o.x, o.y, '굴', '#e04a1a', '불의 신당 입구');
+  if (map.cave) { icon(map.zones.column.x + 0.5, map.zones.column.y + 0.5, '火', '#e04a1a', '용암석주의 방'); icon(map.zones.boss.x, map.zones.boss.y, '蛇', '#6a2a8a', '김녕굴'); icon(map.zones.lake.x, map.zones.lake.y, '水', '#2a7a98', '용천동굴 호수'); }
   const sundeok = map.yards?.find((y) => y.id === 'sundeok'); if (sundeok) icon(sundeok.door.x, sundeok.door.y - 1, '집', '#3f7d8c', '할망 집');
-  for (const ex of map.exits ?? []) icon((ex.x0 + ex.x1 + 1) / 2, ex.y + (ex.y === 0 ? 0.6 : 0.4), ex.y === 0 ? '↑' : '↓', '#2a6a78', ex.label);
+  for (const ex of map.exits ?? []) if (!ex.tiles) icon((ex.x0 + ex.x1 + 1) / 2, ex.y + (ex.y === 0 ? 0.6 : 0.4), ex.y === 0 ? '↑' : '↓', '#2a6a78', ex.label); else icon(ex.tiles[0][0] + 1, ex.tiles[0][1] + 0.5, ex.tiles[0][1] < 5 ? '↑' : '↓', '#2a6a78', ex.label);
 
   // ---------------------------------------------------------------- fog (unvisited) and the teal trail
   const fog = document.createElement('canvas'); fog.width = base.width; fog.height = base.height;

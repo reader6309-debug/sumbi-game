@@ -3,7 +3,7 @@
 // a white-sand beach to the east, stone-walled yards on both sides of the village road,
 // the 폭낭 plaza in the middle, and carrot / 월동무 fields to the south.
 export const W = 56, H = 44;
-export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9 };
+export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9, CAVE: 10, CWALL: 11, LIME: 12 };
 export const WATER = (t) => t <= T.SHALLOW;
 
 export function shoreRow(x) { return Math.round(8 + Math.sin(x * 0.23) * 0.8 + Math.sin(x * 0.07 + 1) * 1.0); }
@@ -209,7 +209,8 @@ export function buildOreumMap() {
   for (let y = Math.min(trail[0].y, 12); y <= Math.max(trail[0].y, 12); y++) set(27, y, T.PATH);
   // crater rim lookout
   const top = trail[trail.length - 1];
-  const fireShrine = [top.x, top.y]; // 불의 신당 입구: a scoria ring with a living ember
+  const lookout = [top.x, top.y]; // 정상 전망대
+  objects.push({ kind: 'cavemouth', x: 48.5, y: 7.2 }); // 거문오름 분화구 숲: the way down into the lava tubes
 
   // 제주마 pasture (west), stone-walled
   const px0 = 3, py0 = 24, pw = 18, ph = 13;
@@ -247,11 +248,14 @@ export function buildOreumMap() {
   for (const [x, y] of [[22, 6], [30, 4], [45, 34], [24, 38], [50, 8]]) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
 
   const trailSet = new Set(trail.map((p) => p.key));
-  const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, fireShrine,
+  const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, lookout,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
-    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' }] };
+    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' },
+      { tiles: [[48, 7], [49, 7]], to: 'cave', spawn: [7, 3], dir: 'down', label: '불의 신당' }] };
   placeSigns(M, [
+    { x: 46, y: 9, title: '세계자연유산', lines: [['세계자연유산 · 제주 화산섬과 용암동굴 (2007)', ''], ['거문오름에서 흘러나온 용암이 바다까지 흐르며 동굴 여럿을 만들었다.', ''], ['아래로 내려가는 굴 입구. 불의 신당이 잠들어 있다고 한다.', '']] },
+    { x: lookout[0] + 1, y: lookout[1] + 1, onHill: true, title: '정상 전망대', lines: [['정상 전망대', ''], ['들녘이 한눈에 내려다보인다. (M 지도)', '']] },
     { x: 28, y: 13, title: '갈림길', lines: [['↑ 숨비마을    ← 본향당 · 제주마 목장    → 오름 탐방로', '']] },
     { x: 10, y: 22, title: '제주마 목장', lines: [['제주마 목장', ''], ['제주마는 천연기념물이우다. 놀래키지 맙서.', '제주마는 천연기념물이에요. 놀라게 하지 마세요.'], ['E로 말에 오를 수 있다.', '']] },
     { x: 11, y: 10, title: '본향당', lines: [['본향당: 마을을 지키는 본향신을 모신 당', ''], ['신목에 물색 천을 걸고 무사를 빌었수다. 조용히 들어갑서.', '신목에 물색 천을 걸고 무사를 빌었어요. 조용히 들어가세요.']] },

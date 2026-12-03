@@ -13,7 +13,7 @@ export function createCinematic({ scene, player }) {
   const $ = (s) => document.querySelector(s);
   const iris = $('#iris');
   const cam = { zoom: 1, lift: 0, focus: 0 }; // read by the camera each frame
-  const st = { r: 0, rTo: 0, rT: 0, rDur: 1, rFrom: 0, onIris: null, raise: 0, busy: 0 };
+  const st = { r: 0, rTo: 0, rT: 1, rDur: 1, rFrom: 0, onIris: null, raise: 0, busy: 0 };
   const maxR = () => Math.hypot(innerWidth, innerHeight) * 0.62;
 
   function setR(r) {

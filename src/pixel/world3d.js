@@ -203,8 +203,9 @@ export function buildWorld(scene, map, sky) {
   // land beyond the map edge (south & sides) so the camera never sees the void
   const out = new THREE.Mesh(new THREE.PlaneGeometry(W + 200, H + 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5f9e44, roughness: 1 }));
   out.position.set(W / 2, -0.6, H / 2 + 100); scene.add(out);
-  const water = buildWater(ground, sky); if (!map.inland) scene.add(water);
+  const water = buildWater(ground, sky); if (!map.inland && !map.cave) scene.add(water);
   if (map.inland) out.material.color.set(0x7a8a4a);
+  if (map.cave) out.material.color.set(0x050407);
   if (map.surface) {
     // the oreum: a smooth slope wearing the same pixel-art ground texture (no stair-steps)
     const x0 = 25, x1 = 47, z0 = 9, z1 = 31, step = 1 / 8, nx = (x1 - x0) / step, nz = (z1 - z0) / step;
@@ -300,6 +301,15 @@ export function buildWorld(scene, map, sky) {
       case 'heobeok': put(jarSmall, o.x, o.y, 0, 0.9); break;
       case 'clothesline': { m = voxMesh(VM.clothesline(), S, [-20, 0, 0]); m.castShadow = true; block(o.x - 1.25, o.y); block(o.x + 1.25, o.y); break; }
       case 'shopsign': { m = voxMesh(VM.shopSign(), S, [0, 0, 0]); m.castShadow = true; block(o.x, o.y); break; }
+      case 'cavemouth': { // a dark pit ringed with mossy basalt and ferns
+        m = new THREE.Group();
+        const V = new Vox();
+        for (let a = 0; a < Math.PI * 2; a += 0.3) { const cx = Math.cos(a) * 13, cz = Math.sin(a) * 9; V.ball(cx, 2, cz, 3.2, 2.6, 2.6, (X, Y, Z) => (Y > 3 ? 0x4e6a36 : [0x3a3e46, 0x4c515c, 0x5c626e][Math.floor(A.hash(X, Y, Z) * 3)])); }
+        m.add(voxMesh(V, E, [0, 0, 0]));
+        const pit = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x050407 }));
+        pit.scale.set(1.45, 1, 1.0); pit.position.y = 0.03; m.add(pit);
+        break;
+      }
       case 'sign': { m = voxMesh(VM.signVox(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
