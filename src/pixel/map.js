@@ -29,7 +29,7 @@ export function buildMap() {
   // ---- village road (east–west) and the lane down to the shore and up to the fields
   rect(2, 21, 52, 2, T.PATH);
   rect(26, shoreRow(26) + 1, 2, 22 - shoreRow(26), T.PATH);
-  rect(26, 23, 2, 9, T.PATH);
+  rect(26, 23, 2, 21, T.PATH); // lane south past the fields toward the oreum country
   rect(23, 18, 8, 7, T.PATH); // plaza
   objects.push({ kind: 'poknang', x: 27, y: 19.6 });
   for (const [x, y] of [[24, 19], [30, 19], [24, 23], [30, 23]]) objects.push({ kind: 'bench', x: x + 0.5, y: y + 0.5 });
@@ -108,5 +108,85 @@ export function buildMap() {
   // grass tufts and flowers scattered on open grass
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 13.1 + y * 7.7)) < 0.35) objects.push({ kind: 'tuft', x: x + 0.2 + Math.abs(r(x + y)) * 0.6, y: y + 0.3 + Math.abs(r(x * y + 1)) * 0.5 });
 
-  return { g, at, walls, objects, yards };
+  return { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down' }] };
+}
+
+// ---------------------------------------------------------------- 오름 지대 (south of the village)
+// A grassland of 억새 (silver grass) at its December best, a stone-walled 제주마 pasture,
+// a 본향당 under its sacred tree, and an oreum climbed by a coir-matted spiral trail.
+export const OREUM = { cx: 36, cy: 20, r: 10, top: 6 };
+export function oreumHeight(x, y) {
+  const d = Math.hypot(x + 0.5 - OREUM.cx, y + 0.5 - OREUM.cy);
+  if (d >= OREUM.r) return 0;
+  let h = OREUM.top * Math.pow(1 - d / OREUM.r, 0.85);
+  if (d < 2.6) h -= (2.6 - d) * 0.9; // 굼부리: the crater bowl on top
+  return Math.round(h * 4) / 4;
+}
+export function buildOreumMap() {
+  const g = new Uint8Array(W * H).fill(T.GRASS);
+  const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
+  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.GRASS : g[y * W + x];
+  const rect = (x0, y0, w, h, t) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, t); };
+  const walls = new Set(); const wall = (x, y) => walls.add(`${x},${y}`); const unwall = (x, y) => walls.delete(`${x},${y}`);
+  const objects = [];
+  const heights = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) heights[y * W + x] = oreumHeight(x, y);
+
+  // lane from the village, branching west to the shrine and pasture, east to the oreum
+  rect(26, 0, 2, 30, T.PATH);
+  rect(8, 12, 20, 2, T.PATH);
+  rect(8, 12, 2, 10, T.PATH);
+  // spiral trail up the oreum: heights rise gently along it
+  const trail = [];
+  for (let k = 0; k <= 60; k++) {
+    const a = Math.PI * 0.95 + k / 60 * Math.PI * 1.9, rr = OREUM.r - 0.6 - k / 60 * (OREUM.r - 3.2);
+    const x = Math.round(OREUM.cx - 0.5 + Math.cos(a) * rr), y = Math.round(OREUM.cy - 0.5 + Math.sin(a) * rr);
+    const key = `${x},${y}`;
+    if (!trail.length || trail[trail.length - 1].key !== key) trail.push({ x, y, key });
+  }
+  trail.forEach((p, i) => { heights[p.y * W + p.x] = Math.round((0.25 + (i / (trail.length - 1)) * (OREUM.top - 0.8)) * 4) / 4; });
+  // join the trail foot to the lane
+  for (let x = 27; x <= trail[0].x; x++) set(x, trail[0].y, T.PATH);
+  for (let y = Math.min(trail[0].y, 12); y <= Math.max(trail[0].y, 12); y++) set(27, y, T.PATH);
+  // crater rim lookout
+  const top = trail[trail.length - 1];
+  objects.push({ kind: 'cairn', x: top.x + 0.5, y: top.y + 0.5 });
+
+  // 제주마 pasture (west), stone-walled
+  const px0 = 3, py0 = 24, pw = 18, ph = 13;
+  for (let i = 0; i < pw; i++) { wall(px0 + i, py0); wall(px0 + i, py0 + ph - 1); }
+  for (let j = 0; j < ph; j++) { wall(px0, py0 + j); wall(px0 + pw - 1, py0 + j); }
+  unwall(px0 + 5, py0); unwall(px0 + 6, py0);
+  for (let y = 22; y < 24; y++) for (const x of [8, 9]) set(x, y, T.PATH);
+  objects.push({ kind: 'horse', x: 8.5, y: 28.5, coat: 'chestnut', id: 'horse1' }, { kind: 'horse', x: 14.5, y: 31.5, coat: 'black', id: 'horse2' }, { kind: 'horse', x: 11.5, y: 34.5, coat: 'bay', id: 'horse3' });
+
+  // 본향당 (north-west): sacred tree hung with 물색 cloth, an altar, a low stone ring
+  const sx = 9, sy = 6;
+  objects.push({ kind: 'sintree', x: sx + 0.5, y: sy + 0.5 });
+  objects.push({ kind: 'altar', x: sx + 0.5, y: sy + 2.5 });
+  for (let a = 0; a < Math.PI * 2; a += 0.35) { const x = Math.round(sx + Math.cos(a) * 4), y = Math.round(sy + 0.5 + Math.sin(a) * 3.4); if (y < sy + 3) wall(x, y); }
+  rect(sx - 1, sy + 3, 3, 3, T.PATH);
+  for (let y = sy + 3; y < 12; y++) set(sx, y, T.PATH);
+
+  // trees around the edges (곰솔 and camellia), 억새 everywhere open
+  const r = (n) => Math.abs((Math.sin(n * 91.7) * 43758.5) % 1);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
+    const edge = x < 2 || x > W - 3 || y > H - 3;
+    const free = at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && heights[y * W + x] === 0;
+    if (edge && free && r(x * 7 + y) > 0.25 && !(y < 2 && x > 23 && x < 30)) objects.push({ kind: 'pine', x: x + 0.5, y: y + 0.6 });
+    else if (free && !edge && r(x * 13.1 + y * 7.7) < 0.55 && !(x > px0 && x < px0 + pw - 1 && y > py0 && y < py0 + ph - 1)) objects.push({ kind: 'eoksae', x: x + 0.15 + r(x + y) * 0.7, y: y + 0.2 + r(x * y + 1) * 0.6 });
+    else if (free && x > px0 && x < px0 + pw - 1 && y > py0 && y < py0 + ph - 1 && r(x * 3 + y) < 0.35) objects.push({ kind: 'tuft', x: x + 0.3, y: y + 0.5 });
+  }
+  for (let k = 0; k < 220; k++) { // 억새 on the oreum slopes too
+    const a = r(k * 1.7) * Math.PI * 2, d = 2.8 + r(k * 2.3) * (OREUM.r - 3.2);
+    const x = OREUM.cx - 0.5 + Math.cos(a) * d, y = OREUM.cy - 0.5 + Math.sin(a) * d;
+    if (!trail.some((p) => p.x === Math.floor(x) && p.y === Math.floor(y))) objects.push({ kind: 'eoksae', x, y, onHill: true });
+  }
+  for (const [x, y] of [[22, 6], [30, 4], [45, 34], [24, 38], [50, 8]]) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
+  objects.push({ kind: 'sign', x: 28.4, y: 13.6, text: '↑ 숨비마을  ← 본향당 · 목장  → 오름' });
+
+  const trailSet = new Set(trail.map((p) => p.key));
+  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, inland: true,
+    height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
+    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up' }] };
 }

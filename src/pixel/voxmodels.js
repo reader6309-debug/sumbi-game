@@ -289,3 +289,94 @@ export function animateVox(rig, dt, t, moving, run, talk = 0) {
   rig.headG.rotation.x = talk * Math.sin(t * 5) * 0.05;
   rig.pivot.rotation.x = run ? 0.12 * rig.walk : 0.04 * rig.walk;
 }
+
+// ---------------------------------------------------------------- 오름 지대
+const SCORIA = [0x5e2a1e, 0x74352a, 0x8a4232, 0x9e5240]; // 송이: red volcanic scoria
+const DRYGRASS = [0x8a8a3e, 0x9e9a48, 0xb2a85a, 0xc6b870];
+const COIR = [0x7a5a36, 0x8c6a42, 0x9e7a4e];
+
+// the oreum as voxel columns: dry grass on top, red scoria showing on the steps,
+// the trail paved with coir mats (야자매트) like real oreum paths
+export function hillVox(map, W, H) {
+  const V = new Vox();
+  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
+    const h = map.height(tx, ty);
+    if (h <= 0) continue;
+    const top = Math.round(h * 8);
+    const nmin = Math.min(map.height(tx - 1, ty), map.height(tx + 1, ty), map.height(tx, ty - 1), map.height(tx, ty + 1));
+    const low = Math.max(0, Math.round(nmin * 8) - 1);
+    const onTrail = map.trail.has(`${tx},${ty}`);
+    for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) {
+      const edge = x === 0 || z === 0 || x === 7 || z === 7;
+      const X = tx * 8 + x, Z = ty * 8 + z;
+      for (let y = edge ? low : top - 1; y < top; y++) {
+        const depth = top - 1 - y;
+        let c;
+        if (depth === 0) c = onTrail ? (z % 3 === 0 ? COIR[0] : pick(COIR, 0.4 + hash(X, y, Z) * 0.6)) : pick(DRYGRASS, hash(X, y, Z) * 0.9 + 0.05);
+        else if (depth === 1 && !onTrail) c = pick(DRYGRASS, 0.1 + hash(X, y, Z) * 0.3);
+        else c = pick(SCORIA, 0.2 + hash(X >> 1, y, Z >> 1) * 0.8);
+        V.set(X, y, Z, c);
+      }
+    }
+  }
+  return V;
+}
+
+// 억새: silver grass, the plumes lit up silver-gold in winter light
+export function eoksae(seed) {
+  const v = new Vox(), r = rng(seed);
+  for (let k = 0; k < 9; k++) {
+    const bx = Math.floor(r() * 6) - 3, bz = Math.floor(r() * 6) - 3, h = 10 + Math.floor(r() * 8), lean = (r() - 0.5) * 0.35;
+    for (let y = 0; y < h; y++) v.set(bx + Math.round(lean * y), y, bz, y < h - 4 ? (y < 3 ? 0x6a7a3a : 0x9a9a5a) : 0xe8e0cc);
+    for (let y = h - 5; y < h; y++) { v.set(bx + Math.round(lean * y) + 1, y, bz, 0xd8ccb0); if (r() < 0.5) v.set(bx + Math.round(lean * y), y, bz + 1, 0xf0e8d8); }
+    // leaves arching out at the base
+    for (let i = 0; i < 4; i++) v.set(bx + (k % 2 ? i : -i), Math.round(2 + i * 0.8 - i * i * 0.25), bz + (k % 3 === 0 ? 1 : 0), 0x7a8a42);
+  }
+  return v;
+}
+
+// 제주마: small, sturdy island horse; separate neck/head so it can graze
+export function horse(coat = 'chestnut') {
+  const C = { chestnut: [0x8a4a24, 0x6e3a1c, 0x3a2418], black: [0x2a2626, 0x1e1a1a, 0x121010], bay: [0x6e4428, 0x583420, 0x1c1410] }[coat];
+  const body = new Vox(), head = new Vox();
+  body.box(-3, 8, -7, 2, 13, 6, (x, y, z) => (y === 8 ? C[1] : C[0]));
+  for (const [x, z] of [[-3, -6], [1, -6], [-3, 4], [1, 4]]) { body.box(x, 0, z, x + 1, 7, z + 1, C[1]); body.box(x, 0, z, x + 1, 1, z + 1, C[2]); }
+  body.box(-1, 9, -10, 0, 12, -8, C[2]); body.box(-1, 5, -11, 0, 8, -10, C[2]); // tail
+  // neck + head (pivot at the withers)
+  head.box(-2, 0, 0, 1, 5, 3, C[0]);
+  head.box(-2, 4, 3, 1, 7, 9, C[0]);
+  head.box(-2, 4, 9, 1, 6, 10, C[1]);
+  head.box(-1, 2, -1, 0, 8, 2, C[2]); // mane
+  head.set(-3, 6, 6, 0x101010); head.set(2, 6, 6, 0x101010);
+  head.set(-2, 8, 4, C[1]); head.set(1, 8, 4, C[1]);
+  return { body, head };
+}
+
+export function sintree() {
+  // 신목 of the 본향당: the old tree hung with 물색 (coloured cloth offerings) and a 금줄
+  const v = poknang();
+  const cols = [0xf4f0e6, 0xd8203a, 0x2a5aa8, 0xf2c33a, 0x3a9a5a];
+  let k = 0;
+  for (const [key] of [...v.m]) {
+    const [x, y, z] = key.split(',').map(Number);
+    if (y > 16 && y < 26 && !v.has(x, y - 1, z) && hash(x, y, z, 31) < 0.08) {
+      const c = cols[k++ % cols.length], len = 3 + Math.floor(hash(x, z, 2) * 4);
+      for (let i = 1; i <= len; i++) v.set(x, y - i, z, c);
+    }
+  }
+  for (let a = 0; a < Math.PI * 2; a += 0.2) { const x = Math.round(Math.cos(a) * 4), z = Math.round(Math.sin(a) * 4); v.set(x, 6, z, 0xc8a860); if (Math.round(a * 5) % 3 === 0) v.set(x, 5, z, 0xffffff); }
+  return v;
+}
+export function altar() {
+  const v = new Vox();
+  v.box(-6, 0, -3, 5, 2, 2, (x, y, z) => pick(BASALT, 0.4 + hash(x, y, z) * 0.5));
+  v.box(-4, 3, -1, -3, 3, 0, 0xf28a1a); v.box(-2, 3, -1, -1, 3, 0, 0xf28a1a); // 감귤
+  v.box(1, 3, -1, 3, 3, 0, 0xf4f0e6);                                     // 떡
+  v.set(4, 3, 0, 0xd8203a); v.set(4, 4, 0, 0xf4f0e6);                      // a camellia and a candle
+  return v;
+}
+export function cairn() {
+  const v = new Vox();
+  for (let y = 0; y < 6; y++) { const rr = 3 - y * 0.45; v.ball((y % 2) * 0.5, y + 0.5, 0, rr, 0.6, rr * 0.9, (x, Y, z) => pick(BASALT, 0.3 + hash(x, Y, z) * 0.6)); }
+  return v;
+}

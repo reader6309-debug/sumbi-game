@@ -8,8 +8,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { N8AOPass } from 'n8ao';
 import { createSky } from '../game/sky.js';
-import { buildMap, W, H, T, WATER, shoreRow } from './map.js';
-import { buildWorld, card, tex, SPRITE_TILT } from './world3d.js';
+import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow } from './map.js';
+import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
 
@@ -37,7 +37,11 @@ sky.sun.shadow.radius = 3;
 sky.moon.color.set(0xc4ccdc);
 
 // ---------------- world
-const map = buildMap();
+let saved = {};
+try { saved = JSON.parse(sessionStorage.getItem('sumbi') || '{}'); } catch (e) { saved = {}; }
+const MAPNAME = params.get('map') ?? saved.map ?? 'village';
+const VILLAGE = MAPNAME === 'village';
+const map = VILLAGE ? buildMap() : buildOreumMap();
 const world = buildWorld(scene, map, sky);
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
@@ -55,7 +59,7 @@ const OUTFITS = [
   { name: '감귤 후드', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0xf28a1a, bottom: 0x3c4a63, shoe: 0xf0ece0, accent: 0xffd27a, head: 'hair', acc: ['gyul', 'pack'] } },
   { name: '무명 물옷', look: { skin: 0xf0c8a6, hair: 0xf4f0e6, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xf0c8a6, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] } },
 ];
-let outfit = params.has('outfit') ? +params.get('outfit') : 0;
+let outfit = params.has('outfit') ? +params.get('outfit') : (saved.outfit ?? 0);
 class Actor {
   constructor(look, tx, ty, dir = 'down') {
     this.group = new THREE.Group();
@@ -67,7 +71,12 @@ class Actor {
     this.place();
   }
   setLook(look) { if (this.model) this.group.remove(this.model); this.model = buildCharacter(look); this.model.scale.setScalar(1.3); this.group.add(this.model); }
-  place() { this.group.position.set(this.fx + 0.5, 0, this.fy + 0.5); }
+  place() {
+    const x0 = Math.floor(this.fx), y0 = Math.floor(this.fy), x1 = Math.ceil(this.fx), y1 = Math.ceil(this.fy);
+    const tt = Math.max(this.fx - x0, this.fy - y0);
+    const h = map.height(x0, y0) * (1 - tt) + map.height(x1, y1) * tt;
+    this.group.position.set(this.fx + 0.5, h, this.fy + 0.5);
+  }
   frame() {}
   update(dt, t, talk = 0) {
     const want = DIRYAW[this.dir];
@@ -78,9 +87,9 @@ class Actor {
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const player = new Actor(OUTFITS[outfit].look, ...(params.get('spawn')?.split(',').map(Number) ?? [25, 22]), params.get('dir') ?? 'down');
+const player = new Actor(OUTFITS[outfit].look, ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
 const bs = shoreRow(20);
-const npcs = [
+const npcs = !VILLAGE ? [] : [
   { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
   { id: 'sang', name: '복순 · 상군 해녀', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
   { id: 'old', name: '할망 해녀', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
@@ -96,7 +105,7 @@ function shellImg(kind) {
   return img;
 }
 const items = [];
-{
+if (VILLAGE) {
   let n = 0;
   for (let x = 2; x < W - 2 && n < 18; x++) {
     const y = shoreRow(x) + (x % 3);
@@ -110,16 +119,17 @@ const items = [];
 }
 const sumImgs = [0, 1, 2, 3].map((k) => tex(A.sumgyeol(k * 1.6)));
 const sum = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: sumImgs[0], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-sum.position.set(18.5, 0.9, bs + 0.4); sum.rotation.x = SPRITE_TILT; scene.add(sum);
+sum.position.set(18.5, 0.9, bs + 0.4); sum.rotation.x = SPRITE_TILT; if (VILLAGE) scene.add(sum);
 const sumLight = new THREE.PointLight(0x9ff4e6, 1.5, 4, 2); sumLight.position.copy(sum.position); scene.add(sumLight);
-let sumTaken = false;
+let sumTaken = !VILLAGE || !!saved.sum1;
+if (sumTaken) sumLight.intensity = 0;
 
 const sundeok = map.yards.find((y) => y.id === 'sundeok');
-const bag = { bomal: 0, gujaenggi: 0, meyeok: 0, sum: 0 };
+const bag = saved.bag ?? { bomal: 0, gujaenggi: 0, meyeok: 0, sum: 0 };
 const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
 
 // ---------------- dialogue (Jeju speech + 표준어 gloss; flagged for native review)
-const talked = {};
+const talked = saved.talked ?? {};
 const SCRIPT = {
   okja: () => (talked.okja ? (bag.bomal + bag.gujaenggi + bag.meyeok >= 5 ? [
     ['잘도 줍엄저! 상군 될 상이여.', '잘도 줍는구나! 상군 될 얼굴이야.'],
@@ -151,13 +161,15 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = params.has('t') ? parseFloat(params.get('t')) : 15.8;
+let hours = params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 15.8);
 
 // ---------------- movement (grid, Pokémon style)
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 function blocked(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return true;
   if (WATER(map.at(x, y)) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return true;
+  if (Math.abs(map.height(x, y) - map.height(player.tx, player.ty)) > 0.55) return true; // too steep
+  if (world.horses.some((h) => !h.ridden && h.tx === x && h.ty === y)) return true;
   return npcs.some((n) => n.actor.tx === x && n.actor.ty === y);
 }
 const keys = {};
@@ -187,7 +199,18 @@ function heldDir() {
   if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
   return null;
 }
-let sleeping = false;
+let sleeping = false, riding = null;
+function mount(h) {
+  riding = h; h.ridden = true; h.head.rotation.x = 0;
+  player.tx = h.tx; player.ty = h.ty; player.fx = h.tx; player.fy = h.ty; player.place();
+  toast('제주마에 올라탔다!', '말을 타면 빨리 달릴 수 있다 · E로 내리기');
+}
+function dismount() {
+  const h = riding; riding = null; h.ridden = false;
+  h.tx = player.tx; h.ty = player.ty;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.fx = player.tx; player.fy = player.ty; break; }
+  player.place();
+}
 function act() {
   if (dq) { nextLine(); return; }
   if (player.moving || sleeping) return;
@@ -206,13 +229,29 @@ function act() {
     sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
     say('', [['숨결 1 / 40 · 불턱의 온기', ''], ['할망은 여기서 언 몸을 녹이며, 다른 해녀들과 웃곤 했다.', '']]); return;
   }
-  if (Math.abs(fx - sundeok.gate.x) <= 1 && fy === sundeok.gate.y) {
+  if (sundeok && Math.abs(fx - sundeok.gate.x) <= 1 && fy === sundeok.gate.y) {
     say('정낭', [['정주석 구멍에 나무 세 개가 모두 걸쳐져 있다.', ''], ['정낭 하나면 "곧 돌아옴", 둘이면 "조금 멀리", 셋이면 "멀리 나갔음".', ''], ['할망은 어디까지 간 걸까.', '']]); return;
   }
   const sg = map.objects.find((o) => o.kind === 'sign');
-  if (Math.floor(sg.x) === fx && Math.floor(sg.y) === fy) { say('', [['← 불턱 · 포구     하도 해변 →', ''], ['↓ 당근밭       숨비마을 · 구좌읍 하도리', '']]); return; }
-  const door = sundeok.door;
-  if (Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
+  if (sg && Math.floor(sg.x) === fx && Math.floor(sg.y) === fy) { say('', VILLAGE ? [['← 불턱 · 포구     하도 해변 →', ''], ['↓ 당근밭 · 오름       숨비마을 · 구좌읍 하도리', '']] : [[sg.text, '']]); return; }
+  // horses: mount / dismount
+  if (riding) { dismount(); return; }
+  const hz = world.horses.find((h) => h.tx === fx && h.ty === fy);
+  if (hz) { mount(hz); return; }
+  // 본향당
+  const shrine = map.objects.find((o) => o.kind === 'altar' || o.kind === 'sintree');
+  if (shrine && map.objects.some((o) => (o.kind === 'altar' || o.kind === 'sintree') && Math.abs(Math.floor(o.x) - fx) <= 1 && Math.floor(o.y) === fy)) {
+    const first = !talked.shrine;
+    talked.shrine = 1;
+    say('본향당', [
+      ['마을을 지켜 주는 신을 모시는 곳, 본향당이다.', ''],
+      ['신목에 매단 물색 천이 바람에 흔들린다. 해녀들은 물질 가기 전 이곳에서 무사를 빌었다.', ''],
+      ...(first ? [['조용히 고개를 숙였다. 따뜻한 숨결이 가슴에 스며든다.', ''], ['숨결 2 / 40 · 본향당의 바람', '']] : [['고개를 숙였다.', '']]),
+    ], () => { if (first) { bag.sum++; hud(); } });
+    return;
+  }
+  const door = sundeok?.door;
+  if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
     if (hours > 5 && hours < 17) { toast('아직 해가 떠 있다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
     sleeping = true; $('#fade').classList.add('on');
     setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 나는 이불에서 잤다.', '아침이 밝았다.'); }, 1800);
@@ -220,12 +259,18 @@ function act() {
 }
 function stepActor(a, dt) {
   if (!a.moving) return;
-  const spd = a.run ? 7.5 : 4.2;
+  const spd = (a === player && riding) ? 8.5 : a.run ? 7.5 : 4.2;
   a.anim += dt * (a.run ? 10 : 7);
   const [dx, dy] = DIRS[a.dir];
   a.fx += dx * spd * dt; a.fy += dy * spd * dt;
   if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) { a.fx = a.tx; a.fy = a.ty; a.moving = 0; }
   a.place();
+}
+let leaving = false;
+function goTo(ex) {
+  leaving = true; $('#fade').classList.add('on');
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, outfit, hours, sum1: sumTaken && VILLAGE ? true : saved.sum1 }));
+  setTimeout(() => { location.href = location.pathname; }, 900);
 }
 function updatePlayer(dt) {
   if (dq || sleeping) { player.moving = 0; player.frame(); return; }
@@ -240,7 +285,11 @@ function updatePlayer(dt) {
     } else player.turnT = 0;
   }
   stepActor(player, dt);
-  if (!player.moving) { player.anim = 0; player.frame(); }
+  if (!player.moving) {
+    player.anim = 0; player.frame();
+    const ex = map.exits?.find((e) => player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
+    if (ex && !leaving) goTo(ex);
+  }
 }
 
 // ---------------- camera
@@ -323,6 +372,13 @@ function loop() {
   updateCamera(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
   world.water.userData.update(t);
+  windClock.value = t;
+  if (riding) {
+    riding.mesh.position.set(player.group.position.x, player.group.position.y, player.group.position.z);
+    riding.mesh.rotation.y = player.yaw;
+    player.model.position.y = 0.62;
+    riding.head.rotation.x = player.moving ? Math.sin(t * 14) * 0.12 : 0.05;
+  } else if (player.model) player.model.position.y = 0;
   for (const f of world.anims) f(t);
   scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3);
   const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
@@ -348,4 +404,5 @@ function loop() {
 }
 window.__player = player;
 loop();
-setTimeout(() => toast('숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'), 600);
+setTimeout(() => toast(VILLAGE ? '숨비마을' : '오름 지대', VILLAGE ? '구좌읍 하도리 · 할망이 살던 바닷마을' : '억새 들판 · 제주마 목장 · 본향당 · 오름'), 600);
+sessionStorage.removeItem('sumbi');

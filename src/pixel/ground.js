@@ -28,7 +28,9 @@ function smoothNoise(x, y, s) {
   return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
 }
 
+const MEADOW = { base: C(0xa9a65c), alt: C(0xb4ac64), dark: C(0x86844a), light: C(0xcbc27e), rim: C(0x6e6c3c) };
 export function bakeGround(map) {
+  const GRASS_PAL = map.inland ? MEADOW : PAL[T.GRASS];
   const PW = W * 16, PH = H * 16;
   const typ = new Uint8Array(PW * PH);
   const tileAt = (tx, ty) => map.at(Math.max(0, Math.min(W - 1, tx)), Math.max(0, Math.min(H - 1, ty)));
@@ -40,7 +42,7 @@ export function bakeGround(map) {
   const img = new Img(PW, PH);
   const T_ = (x, y) => typ[Math.max(0, Math.min(PH - 1, y)) * PW + Math.max(0, Math.min(PW - 1, x))];
   for (let py = 0; py < PH; py++) for (let px = 0; px < PW; px++) {
-    const t = T_(px, py), p = PAL[t];
+    const t = T_(px, py), p = t === T.GRASS ? GRASS_PAL : PAL[t];
     // broad two-tone patches, dithered at their edge
     const n = smoothNoise(px / 40, py / 40, 7);
     let c = (n > 0.55 || (n > 0.5 && ((px + py) & 1))) ? p.alt : p.base;

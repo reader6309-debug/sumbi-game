@@ -9,7 +9,8 @@ import * as A from './pixelart.js';
 import { Vox, meshVox, voxMat, voxMesh } from './voxel.js';
 import * as VM from './voxmodels.js';
 
-export const SPRITE_TILT = -0.42; // cards lean back toward the camera so they aren't squashed
+export const SPRITE_TILT = -0.42;
+export const windClock = { value: 0 }; // cards lean back toward the camera so they aren't squashed
 
 export function tex(img) {
   const t = new THREE.CanvasTexture(img.toCanvas ? img.toCanvas() : img);
@@ -202,7 +203,9 @@ export function buildWorld(scene, map, sky) {
   // land beyond the map edge (south & sides) so the camera never sees the void
   const out = new THREE.Mesh(new THREE.PlaneGeometry(W + 200, H + 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x5f9e44, roughness: 1 }));
   out.position.set(W / 2, -0.6, H / 2 + 100); scene.add(out);
-  const water = buildWater(ground, sky); scene.add(water);
+  const water = buildWater(ground, sky); if (!map.inland) scene.add(water);
+  if (map.inland) out.material.color.set(0x7a8a4a);
+  if (map.trail) { const hill = voxMesh(VM.hillVox(map, W, H), 1 / 8, [0, 0, 0]); scene.add(hill); }
   scene.add(buildWalls(map));
 
   const st = tex(A.wallTexture(7, false)); st.wrapS = st.wrapT = THREE.RepeatWrapping;
@@ -228,9 +231,26 @@ export function buildWorld(scene, map, sky) {
   const jarBig = geo(VM.jar(1, true), S), jarSmall = geo(VM.jar(2, false), S);
   const paperMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0xffb060, emissiveIntensity: 0 });
   const inst = {}; // geometry -> list of matrices
-  const put = (g, x, z, ry = 0, sc = 1) => { (inst[g.uuid] ??= { g, list: [] }).list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sc, sc, sc))); };
+  const put = (g, x, z, ry = 0, sc = 1, y = 0, mat = voxMat) => { (inst[g.uuid] ??= { g, list: [], mat }).list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sc, sc, sc))); };
   const tuftSpots = [], carrotSpots = [], radishSpots = [];
-  let ci = 0;
+  const windMat = voxMat.clone();
+  windMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uWind = windClock;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWind;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 wp0 = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        #else
+          vec3 wp0 = vec3(0.0);
+        #endif
+        float hh = max(position.y, 0.0);
+        float gust = 0.6 + 0.4 * sin(uWind * 0.8 + wp0.x * 0.15 + wp0.z * 0.1);
+        transformed.x += sin(uWind * 2.1 + wp0.x * 0.9 + wp0.z * 0.6) * gust * hh * hh * 0.22;
+        transformed.z += cos(uWind * 1.7 + wp0.x * 0.5) * gust * hh * hh * 0.12;`);
+  };
+  windMat.customProgramCacheKey = () => 'voxwind';
+  const horses = [];
+  let ci = 0, eoksaeG = null;
   for (const o of map.objects) {
     let m = null;
     switch (o.kind) {
@@ -260,6 +280,23 @@ export function buildWorld(scene, map, sky) {
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'tuft': tuftSpots.push(o); break;
+      case 'eoksae': { const eg = (eoksaeG ??= [1, 2, 3, 4].map((k) => geo(VM.eoksae(k), S))); put(eg[ci++ % 4], o.x, o.y, ci, 1.15 + (ci % 5) * 0.08, o.onHill ? map.height(Math.floor(o.x), Math.floor(o.y)) : 0, windMat); break; }
+      case 'cairn': { m = voxMesh(VM.cairn(), E, [0, 0, 0]); m.position.y = map.height(Math.floor(o.x), Math.floor(o.y)); break; }
+      case 'sintree': { m = voxMesh(VM.sintree(), E, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
+      case 'altar': { m = voxMesh(VM.altar(), S, [0, 0, 0]); block(o.x, o.y); break; }
+      case 'horse': {
+        const { body, head } = VM.horse(o.coat);
+        m = new THREE.Group();
+        m.add(voxMesh(body, S, [0, 0, 0]));
+        const hg = new THREE.Group(); hg.position.set(0, 12 / 16, -7 / 16 + 13 / 16); hg.add(voxMesh(head, S, [0, 0, 0]));
+        hg.children[0].position.set(0, -1 / 16, -1 / 16);
+        m.add(hg);
+        m.scale.setScalar(1.15);
+        const hz = { mesh: m, head: hg, id: o.id, tx: Math.floor(o.x), ty: Math.floor(o.y), phase: ci * 1.7 };
+        horses.push(hz);
+        anims.push((t) => { if (!hz.ridden) hg.rotation.x = 0.55 + Math.sin(t * 0.7 + hz.phase) * 0.45; });
+        break;
+      }
       case 'carrot': for (let k = 0; k < 3; k++) carrotSpots.push({ x: o.x - 0.3 + k * 0.3, y: o.y }); break;
       case 'radish': for (let k = 0; k < 2; k++) radishSpots.push({ x: o.x - 0.2 + k * 0.4, y: o.y }); break;
       case 'jeongnang': {
@@ -321,12 +358,12 @@ export function buildWorld(scene, map, sky) {
   const carrotG = [1, 2, 3].map((k) => geo(VM.carrot(k), S)), radG = [1, 2].map((k) => geo(VM.radish(k), S));
   carrotSpots.forEach((p, i) => put(carrotG[i % 3], p.x, p.y, i));
   radishSpots.forEach((p, i) => put(radG[i % 2], p.x, p.y, i));
-  for (const { g, list } of Object.values(inst)) {
-    const im = new THREE.InstancedMesh(g, voxMat, list.length);
+  for (const { g, list, mat } of Object.values(inst)) {
+    const im = new THREE.InstancedMesh(g, mat, list.length);
     list.forEach((mtx, i) => im.setMatrixAt(i, mtx));
     im.castShadow = true; im.receiveShadow = true;
     scene.add(im);
   }
   mats.paper = paperMat;
-  return { ground, water, solids, lights, anims, mats };
+  return { ground, water, solids, lights, anims, mats, horses };
 }
