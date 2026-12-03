@@ -27,6 +27,7 @@ import { showTitle, prologue } from './title.js';
 import { playEnding } from './ending.js';
 import { playMusic } from './audio.js';
 import { createWeather, applySnow } from './weather.js';
+import { createEconomy } from './economy.js';
 import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
@@ -89,6 +90,11 @@ const LOOKS = { // 조선 후기 제주: 흰 물옷의 해녀, 갈옷 입은 농
   sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xcf9a74, accent: 0x9a3542, head: 'mulsugeon', acc: ['tewak', 'bitchang'] },
   old: { skin: 0xb98262, hair: 0xd8d4cc, top: 0xeee8da, bottom: 0xe6dfd0, shoe: 0xc8b07a, accent: 0xf1ece0, head: 'scarf', jeogori: true, gorum: 0x6a4a3a, skirt: true, acc: ['camellia'] },
   otjip: { skin: 0xc89070, hair: 0x3a3030, top: 0xb06a32, bottom: 0x8c5428, shoe: 0xc8b07a, accent: 0x7a4720, head: 'scarf', jeogori: true, gorum: 0x7a4720, skirt: true, acc: ['cloth'] },
+  bobu: { skin: 0xc08a64, hair: 0x2a2420, top: 0x8a7a5a, bottom: 0x6a5a42, shoe: 0xc8b07a, accent: 0x5a3a22, head: 'paraengi', jeogori: true, gorum: 0x5a3a22, ties: 0x5a3a22, acc: ['bundle'] },
+  yut: { skin: 0xb98262, hair: 0xd8d4cc, top: 0x6a6a7a, bottom: 0x8a8a96, shoe: 0xc8b07a, head: 'gat', jeogori: true, gorum: 0x3a3a4a, ties: 0x3a3a4a, acc: ['fan'] },
+  moksa: { skin: 0xb07a58, hair: 0x2a2420, top: 0x8c5428, bottom: 0x8c5428, shoe: 0xc8b07a, head: 'paraengi', jeogori: true, gorum: 0x5a3a22, ties: 0x5a3a22, acc: [] },
+  jangdol: { skin: 0xc8906a, hair: 0x2a2420, top: 0x5a6a8a, bottom: 0xe8e4da, shoe: 0xc8b07a, head: 'paraengi', jeogori: true, gorum: 0xc8283a, ties: 0x5a3a22, acc: ['bundle'] },
+  jumo: { skin: 0xd8a07a, hair: 0x1e1a1c, top: 0xe8d8b8, bottom: 0x6a3a4a, shoe: 0x1a1a1e, head: 'bun', jeogori: true, gorum: 0x8a2a3a, skirt: true, lashes: true, acc: [] },
   samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0xc8b07a, accent: 0x3c4a5d, head: 'paraengi', jeogori: true, gorum: 0x5a3a22, ties: 0x5a3a22, acc: ['carrot'] },
 };
 class Actor {
@@ -122,7 +128,9 @@ const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
 const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : ENDING ? new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), 26, 9, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
 if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
-const npcs = !VILLAGE ? [] : [
+const npcs = CAVE || INTRO ? [] : !VILLAGE ? [{ id: 'bobu', name: '보부상 덕삼', actor: new Actor(LOOKS.bobu, 30, 14, 'down') }, { id: 'yut', name: '윷쟁이 영감', actor: new Actor(LOOKS.yut, 33, 15, 'left') }, { id: 'moksa', name: '목자 만석', actor: new Actor(LOOKS.moksa, 11, 23, 'down') }] : [
+  { id: 'jangdol', name: '장돌뱅이 철수', actor: new Actor(LOOKS.jangdol, 14, 21, 'down') },
+  { id: 'jumo', name: '주막 주모', actor: new Actor(LOOKS.jumo, 31, 21, 'down') },
   { id: 'okja', name: '옥자 삼춘', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
   { id: 'sang', name: '상군 복순', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
   { id: 'old', name: '춘자 할망', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
@@ -165,6 +173,14 @@ const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
 // ---------------- dialogue (Jeju speech + 표준어 gloss; flagged for native review)
 const talked = saved.talked ?? {};
 const SCRIPT = {
+  jangdol: () => [['장 구경 허고 가! 숨결이 깃들었다는 무기에 갑옷, 귤에 떡에 황금 전복까지 다 있수다.', '장 구경하고 가! 숨결이 깃들었다는 무기에 갑옷, 귤이랑 떡, 황금 전복까지 다 있어요.']],
+  jumo: () => [['어서 옵서. 국밥도 있고… 저 안쪽 투전판도 있수다.', '어서 오세요. 국밥도 있고… 저 안쪽에 투전판도 있어요.'], ['딸 때도 있주만, 판은 결국 판이 이기는 법이우다.', '딸 때도 있지만, 판은 결국 판이 이기는 법이에요.']],
+  yut: () => [['윷 한판 허여? 모 나오믄 서른다섯 배여.', '윷 한판 할래? 모가 나오면 서른다섯 배야.']],
+  moksa: () => [['말 한 필 데려가 보라. 어떤 놈이 나올지는 나도 모르쿠다.', '말 한 필 데려가 봐. 어떤 녀석이 나올지는 나도 몰라요.'], ['소문에 궁궐서 쫓겨난 백마가 이 목장에 섞여 있댄 허여.', '소문에 궁궐에서 쫓겨난 백마가 이 목장에 섞여 있다더라.']],
+  bobu: () => (talked.bobu ? [['또 보는구먼. 귀한 것 좀 보고 가.', '']] : [
+    ['허허, 눈 오는 들녘에서 손님을 다 만나는구먼. 나는 팔도를 도는 보부상 덕삼이오.', ''],
+    ['육지 비단옷에 관리 관복, 궁궐에서 흘러나왔다는 곤룡포까지… 진주 목걸이도 있지.', ''],
+    ['다만 값은 엽전으로만 받소. 검은 조각을 마을 갈옷집에 팔면 엽전이 되지.', '']]),
   okja: () => (talked.okja ? (bag.bomal + bag.gujaenggi + bag.meyeok >= 5 ? [
     ['잘도 줍엄저! 상군 될 상이여.', '잘도 줍는구나! 상군 해녀 될 상이네.'],
     ['어둡거든 할망 집이 강 자라. 이불은 그대로 이시메.', '어두워지면 할머니 집에 가서 자렴. 이불은 그대로 있으니까.']] : [
@@ -215,34 +231,36 @@ function enemySpots() {
   return out;
 }
 const shakeV = { a: 0 };
+function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] ?? 0) + v; return o; }
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  mods: weather.W.mods, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: () => economy.onKill(), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
-  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen(),
+  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen() || economy.isOpen() || economy.fishing(),
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   onDeath: (revive) => {
     if (INTRO) { intro.end(); return; }
     cine.irisClose(() => {
-      const [sx, sy] = VILLAGE ? [25, 22] : [26, 2];
+      const [sx, sy] = VILLAGE ? [25, 22] : CAVE ? [46, 29] : [26, 2]; // cave: wake by the ember in the column room
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
-      revive(); updateCamera(1);
-      setTimeout(() => { cine.irisOpen(1.4); toast('눈앞이 캄캄해졌다…', '정신을 차려 보니 누군가 길목까지 옮겨 놓았다.'); }, 700);
+      revive(); updateCamera(1); if (boss && boss.st.phase !== 'free' && boss.st.phase !== 'sleep') boss.retreat();
+      setTimeout(() => { cine.irisOpen(1.4); toast('눈앞이 캄캄해졌다…', CAVE ? '불씨 곁에서 정신을 차렸다 · 큰 뱀의 부서진 갑옷은 그대로다' : '정신을 차려 보니 누군가 길목까지 옮겨 놓았다.'); }, 700);
     }, 1.3);
   },
 });
 const closet = createWardrobe({
-  $, bag, hud, toast, gender: HERO.gender,
+  $, bag, hud, toast, gender: HERO.gender, onGear: () => {},
   preview: (look) => { player.setLook(look); combat.attachBitchang(); },
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
-const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, growth: () => openGrowth(), blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+const economy = createEconomy({ scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 // 본향당 네 곳마다: 전복 껍데기 한 칸 or 숨 늘리기
 let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
@@ -290,8 +308,8 @@ if (CAVE) {
         ['"옛사람들은 나를 두려워해 제를 올렸고, 끝내는 칼을 들었지. 그런데 너는 칼 대신 숨을 들고 왔구나."', ''],
         ['"호수 너머에 바다로 난 길이 있다. 그리로 나가거라. 네 할망의 숨결도 바다 쪽에서 느껴졌다."', ''],
       ], () => {
-        lakeSeal.set(false); bag.sum++; hud();
-        cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당을 정화했다', title: `할망의 숨결 ${bag.sum} / 40`, desc: '김녕굴 큰 뱀이 본래 모습을 되찾았다 · 체력이나 숨을 키울 수 있다' }, () => openGrowth());
+        lakeSeal.set(false); bag.sum++; hud(); closet.give('acc', 'thread');
+        cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당을 정화했다', title: `할망의 숨결 ${bag.sum} / 40`, desc: '전설 장신구 「설문대할망의 실꾸리」를 받았다 · 체력이나 숨을 키울 수 있다' }, () => openGrowth());
       }), 900);
     },
   });
@@ -327,9 +345,12 @@ addEventListener('keydown', (ev) => {
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
+  if (economy.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) economy.key(e.code); return; }
   if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
   if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
   if (e.code === 'KeyV' && !dq && !e.repeat) closet.open('closet');
+  if (e.code === 'KeyF' && !dq && !e.repeat) economy.eatMenu();
+  if (e.code === 'KeyH' && !dq && !e.repeat && !riding) economy.summon();
   if (!e.repeat && !dq && !sleeping) {
     if (e.code === 'KeyX') combat.attack();
     if (e.code === 'KeyC') combat.useSkill();
@@ -339,7 +360,7 @@ addEventListener('keydown', (ev) => {
 addEventListener('keyup', (ev) => { keys[settings.remap(ev.code)] = false; keys[ev.code] = false; });
 $('#dlg').addEventListener('click', nextLine);
 function heldDir() {
-  if (closet.isOpen()) return null;
+  if (closet.isOpen() || economy.isOpen()) return null;
   if (settings.isOpen()) return null;
   if (keys.ArrowUp || keys.KeyW) return 'up'; if (keys.ArrowDown || keys.KeyS) return 'down';
   if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
@@ -349,7 +370,7 @@ let sleeping = false, riding = null;
 function mount(h) {
   riding = h; h.ridden = true; h.head.rotation.x = 0;
   player.tx = h.tx; player.ty = h.ty; player.fx = h.tx; player.fy = h.ty; player.place();
-  toast('제주마에 올라탔다!', '말을 타면 훨씬 빨리 달린다 · E로 내리기');
+  toast(h.cow ? '흑우 등에 올라탔다!' : `${h.name ?? '제주마'}에 올라탔다!`, h.cow ? '느리지만 힘이 세다 · 부딪친 잡귀를 들이받는다 · E로 내리기' : '훨씬 빨리 달린다 · E로 내리기');
 }
 function dismount() {
   const h = riding; riding = null; h.ridden = false;
@@ -359,6 +380,7 @@ function dismount() {
 }
 function act() {
   if (dq) { nextLine(); return; }
+  if (economy.fishing()) { economy.reel(); return; }
   if (player.moving || sleeping) return;
   const [dx, dy] = DIRS[player.dir], fx = player.tx + dx, fy = player.ty + dy;
   const npc = npcs.find((n) => n.actor.tx === fx && n.actor.ty === fy);
@@ -366,7 +388,7 @@ function act() {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
     talkingTo = npc;
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop'); });
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') economy.tujeon(); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
     return;
   }
   if (combat.tryAct(fx, fy)) return;
@@ -381,7 +403,8 @@ function act() {
     say('정낭', [['정주석 구멍에 정낭 세 개가 모두 걸쳐져 있다.', ''], ['하나는 "곧 돌아옴", 둘은 "조금 멀리 감", 셋은 "멀리 떠남"이라는 뜻이다.', ''], ['할망은… 어디까지 가 버린 걸까.', '']]); return;
   }
   const sg = map.objects.find((o) => o.kind === 'sign' && Math.floor(o.x) === fx && Math.floor(o.y) === fy);
-  if (sg) { say('표지판 · ' + sg.title, sg.lines); return; }
+  if (sg) { if (sg.title === '현상금 방') economy.bountyBoard(); else say('표지판 · ' + sg.title, sg.lines); return; }
+  if (economy.canFish(fx, fy) && !riding) { economy.startFish(fx, fy); return; }
   // horses: mount / dismount
   if (riding) { dismount(); return; }
   const hz = world.horses.find((h) => h.tx === fx && h.ty === fy);
@@ -395,7 +418,7 @@ function act() {
 }
 function stepActor(a, dt) {
   if (!a.moving) return;
-  const spd = (a === player && riding) ? 8.5 : a.run ? 7.5 : 4.2;
+  const spd = ((a === player && riding) ? (riding.speed ?? 8.5) : a.run ? 7.5 : 4.2) * (a === player ? 1 + (closet.fx().speed ?? 0) : 1);
   a.anim += dt * (a.run ? 10 : 7);
   const [dx, dy] = DIRS[a.dir];
   a.fx += dx * spd * dt; a.fy += dy * spd * dt;
@@ -556,10 +579,12 @@ function loop() {
   combat.update(dt, t);
   cine.update(dt, t);
   mapui.update(dt);
+  economy.update(dt, t);
   shrines.update(dt, t);
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
     cine.areaTitle('오름 정상', '들녘이 먹물 번지듯 지도에 새겨졌다 · M 지도', 3.6);
+    if (closet.give('acc', 'pinwheel')) setTimeout(() => cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 8L8 1L13 4Z" fill="%23c8283a"/><path d="M8 8L15 8L12 13Z" fill="%232a5aa8"/><path d="M8 8L8 15L3 12Z" fill="%23f2c33a"/><path d="M8 8L1 8L4 3Z" fill="%233a9a5a"/></svg>'), kicker: '전설 장신구', title: '영등할망의 바람개비', desc: '바람의 여신이 남긴 바람개비 · 걸음 +15% · 세 번 휘두를 때마다 바람 칼날' }), 4200);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
@@ -570,7 +595,7 @@ function loop() {
   if (riding) {
     riding.mesh.position.set(player.group.position.x, player.group.position.y, player.group.position.z);
     riding.mesh.rotation.y = player.yaw;
-    player.model.position.y = 0.62;
+    player.model.position.y = riding.cow ? 0.7 : 0.62;
     riding.head.rotation.x = player.moving ? Math.sin(t * 14) * 0.12 : 0.05;
   } else if (player.model) player.model.position.y = 0;
   for (const f of world.anims) f(t);

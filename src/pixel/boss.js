@@ -150,7 +150,7 @@ export function createBoss(ctx) {
     } else if (st.phase === 'rear') {
       st.aim.copy(P).sub(hp).normalize(); hv.lerp(st.aim, Math.min(1, dt * 6));
       st.headY = Math.min(1.1, st.headY + dt * 2.5); speed = 0;
-      if (st.mt > 0.85) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
+      if (st.mt > 1.05) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'lunge') {
       hv.copy(st.aim); speed = 13; st.headY = Math.max(0.15, st.headY - dt * 4);
       if (hp.distanceTo(P) < 0.8) ctx.hurt(2);
@@ -161,7 +161,7 @@ export function createBoss(ctx) {
     } else if (st.phase === 'stunned') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
       head.m.rotation.z = Math.sin(t * 3) * 0.1;
-      if (st.mt > 7) { // it wakes and the armor grows back a little
+      if (st.mt > 9) { // it wakes and the armor grows back a little
         st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 되살아났다.');
         for (const s of segs) if (s.armor) { s.ahp = 1; s.armor.visible = true; } drawBar();
       }
@@ -176,7 +176,7 @@ export function createBoss(ctx) {
     }
     setBody();
     // telegraph
-    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 0.85) : 0;
+    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 1.05) : 0;
     lane.position.set(hp.x, 0.04, hp.y); lane.rotation.y = Math.atan2(st.aim.x, st.aim.y) + Math.PI;
     // body contact
     if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(1); break; } }
@@ -184,5 +184,6 @@ export function createBoss(ctx) {
     if (st.phase !== 'free') for (const s of segs) if (s.armor && s.ahp > 0 && Math.random() < dt * 6) sparkle(s.m.position.clone().setY(0.9), 1, 'smoke');
     if (st.phase === 'free' && Math.random() < dt * 8) sparkle(segs[Math.floor(Math.random() * N)].m.position.clone().setY(0.8), 1, 'gold');
   }
-  return { segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar };
+  function retreat() { st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
+  return { retreat, segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar };
 }

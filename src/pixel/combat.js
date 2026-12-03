@@ -59,6 +59,9 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const scaled = (n, k) => { const v = n * k; return Math.max(1, Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0)); };
 
 export function createCombat(ctx) {
+  const G = () => ctx.gear?.() ?? {};
+  const NEUTRAL = { regen: 1, run: 1, atk: 1, def: 1, ember: 1 };
+  const MODS = () => { const m = ctx.mods ?? NEUTRAL; return G().warm ? { ...m, regen: Math.max(1, m.regen ?? 1), run: Math.min(1, m.run ?? 1), atk: Math.max(1, m.atk ?? 1), def: Math.min(1, m.def ?? 1) } : m; };
   const { scene, map, world, player, W, H } = ctx;
   const saved = ctx.saved;
   const st = {
@@ -187,15 +190,22 @@ export function createCombat(ctx) {
 
   function hurtEnemy(e, dmg, from, kb = 0.9) {
     if (e.dying) return;
-    const M = ctx.mods ?? {};
-    e.hp -= scaled(dmg, M.atk ?? 1); e.flash = 0.18; sfx('hit');
+    const M = MODS();
+    e.hp -= scaled(dmg, (M.atk ?? 1) * (1 + (G().atk ?? 0))); e.flash = 0.18; sfx('hit');
     const heavy = e.kind === 'brute';
     if (!heavy || e.mode === 'recover') { e.stun = 0.35; if (e.mode === 'wind') { e.mode = 'move'; e.cd = 1.2; } } // interrupting a wind-up
     const d = new THREE.Vector2(e.x - from.x, e.y - from.y).normalize();
-    e.kb.copy(d).multiplyScalar(kb * (heavy ? 1.5 : 6));
+    const kn = 1 + (G().knock ?? 0);
+    e.kb.copy(d).multiplyScalar(kb * kn * (heavy && kn < 2 ? 1.5 : 6));
     for (let i = 0; i < 6; i++) spark(new THREE.Vector3(e.x, surf(e.x, e.y) + 0.7, e.y), { mat: smokeMats[i % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1)), life: 0.5, size: 0.08, grow: 1.5 });
     ctx.shake(0.12);
-    if (e.hp <= 0) { e.dying = 0.001; sfx('dissolve'); }
+    if (e.hp <= 0) { e.dying = 0.001; sfx('dissolve'); ctx.onKill?.(); }
+  }
+  const heals = [];
+  function dropHeal(x, y) { // a little 전복 to eat: half a shell of health
+    const v = new Vox(); v.ball(0, 1, 0, 2.6, 1.2, 2.0, (X, Y) => (Y > 1 ? 0x4a5a3a : 0xe8d8b8));
+    const m = voxMesh(v, 1 / 16, [0, 0, 0]); m.position.set(x, surf(x, y) + 0.05, y); scene.add(m);
+    heals.push({ m, x, y, t: 0 });
   }
   const shards = [];
   function dropShard(x, y) {
@@ -220,12 +230,24 @@ export function createCombat(ctx) {
   const slashGeo = new THREE.RingGeometry(0.55, 0.95, 20, 1, -0.9, 1.8).rotateX(-Math.PI / 2);
   const slashMat = glowMat(0xf4fbff, 1.6); slashMat.side = THREE.DoubleSide;
   const slashes = [];
-  let swing = 0, combo = 0, comboT = 0, swingDir = 1;
+  let swing = 0, combo = 0, comboT = 0, swingDir = 1, swings = 0;
+  const waves = [], blades = [];
   function facing() { const d = ctx.DIRS[player.dir]; return new THREE.Vector2(d[0], d[1]); }
   const ppos = () => new THREE.Vector2(player.fx + 0.5, player.fy + 0.5);
 
+  const arrows = [];
+  function shoot() {
+    sfx('swing'); combo = comboT > 0 ? (combo + 1) % 3 : 0; comboT = 0.7; swing = 0.18;
+    const f = facing(), p = ppos();
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.5), new THREE.MeshStandardMaterial({ color: 0x8a6a42 })); g.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 4).rotateX(Math.PI / 2), glowMat(0xd8f0ff, 1.6)); tip.position.z = 0.28; g.add(tip);
+    g.position.set(p.x + f.x * 0.5, surf(p.x, p.y) + 0.8, p.y + f.y * 0.5); g.rotation.y = Math.atan2(f.x, f.y); scene.add(g);
+    arrows.push({ g, v: f.clone().multiplyScalar(14), d: 0, pierce: combo === 2, hit: new Set() });
+  }
   function attack() {
     if (st.dead || glide || swing > 0.08 || ctx.busy()) return;
+    if (G().bow) { shoot(); return; }
     sfx('swing');
     combo = comboT > 0 ? (combo + 1) % 3 : 0; comboT = 0.55; swing = 0.22; swingDir = combo === 1 ? -1 : 1;
     const f = facing(), p = ppos(), hit = p.clone().addScaledVector(f, 0.95);
@@ -234,11 +256,21 @@ export function createCombat(ctx) {
     s.rotation.y = -Math.atan2(f.y, f.x); s.scale.set(1, 1, swingDir);
     if (combo === 2) s.scale.multiplyScalar(1.35);
     scene.add(s); slashes.push({ m: s, t: 0 });
+    if (G().reach) s.scale.multiplyScalar(1 + G().reach);
+    swings++;
+    if (combo === 2 && G().pearlWave) { // 진주빛 파동
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.45, 32).rotateX(-Math.PI / 2), glowMat(0xf4eaff, 2)); ring.position.set(p.x, surf(p.x, p.y) + 0.3, p.y); scene.add(ring); waves.push({ m: ring, t: 0 });
+      for (const e of enemies) if (!e.dying && Math.hypot(e.x - p.x, e.y - p.y) < 1.8) hurtEnemy(e, 1, p, 1.0);
+    }
+    if (G().windBlade && swings % 3 === 0) { // 영등할망의 바람 칼날
+      const m = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 6, 16, Math.PI), glowMat(0xd8fff0, 2.2)); m.rotation.x = Math.PI / 2;
+      m.position.set(p.x + f.x * 0.6, surf(p.x, p.y) + 0.6, p.y + f.y * 0.6); scene.add(m); blades.push({ m, v: f.clone().multiplyScalar(8), d: 0, hit: new Set() }); sfx('glide');
+    }
     let any = false;
     for (const e of enemies) {
       if (e.dying) continue;
       const d = Math.hypot(e.x - hit.x, e.y - hit.y);
-      if (d < (combo === 2 ? 1.05 : 0.85)) { hurtEnemy(e, combo === 2 ? 2 : 1, p, combo === 2 ? 1.6 : 0.7); any = true; }
+      if (d < (combo === 2 ? 1.05 : 0.85) * (1 + (G().reach ?? 0))) { hurtEnemy(e, combo === 2 ? 2 + (G().thirdPlus ?? 0) : 1, p, combo === 2 ? 1.6 : 0.7); any = true; }
     }
     if (TP && smashBoulders(hit)) any = true;
     if (hitBats(hit.x, hit.y, combo === 2 ? 1.3 : 1.05)) any = true;
@@ -307,11 +339,11 @@ export function createCombat(ctx) {
     } else if (id === 'heom') {
       if (!ctx.inWater()) { ctx.toast('물속에서만 쓸 수 있다.', '바다에서 C를 누르면 물속에 숨는다.'); return; }
       if (dive > 0 || !useBreath(25)) return;
-      dive = 1.8; st.inv = Math.max(st.inv, 1.8); sfx('splash');
+      dive = 1.8 + (G().dive ?? 0); st.inv = Math.max(st.inv, dive); sfx('splash');
       for (let i = 0; i < 16; i++) spark(new THREE.Vector3(p.x + rnd(-0.3, 0.3), 0.05, p.y + rnd(-0.3, 0.3)), { mat: waterMats[i % 2], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 3), rnd(-1.5, 1.5)), g: 8, life: 0.7, size: 0.06 });
     }
   }
-  let castPose = 0;
+  let castPose = 0, healT = 0;
   function cycleSkill() { if (st.skills.length < 2) return; st.sel = (st.sel + 1) % st.skills.length; drawSlot(); }
   function learn(id) {
     if (st.skills.includes(id)) return false;
@@ -336,7 +368,7 @@ export function createCombat(ctx) {
   }
   function tryAct(fx, fy) {
     if (!shrineSpot || Math.hypot(player.tx - shrineSpot.sx, player.ty - shrineSpot.sy) > 1.6) return false;
-    if (st.skills.includes('bulssi')) { ctx.say('불의 신당', [['돌 틈에서 작은 불씨가 숨을 쉬듯 깜빡인다.', ''], ['용암이 흐른 길은 바다까지 이어진다고 했다.', '']]); return true; }
+    if (st.skills.includes('bulssi')) { st.hp = st.hpMax; st.breath = st.breathMax; drawHp(); ctx.say('불의 신당', [['불씨 곁에서 언 몸을 녹였다. 체력과 숨이 모두 돌아왔다.', ''], ['용암이 흐른 길은 바다까지 이어진다고 했다.', '']]); return true; }
     ctx.say('불의 신당', [
       ['용암석주 발치, 식은 용암 틈에서 불씨 하나가 숨 쉬듯 깜빡인다.', ''],
       ['"아가, 검은 숨은 찬 것이여. 따뜻한 것을 무서워햄주."', '아가, 검은 숨은 차가운 것이란다. 따뜻한 것을 무서워하지.'],
@@ -351,10 +383,16 @@ export function createCombat(ctx) {
   }
 
   // ---------------------------------------------------------------- damage & death
+  let hitsTaken = 0, gyulUsed = false, revived = false;
   function hurtPlayer(n, from) {
     if (st.inv > 0 || st.dead || dive > 0) return;
-    st.hp = Math.max(0, st.hp - scaled(n, ctx.mods?.def ?? 1)); st.inv = 1.2; drawHp(); sfx('hurt');
+    const g = G();
+    hitsTaken++;
+    if (g.thirdBlock && hitsTaken % 3 === 0) { st.inv = 0.8; sfx('block'); ctx.toast('전복 껍데기가 막아 냈다!', ''); return; }
+    st.hp = Math.max(0, st.hp - scaled(n, (MODS().def ?? 1) * (1 + (g.def ?? 0)))); st.inv = 1.2 + (g.iframe ?? 0); drawHp(); sfx('hurt');
     ctx.shake(0.25); ctx.flash();
+    if (st.hp > 0 && st.hp <= 2 && g.gyulHeal && !gyulUsed) { gyulUsed = true; st.hp = Math.min(st.hpMax, st.hp + 2); drawHp(); sfx('pick'); ctx.toast('귤을 까 먹었다. 새콤달콤하다!', '체력 한 칸 회복'); }
+    if (st.hp <= 0 && g.revive && !revived) { revived = true; st.hp = Math.max(2, Math.round(st.hpMax / 2)); st.inv = 2; drawHp(); sfx('get'); ctx.toast('설문대할망의 실이 몸을 붙잡아 일으켰다!', '이 지역에서는 한 번뿐이다'); return; }
     if (st.hp <= 0) {
       st.dead = true;
       ctx.onDeath(() => { st.hp = st.hpMax; st.breath = st.breathMax; st.dead = false; st.inv = 1.5; drawHp(); });
@@ -471,9 +509,29 @@ export function createCombat(ctx) {
     const wet = WATER(map.at(Math.round(player.fx), Math.round(player.fy)));
     ripple.visible = wet && !(dive > 0);
     if (ripple.visible) { const k = (t * 0.9) % 1; ripple.position.set(player.fx + 0.5, 0.03, player.fy + 0.5); ripple.scale.setScalar(0.9 + k * 0.9); ripple.material.opacity = 0.7 * (1 - k); }
-    if (player.run && player.moving) { st.breath -= 16 * (ctx.mods?.run ?? 1) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
-    if (water) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * dt; st.breathWait = 0.6; }
-    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * (ctx.mods?.regen ?? 1) * dt;
+    const gx = G();
+    st.breathMax = (st.baseBreath ?? (st.baseBreath = st.breathMax)) + (gx.breathMax ?? 0);
+    if (player.run && player.moving) { st.breath -= 16 * (MODS().run ?? 1) * Math.max(0.2, 1 + (gx.run ?? 0)) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
+    if (water) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * Math.max(0.2, 1 + (gx.waterBreath ?? 0)) * dt; st.breathWait = 0.6; }
+    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * (MODS().regen ?? 1) * (1 + (gx.regen ?? 0)) * dt;
+    if (gx.heal) { healT += dt; if (healT >= gx.heal) { healT = 0; if (st.hp < st.hpMax && !st.dead) { st.hp++; drawHp(); } } }
+    // 흑우 뿔: ram whatever you run into
+    if (((gx.ram && player.run) || ctx.ridingCow?.()) && player.moving) for (const e of enemies) if (!e.dying && (e.ramCd ?? 0) <= 0 && Math.hypot(e.x - (player.fx + 0.5), e.y - (player.fy + 0.5)) < 0.85) { e.ramCd = 0.8; hurtEnemy(e, 1, ppos(), 2.2); ctx.shake(0.2); }
+    for (const e of enemies) if (e.ramCd > 0) e.ramCd -= dt;
+    for (let i = arrows.length - 1; i >= 0; i--) {
+      const a = arrows[i]; a.d += a.v.length() * dt; a.g.position.x += a.v.x * dt; a.g.position.z += a.v.y * dt;
+      const ax = a.g.position.x, az = a.g.position.z; let gone = a.d > 9 || (!tileFree(Math.floor(ax), Math.floor(az)) && !WATER(map.at(Math.floor(ax), Math.floor(az))));
+      if (!gone && hitBats(ax, az, 0.6) && !a.pierce) gone = true;
+      if (!gone && ctx.bossHit && ctx.bossHit(ax, az, a.pierce ? 2 : 1, 'arrow')) gone = true;
+      for (const e of enemies) if (!gone && !e.dying && !a.hit.has(e) && Math.hypot(e.x - ax, e.y - az) < 0.55) { a.hit.add(e); hurtEnemy(e, a.pierce ? 2 : 1, new THREE.Vector2(ax - a.v.x, az - a.v.y), 0.6); if (!a.pierce) gone = true; }
+      if (gone) { scene.remove(a.g); arrows.splice(i, 1); }
+    }
+    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.m.scale.setScalar(1 + w.t * 9); w.m.material.opacity = Math.max(0, 1 - w.t / 0.35); if (w.t > 0.35) { scene.remove(w.m); waves.splice(i, 1); } }
+    for (let i = blades.length - 1; i >= 0; i--) {
+      const b = blades[i]; b.d += b.v.length() * dt; b.m.position.x += b.v.x * dt; b.m.position.z += b.v.y * dt; b.m.rotation.z += dt * 14;
+      for (const e of enemies) if (!e.dying && !b.hit.has(e) && Math.hypot(e.x - b.m.position.x, e.y - b.m.position.z) < 0.6) { b.hit.add(e); hurtEnemy(e, 1, new THREE.Vector2(b.m.position.x - b.v.x, b.m.position.z - b.v.y), 0.8); }
+      if (b.d > 5) { scene.remove(b.m); blades.splice(i, 1); }
+    }
     st.breath = Math.max(0, Math.min(st.breathMax, st.breath));
     if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '어서 물 밖으로!'); } }
     const bar = vital.querySelector('#breath i');
@@ -510,7 +568,7 @@ export function createCombat(ctx) {
       b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 11;
       b.sp -= dt;
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
-      let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 * Math.min(1.2, ctx.mods?.ember ?? 1) || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
+      let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 * Math.min(1.2, MODS().ember ?? 1) || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
       if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('가호가 이 생명을 지키고 있다.', '신성한 존재는 해칠 수 없다.'); hit = true; }
       if (hit) {
@@ -554,7 +612,7 @@ export function createCombat(ctx) {
         e.model.scale.setScalar(e.K.scale * (1 - k * 0.8)); e.model.position.y = k * 0.5; e.mat.emissiveIntensity = 0.6 * (1 - k);
         if (Math.random() < dt * 60) spark(new THREE.Vector3(e.x + rnd(-0.3, 0.3), surf(e.x, e.y) + rnd(0.2, 1.0), e.y + rnd(-0.3, 0.3)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.8, 2.0), rnd(-0.4, 0.4)), life: 1.0, size: 0.1, grow: 2.5 });
         e.lane.material.opacity = e.ring.material.opacity = e.disc.material.opacity = 0;
-        if (k >= 1) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); dropShard(e.x, e.y); }
+        if (k >= 1) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); dropShard(e.x, e.y); if (Math.random() < (st.hp <= 2 ? 0.6 : 0.25)) dropHeal(e.x + 0.4, e.y); }
         continue;
       }
       e.flash = Math.max(0, e.flash - dt); e.mat.emissiveIntensity = e.flash > 0 ? 1.6 : 0;
@@ -655,13 +713,18 @@ export function createCombat(ctx) {
         if (free.length) { const [x, y] = free[Math.floor(Math.random() * free.length)]; makeEnemy(x + 0.5, y + 0.5, ['grunt', 'jar', 'brute'][Math.floor(Math.random() * 3)]); }
       }
     }
+    for (let i = heals.length - 1; i >= 0; i--) {
+      const h = heals[i]; h.t += dt; h.m.rotation.y += dt;
+      if (Math.hypot(h.x - p.x, h.y - p.y) < 0.8 && st.hp < st.hpMax) { scene.remove(h.m); heals.splice(i, 1); st.hp = Math.min(st.hpMax, st.hp + 1); drawHp(); sfx('pick'); ctx.toast('전복을 먹었다.', '체력 반 칸 회복'); }
+      else if (h.t > 30) { scene.remove(h.m); heals.splice(i, 1); }
+    }
     // shards: bob and get picked up
     for (let i = shards.length - 1; i >= 0; i--) {
       const s = shards[i]; s.t += dt;
       s.m.position.y = surf(s.x, s.y) + 0.25 + Math.sin(s.t * 3) * 0.06; s.m.rotation.y += dt * 1.5;
-      if (Math.hypot(s.x - p.x, s.y - p.y) < 0.8) {
+      if (Math.hypot(s.x - p.x, s.y - p.y) < 0.8 + (G().pickR ?? 0)) {
         scene.remove(s.m); shards.splice(i, 1); sfx('pick');
-        ctx.bag.jogak = (ctx.bag.jogak ?? 0) + 1; ctx.hud();
+        ctx.bag.jogak = (ctx.bag.jogak ?? 0) + 1; if (G().coin) ctx.bag.don = (ctx.bag.don ?? 0) + G().coin; ctx.hud();
         ctx.toast('검은 조각을 손에 넣었다!', ctx.bag.jogak === 1 ? '잡귀가 흩어지며 남긴 것 · 갈옷집에서 엽전으로 바꿔 준다' : `${ctx.bag.jogak}개째`);
       }
     }
@@ -672,7 +735,7 @@ export function createCombat(ctx) {
 
   return {
     fx: (p, n, kind) => { for (let i = 0; i < n; i++) spark(p.clone(), { mat: kind === 'holy' ? holyMat : kind === 'gold' ? emberMats[2] : smokeMats[i % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.4, 2.2), rnd(-1.5, 1.5)), life: kind === 'smoke' ? 0.8 : 0.6, size: kind === 'smoke' ? 0.1 : 0.05, grow: kind === 'smoke' ? 2 : 0 }); },
-    hurt: (n) => hurtPlayer(n), spawn: (x, y, k) => makeEnemy(x, y, k),
+    hurt: (n) => hurtPlayer(n), redraw: () => { lastHp = -1; drawHp(); }, spawn: (x, y, k) => makeEnemy(x, y, k),
     st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, skills: st.skills, skillSel: st.sel }),

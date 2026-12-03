@@ -60,7 +60,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
   }
   function helpText() {
     const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
-    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.map} 지도 · ${k.mute} 소리 · Esc 설정`;
+    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.map} 지도 · F 먹기 · H 말 부르기 · ${k.mute} 소리 · Esc 설정`;
   }
   const keyLabel = (id) => label(key(ACTIONS.find((a) => a.id === id)));
   return { open, close, isOpen, handle, remap, helpText, keyLabel };
