@@ -238,6 +238,7 @@ export function createCombat(ctx) {
       if (d < (combo === 2 ? 1.05 : 0.85)) { hurtEnemy(e, combo === 2 ? 2 : 1, p, combo === 2 ? 1.6 : 0.7); any = true; }
     }
     if (TP && smashBoulders(hit)) any = true;
+    if (hitBats(hit.x, hit.y, combo === 2 ? 1.3 : 1.05)) any = true;
     if (ctx.bossHit && ctx.bossHit(hit.x, hit.y, combo === 2 ? 2 : 1, 'slash')) any = true;
     // 신성한 존재: 제주마
     if (!any) for (const h of world.horses) {
@@ -407,6 +408,56 @@ export function createCombat(ctx) {
   }
   function smashBoulders(hit) { for (const b of boulders) if (b.m.position.distanceTo(new THREE.Vector3(hit.x, b.m.position.y, hit.y)) < 0.9) { b.hp = 0; return true; } return false; }
 
+  // ---------------------------------------------------------------- 만장굴 박쥐 떼: roost under the ceiling, swoop at you in arcs, scatter when struck
+  const bats = [];
+  if (ctx.batRoosts) {
+    const wing = new Vox(); wing.box(-5, 0, 0, -1, 0, 1, 0x2a2228); wing.box(-6, 0, 2, -3, 0, 2, 0x2a2228);
+    const body = new Vox(); body.box(-1, -1, -1, 1, 1, 2, 0x3a2e34); body.set(-1, 2, 1, 0x3a2e34); body.set(1, 2, 1, 0x3a2e34);
+    const wingL = voxMesh(wing, 1 / 22, [0, 0, 0]).geometry, bodyG = voxMesh(body, 1 / 22, [0, 0, 0]).geometry;
+    const eye = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff7a5a).multiplyScalar(2.5) });
+    for (const [rx, ry, n] of ctx.batRoosts) for (let i = 0; i < n; i++) {
+      const g = new THREE.Group();
+      const b = new THREE.Mesh(bodyG, voxMat); b.castShadow = true; g.add(b);
+      const wl = new THREE.Mesh(wingL, voxMat), wr = new THREE.Mesh(wingL, voxMat); wr.scale.x = -1; wl.castShadow = wr.castShadow = true; g.add(wl, wr);
+      for (const sx of [-0.03, 0.03]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(0.025, 0.025), eye); e.position.set(sx, 0.02, 0.1); g.add(e); }
+      scene.add(g);
+      const home = new THREE.Vector3(rx + rnd(-1.2, 1.2), 2.6 + rnd(0, 0.6), ry + rnd(-0.8, 0.8));
+      bats.push({ g, wl, wr, home, pos: home.clone(), vel: new THREE.Vector3(), mode: 'roost', t: rnd(0, 3), cd: rnd(0, 2), hp: 1, dead: 0, ph: rnd(0, 6) });
+    }
+  }
+  function updateBats(dt, t, p) {
+    const P = new THREE.Vector3(p.x, surf(p.x, p.y) + 0.8, p.y);
+    for (let i = bats.length - 1; i >= 0; i--) {
+      const b = bats[i];
+      if (b.dead) { b.dead += dt; b.g.position.y -= dt * 3; b.g.rotation.z += dt * 12; if (b.dead > 0.6) { scene.remove(b.g); bats.splice(i, 1); } continue; }
+      b.t += dt; b.cd -= dt;
+      const d = b.pos.distanceTo(P);
+      if (b.mode === 'roost') { b.pos.lerp(b.home, Math.min(1, dt * 2)); if (d < 5.5 && b.cd <= 0) { b.mode = 'circle'; b.t = 0; } }
+      else if (b.mode === 'circle') { // flutter around above you, then dive
+        const a = t * 2.2 + b.ph, want = new THREE.Vector3(P.x + Math.cos(a) * 2.2, 2.2 + Math.sin(t * 3 + b.ph) * 0.3, P.z + Math.sin(a) * 1.6);
+        b.vel.lerp(want.sub(b.pos).multiplyScalar(2.5), Math.min(1, dt * 3));
+        if (b.t > 1.6 + b.ph * 0.3) { b.mode = 'dive'; b.t = 0; b.vel.copy(P).sub(b.pos).normalize().multiplyScalar(7); }
+        if (d > 9) { b.mode = 'roost'; b.cd = 2; }
+      } else if (b.mode === 'dive') {
+        if (d < 0.5 && !glide) { hurtPlayer(1); b.mode = 'climb'; b.t = 0; }
+        if (b.t > 0.6) { b.mode = 'climb'; b.t = 0; }
+      } else if (b.mode === 'climb') { b.vel.lerp(new THREE.Vector3(b.vel.x, 4, b.vel.z), Math.min(1, dt * 4)); if (b.t > 0.7) { b.mode = 'circle'; b.t = 0; } }
+      if (b.mode !== 'roost') b.pos.addScaledVector(b.vel, dt);
+      b.pos.y = Math.max(0.5, b.pos.y);
+      b.g.position.copy(b.pos);
+      const flap = b.mode === 'roost' ? 0.2 : Math.sin(t * 28 + b.ph);
+      b.wl.rotation.z = flap * 0.9; b.wr.rotation.z = -flap * 0.9;
+      if (b.vel.lengthSq() > 0.1) b.g.rotation.y = Math.atan2(b.vel.x, b.vel.z);
+      b.g.rotation.x = b.mode === 'roost' ? Math.PI : 0; // hanging upside down
+    }
+  }
+  function hitBats(hx, hz, r) {
+    let any = false;
+    for (const b of bats) if (!b.dead && Math.hypot(b.pos.x - hx, b.pos.z - hz) < r && b.pos.y < 1.8) { b.dead = 0.001; any = true; sfx('hit'); for (let k = 0; k < 6; k++) spark(b.pos.clone(), { mat: smokeMats[k % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)), life: 0.5, size: 0.06, grow: 1.5 }); }
+    if (any) for (const b of bats) if (!b.dead && b.mode === 'circle' && Math.random() < 0.5) { b.mode = 'climb'; b.t = 0; b.vel.set(rnd(-3, 3), 4, rnd(-3, 3)); } // the rest scatter
+    return any;
+  }
+
   // ---------------------------------------------------------------- per frame
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 24).rotateX(-Math.PI / 2), glowMat(0xeafcff, 1.2));
   ripple.visible = false; scene.add(ripple);
@@ -456,7 +507,7 @@ export function createCombat(ctx) {
       b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 11;
       b.sp -= dt;
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
-      let hit = (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
+      let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
       if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('신의 가호가 이 생명을 감싸고 있다.', '해칠 수 없다.'); hit = true; }
       if (hit) {
@@ -491,6 +542,7 @@ export function createCombat(ctx) {
     // enemies
     const p = ppos();
     if (TP) updateTraps(dt, t, p);
+    if (bats.length) updateBats(dt, t, p);
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.dying) {
