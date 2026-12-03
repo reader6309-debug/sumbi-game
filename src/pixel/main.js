@@ -643,7 +643,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),

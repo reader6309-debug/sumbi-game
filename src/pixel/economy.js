@@ -29,9 +29,10 @@ export const GEAR = {
     golden: { name: '황금 전복', price: 50, heal: 99, maxUp: 1, desc: '체력을 모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
   },
 };
-const FISH = [ // name, price, weight
-  ['자리돔', 2, 40], ['고등어', 3, 25], ['옥돔', 6, 15], ['갈치', 7, 12], ['다금바리', 22, 5], ['황금 잉어?', 60, 0.6],
+const FISH = [ // name, sell price, weight, heal when eaten (half shells). Endangered species are always let go.
+  ['자리돔', 2, 34, 1], ['고등어', 3, 22, 1], ['쥐치', 3, 12, 1], ['벵에돔', 5, 10, 2], ['옥돔', 6, 9, 2], ['갈치', 7, 8, 2], ['방어', 10, 4, 3], ['다금바리', 22, 2, 4],
 ];
+const PROTECTED = [['붉은바다거북', 0.8], ['상괭이', 0.6]]; // 멸종위기 · 놓아준다
 // horse draw: name, speed, weight (%), coat
 export const HORSES = [
   { id: 'pony', name: '조랑말', speed: 7.4, w: 46, coat: 'bay', desc: '작지만 성실하다' },
@@ -97,10 +98,20 @@ export function createEconomy(ctx) {
   }
 
   // ---------------------------------------------------------------- 음식 (F)
+  function eatRows() {
+    return [
+      ...Object.entries(GEAR.food).filter(([id]) => (bag.food[id] ?? 0) > 0).map(([id, it]) => ({ label: `${it.name} <em>${bag.food[id]}개</em>`, detail: it.desc, on: () => eat(id) })),
+      ...FISH.filter(([n]) => bag.fish[n] > 0).map(([n, , , h]) => ({ label: `${n} 구이 <em>${bag.fish[n]}마리</em>`, detail: `체력 ${h / 2}칸`, on: () => eatFish(n, h) })),
+    ];
+  }
   function eatMenu() {
-    const list = Object.entries(GEAR.food).filter(([id]) => (bag.food[id] ?? 0) > 0);
-    if (!list.length) { ctx.toast('먹을 것이 없다.', '장터에서 귤이나 떡을 살 수 있다'); return; }
-    openPanel({ title: '보따리 · 먹기', rows: () => Object.entries(GEAR.food).filter(([id]) => (bag.food[id] ?? 0) > 0).map(([id, it]) => ({ label: `${it.name} <em>${bag.food[id]}개</em>`, detail: it.desc, on: () => eat(id) })) });
+    if (!eatRows().length) { ctx.toast('먹을 것이 없다.', '장터에서 사거나, 물가에서 낚시를 하자'); return; }
+    openPanel({ title: '보따리 · 먹기', rows: eatRows });
+  }
+  function eatFish(n, h) {
+    bag.fish[n]--; const c = ctx.combat.st; c.hp = Math.min(c.hpMax, c.hp + h); ctx.combat.redraw(); sfx('pick');
+    ctx.toast(`${n} 구이를 먹었다. 고소하다!`, `체력 ${h / 2}칸 회복`);
+    if (!eatRows().length) closePanel();
   }
   function eat(id) {
     const it = GEAR.food[id]; if (!(bag.food[id] > 0)) return;
@@ -110,7 +121,7 @@ export function createEconomy(ctx) {
     if (it.breath) c.breath = c.breathMax;
     if (it.warm) buffs.warm = true;
     ctx.combat.redraw(); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 먹었다.`, it.desc);
-    if (!Object.values(bag.food).some((n) => n > 0)) closePanel();
+    if (!eatRows().length) closePanel();
   }
 
   // ---------------------------------------------------------------- 낚시
@@ -127,10 +138,12 @@ export function createEconomy(ctx) {
   }
   function reel() { // E while fishing
     if (fish.window > 0) {
+      const prot = PROTECTED.find(([, w]) => Math.random() * 100 < w);
+      if (prot) { sfx('chime'); ctx.toast(`${josa(prot[0], '이가')} 걸렸다… 멸종위기종이다.`, '조심스럽게 바다로 놓아주었다'); stopFish(); return; }
       const tot = FISH.reduce((a, f) => a + f[2], 0); let r = Math.random() * tot, pick = FISH[0];
       for (const f of FISH) { r -= f[2]; if (r <= 0) { pick = f; break; } }
       bag.fish[pick[0]] = (bag.fish[pick[0]] ?? 0) + 1; sfx(pick[1] >= 20 ? 'get' : 'pick');
-      ctx.toast(`${josa(pick[0], '을를')} 낚았다!`, `장터나 갈옷집에서 ${pick[1]} 엽전에 판다`);
+      ctx.toast(`${josa(pick[0], '을를')} 낚았다!`, `장터에서 ${pick[1]} 엽전에 팔거나 F로 구워 먹는다`);
     } else ctx.toast(fish.bite > fish.t ? '너무 일찍 당겼다.' : '놓쳤다…', '');
     stopFish();
   }
