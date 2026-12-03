@@ -1,6 +1,7 @@
 // 숨비 — 1장 숨비마을 (하도리). Builds the village, the player and the villagers,
 // and runs walking, talking, gathering, the day/night clock and sleep.
 import * as THREE from 'three';
+import './toon.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -26,12 +27,12 @@ const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
 
 // ---------------- renderer & post ----------------
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: STILL });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
@@ -43,7 +44,7 @@ const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.Ha
 const composer = new EffectComposer(renderer, rt);
 // ambient occlusion: contact shadows between stones, under eaves, at the feet
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
-ao.setQualityMode(params.has('still') ? 'High' : 'Medium');
+ao.setQualityMode('Medium');
 Object.assign(ao.configuration, { aoRadius: 1.6, distanceFalloff: 0.5, intensity: 2.6, color: new THREE.Color(0x1a2433), gammaCorrection: false });
 composer.addPass(ao);
 // screen-space god rays: light streaming past roofs, trees and walls toward the sun
@@ -53,6 +54,19 @@ const rays = new ShaderPass({
   fragmentShader: `uniform sampler2D tDiffuse, tDepth; uniform vec2 sun; uniform float strength; uniform vec3 tint; varying vec2 vUv;
     void main(){
       vec4 base = texture2D(tDiffuse, vUv);
+      // guard bloom against stray NaN/Inf pixels (they smear into black blocks)
+      if (any(isnan(base)) || any(isinf(base))) base = vec4(0.0, 0.0, 0.0, 1.0);
+      base.rgb = min(base.rgb, vec3(64.0));
+      {
+        float dz = texture2D(tDepth, vUv).r;
+        float far = smoothstep(0.9985, 0.99985, dz) * (1.0 - step(0.99995, dz));
+        if (far > 0.01) {
+          vec3 acc2 = base.rgb; float px = 1.0/900.0 * 2.2 * far;
+          acc2 += texture2D(tDiffuse, vUv + vec2(px, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px, 0.0)).rgb;
+          acc2 += texture2D(tDiffuse, vUv + vec2(0.0, px)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px)).rgb;
+          base.rgb = mix(base.rgb, acc2 / 5.0, far);
+        }
+      }
       if (strength <= 0.001) { gl_FragColor = base; return; }
       vec2 d = (sun - vUv) / 64.0; vec2 uv = vUv; float acc = 0.0, decay = 1.0;
       float jitter = fract(sin(dot(vUv, vec2(12.9898,78.233)))*43758.5453);
@@ -70,6 +84,9 @@ const rays = new ShaderPass({
 composer.addPass(rays);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.38, 0.6, 0.9);
 composer.addPass(bloom);
+if (params.has('nobloom')) bloom.enabled = false;
+if (params.has('noao')) ao.enabled = false;
+if (params.has('norays')) rays.enabled = false;
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uWarm: { value: 0.5 }, uNight: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
@@ -82,8 +99,11 @@ const grade = new ShaderPass({
       c.rgb *= mix(cool, warm, smoothstep(0.05, 0.7, l)) * mix(1.0, 1.0, uWarm);
       c.rgb = mix(c.rgb, vec3(l), 0.06 + 0.12*uNight);
       c.rgb = c.rgb*0.96 + 0.018;
+      // gentle saturation lift, like the painted look of the reference games
+      float l2 = dot(c.rgb, vec3(0.299,0.587,0.114));
+      c.rgb = mix(vec3(l2), c.rgb, 1.18 - 0.2*uNight);
       vec2 q = vUv - 0.5;
-      c.rgb *= mix(0.62, 1.0, smoothstep(0.9, 0.28, length(q*vec2(1.1,1.0))));
+      c.rgb *= mix(0.72, 1.0, smoothstep(0.95, 0.3, length(q*vec2(1.1,1.0))));
       gl_FragColor = c;
     }`,
 });
@@ -343,15 +363,23 @@ scene.add(sum1);
 interactables.push({ kind: 'sumgyeol', mesh: sum1, pos: sum1.position.clone().setY(0), r: 1.6, label: '숨결 거두기' });
 
 // ---------------- characters ----------------
-await loadCharacterAssets(['player', 'haenyeo', 'samchon']);
+const CAST = ['player', 'haenyeo', 'haenyeo_sang', 'haenyeo_wave', 'haenyeo_old', 'samchon', 'japgwi', 'jeongryeong'];
+await loadCharacterAssets(CAST);
 const player = buildCharacter('player');
 scene.add(player);
-window.__player = player; window.__bag = () => ({ ...bag });
+window.__cam = camera; window.__player = player; window.__bag = () => ({ ...bag });
 const okja = buildCharacter('haenyeo');
 scene.add(okja);
 const samchon = buildCharacter('samchon');
 scene.add(samchon);
 
+// two more haenyeo warming up at the 불턱: same body, different suits
+const bulteokCrew = [];
+if (!params.has('lineup')) for (const [n, dx, dz, ry] of [['haenyeo_sang', -1.0, -0.9, 0.9], ['haenyeo_old', 0.2, -1.4, 0.1]]) {
+  const c = buildCharacter(n); const x = bx + dx, z = bz + dz;
+  c.position.set(x, heightAt(x, z), z); c.rotation.y = ry; scene.add(c); bulteokCrew.push(c);
+  colliders.push({ type: 'circle', x, z, r: 0.35 });
+}
 const okjaPos = new THREE.Vector3(bx + 1.0, 0, bz + 0.4);
 okja.position.set(okjaPos.x, heightAt(okjaPos.x, okjaPos.z), okjaPos.z);
 okja.rotation.y = 0.35;
@@ -360,8 +388,12 @@ const samPos = new THREE.Vector3(PLAZA.x - 2.0, 0, PLAZA.z + 1.6);
 samchon.position.set(samPos.x, heightAt(samPos.x, samPos.z), samPos.z);
 samchon.rotation.y = -0.4;
 if (params.has('lineup')) {
+  // review line-up: every character on the shared base body
   const [lx, lz] = params.get('lineup').split(',').map(Number);
-  [[player, -1.1], [okja, 0], [samchon, 1.1]].forEach(([ch, o]) => { ch.position.set(lx + o, heightAt(lx + o, lz), lz); ch.rotation.y = 0; });
+  const extra = ['haenyeo_sang', 'haenyeo_wave', 'haenyeo_old', 'japgwi', 'jeongryeong'].map((n) => { const c = buildCharacter(n); scene.add(c); return c; });
+  const line = [player, okja, ...extra.slice(0, 3), samchon, ...extra.slice(3)];
+  line.forEach((ch, i) => { const x = lx + (i - (line.length - 1) / 2) * 0.62; ch.position.set(x, heightAt(x, lz), lz); ch.rotation.y = 0; });
+  window.__lineup = line;
 }
 colliders.push({ type: 'circle', x: okjaPos.x, z: okjaPos.z, r: 0.45 }, { type: 'circle', x: samPos.x, z: samPos.z, r: 0.45 });
 
@@ -412,7 +444,7 @@ let turnRate = 0;
 // camera rig — a Zelda-style spring arm behind the player
 const cam = {
   yaw: params.has('yaw') ? parseFloat(params.get('yaw')) : facing + Math.PI,
-  pitch: parseFloat(params.get('pitch') ?? 0.3), dist: parseFloat(params.get('dist') ?? 5.0), distNow: 5.0,
+  pitch: parseFloat(params.get('pitch') ?? 0.3), dist: parseFloat(params.get('dist') ?? 4.2), distNow: 4.2,
   target: new THREE.Vector3(), lastInput: -10, recenter: false, fov: 50,
 };
 const canvas = renderer.domElement;
@@ -612,7 +644,7 @@ function updateCamera(dt, speed = 0) {
   if (cam.recenter) { cam.yaw += dy * (1 - Math.exp(-10 * dt)); if (Math.abs(dy) < 0.02) cam.recenter = false; }
   else if (speed > 0.5 && t - cam.lastInput > 1.4 && Math.abs(dy) < 2.3) cam.yaw += dy * (1 - Math.exp(-1.3 * dt * Math.min(1, speed / 3)));
   // target sits above the shoulders, leading slightly in the direction of travel
-  const goal = player.position.clone().add(new THREE.Vector3(vel.x * 0.12, 1.05, vel.z * 0.12));
+  const goal = player.position.clone().add(new THREE.Vector3(vel.x * 0.12, 0.8, vel.z * 0.12));
   cam.target.x += (goal.x - cam.target.x) * (1 - Math.exp(-9 * dt));
   cam.target.z += (goal.z - cam.target.z) * (1 - Math.exp(-9 * dt));
   cam.target.y += (goal.y - cam.target.y) * (1 - Math.exp(-5 * dt));
@@ -638,7 +670,7 @@ const tmpC = new THREE.Vector3();
 // fixed camera for screenshots: ?cam=x,y,z,tx,ty,tz
 const fixedCam = params.get('cam')?.split(',').map(Number);
 if (fixedCam) { camera.position.set(fixedCam[0], fixedCam[1], fixedCam[2]); camera.lookAt(fixedCam[3], fixedCam[4], fixedCam[5]); }
-else { cam.target.copy(player.position).add(new THREE.Vector3(0, 1.05, 0)); cam.distNow = cam.dist; updateCamera(1 / 30); }
+else { cam.target.copy(player.position).add(new THREE.Vector3(0, 0.8, 0)); cam.distNow = cam.dist; updateCamera(1 / 30); }
 
 // ---------------- loop ----------------
 const clock = new THREE.Clock();
@@ -665,6 +697,7 @@ function frame() {
     }
     animateCharacter(ch.userData.rig, dt, t, 0, talking ? 1 : 0);
   }
+  for (const ch of window.__lineup ?? bulteokCrew) if (ch !== player && ch !== okja && ch !== samchon) animateCharacter(ch.userData.rig, dt, t, 0);
   if (!fixedCam) updateCamera(dt, speed);
 
   const st = sky.update(date, hours, player.position, t);
@@ -695,9 +728,11 @@ function frame() {
   UI.breath(state.breath, state.breath < 0.999);
 
   composer.render();
+  // reflection for the next frame (rendering it after the main pass keeps the composer's state intact)
+  if (!params.has('norefl')) sea.userData.reflect(renderer, scene, camera, STILL ? 0.6 : 0.5);
   window.__frames = (window.__frames || 0) + 1;
   if (window.__frames > 12) window.__ready = true;
-  if (STILL && window.__frames > 14) return; // screenshots: stop after the image settles
+  if (STILL && window.__frames > 14) { renderer.getContext().finish(); window.__done = true; return; } // screenshots: stop after the image settles
   requestAnimationFrame(frame);
 }
 frame();

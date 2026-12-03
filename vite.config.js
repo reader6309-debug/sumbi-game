@@ -8,6 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
+        game3d: resolve(import.meta.dirname, 'game3d.html'),
         cave: resolve(import.meta.dirname, 'cave.html'),
       },
     },

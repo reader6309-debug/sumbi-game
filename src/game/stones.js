@@ -6,7 +6,7 @@ import { mulberry32, noise2 } from './noise.js';
 import { heightAt } from './world.js';
 
 export function basaltMaterial(opts = {}) {
-  const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, vertexColors: !!opts.vertexColors, roughness: 0.92, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, vertexColors: !!opts.vertexColors, roughness: 0.72, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vBP; varying vec3 vBN;')
@@ -34,17 +34,17 @@ export function basaltMaterial(opts = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float n = bn(vBP*2.3)*0.6 + bn(vBP*7.0)*0.4;
           float v = vesicle(vBP);
-          diffuseColor.rgb *= (0.74 + 0.46*n) * (1.0 - 0.35*v);
+          diffuseColor.rgb *= 0.9 + 0.2*bn(vBP*0.8);
           // lichen: pale grey-green spots on upward stone faces
           float lich = smoothstep(0.62, 0.78, bn(vBP*3.7+11.0)) * smoothstep(0.2, 0.8, vBN.y*0.5+0.5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42,0.45,0.36), lich*0.45); }`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(1.05,1.12,1.0), lich*0.0); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 wp = vBP; float e = 0.015;
           float f0 = bn(wp*6.0) - vesicle(wp)*0.6;
           vec3 g = vec3(bn((wp+vec3(e,0,0))*6.0)-vesicle(wp+vec3(e,0,0))*0.6-f0,
                         bn((wp+vec3(0,e,0))*6.0)-vesicle(wp+vec3(0,e,0))*0.6-f0,
                         bn((wp+vec3(0,0,e))*6.0)-vesicle(wp+vec3(0,0,e))*0.6-f0)/e;
-          normal = normalize(normal - (viewMatrix*vec4(g,0.0)).xyz*0.018); }`);
+          normal = normalize(normal - (viewMatrix*vec4(g,0.0)).xyz*0.004); }`);
   };
   return m;
 }
@@ -69,8 +69,8 @@ export function rockGeometry(seed, detail = 3) {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const n = noise2(v.x * 2.1 + ox, v.z * 2.1 + v.y * 1.7 + oy);
-    v.multiplyScalar(0.86 + 0.22 * n);
-    for (const c of cuts) { const d = v.dot(c.n) - c.o; if (d > 0) v.addScaledVector(c.n, -d * 0.92); }
+    v.multiplyScalar(0.92 + 0.12 * n);
+    for (const c of cuts) { const d = v.dot(c.n) - c.o - 0.12; if (d > 0) v.addScaledVector(c.n, -d * 0.45); }
     v.set(v.x * sx, v.y * sy, v.z * sz);
     p.setXYZ(i, v.x, v.y, v.z);
   }
@@ -128,7 +128,7 @@ export class StoneBatch {
       const c = new THREE.Color();
       list.forEach((it, k) => {
         im.setMatrixAt(k, it.m);
-        c.setRGB(0.1 * it.tone, 0.097 * it.tone, 0.094 * it.tone);
+        c.setRGB(0.135 * it.tone, 0.14 * it.tone, 0.155 * it.tone);
         im.setColorAt(k, c);
       });
       im.castShadow = true; im.receiveShadow = true;

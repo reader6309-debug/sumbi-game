@@ -1,0 +1,324 @@
+// 숨비 — HD-2D pixel edition. Pokémon-style grid movement and dialogue in a pixel-art
+// 숨비마을 (하도리) that is lit in 3D: real-time sun and shadows from Jeju's real sun path,
+// night lights, a pixel sea, miniature-style depth of field.
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { N8AOPass } from 'n8ao';
+import { createSky } from '../game/sky.js';
+import { buildMap, W, H, T, WATER, shoreRow } from './map.js';
+import { buildWorld, card, tex, SPRITE_TILT } from './world3d.js';
+import * as A from './pixelart.js';
+
+const params = new URLSearchParams(location.search);
+const STILL = params.has('still');
+
+// ---------------- renderer
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0xbfd6e6, 34, 90);
+const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.5, 400);
+
+const sky = createSky(scene);
+Object.assign(sky.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 200 });
+sky.sun.shadow.mapSize.set(4096, 4096);
+sky.sun.shadow.bias = -0.0006; sky.sun.shadow.normalBias = 0.02;
+sky.sun.shadow.radius = 3;
+
+// ---------------- world
+const map = buildMap();
+const world = buildWorld(scene, map, sky);
+
+// ---------------- characters (one shared body; outfits are palette + headgear)
+const LOOKS = {
+  player: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0x2c3f66, bottom: 0x4a5a78, shoe: 0xf0ece0, accent: 0xe0aa3a, head: 'hair' },
+  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x9a3542, head: 'hood' },
+  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0x22304a, bottom: 0x22304a, shoe: 0x22304a, accent: 0xe8742c, head: 'hood' },
+  old: { skin: 0xb98262, hair: 0xf1ece0, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xb98262, accent: 0xf1ece0, head: 'scarf' },
+  samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0x2a2420, accent: 0x3c4a5d, head: 'cap' },
+};
+class Actor {
+  constructor(look, tx, ty, dir = 'down') {
+    const sheet = A.characterSheet(look);
+    this.map = tex(sheet);
+    this.map.repeat.set(1 / 3, 1 / 4);
+    const geo = new THREE.PlaneGeometry(1, 1.5); geo.translate(0, 0.75, 0);
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: this.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
+    this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.map, alphaTest: 0.5 });
+    this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+    this.mesh.rotation.x = SPRITE_TILT;
+    // soft contact shadow blob under the feet
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.32, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+    blob.position.y = 0.015; blob.scale.z = 0.6;
+    this.group = new THREE.Group(); this.group.add(this.mesh, blob);
+    scene.add(this.group);
+    this.tx = tx; this.ty = ty; this.fx = tx; this.fy = ty; this.dir = dir; this.moving = 0; this.anim = 0;
+    this.place();
+  }
+  place() { this.group.position.set(this.fx + 0.5, 0, this.fy + 0.55); this.frame(); }
+  frame() {
+    const row = { down: 0, up: 1, left: 2, right: 3 }[this.dir];
+    const f = this.moving ? [1, 0, 2, 0][Math.floor(this.anim) % 4] : 0;
+    this.map.offset.set(f / 3, 1 - (row + 1) / 4);
+  }
+}
+const player = new Actor(LOOKS.player, ...(params.get('spawn')?.split(',').map(Number) ?? [25, 22]), params.get('dir') ?? 'down');
+const bs = shoreRow(20);
+const npcs = [
+  { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
+  { id: 'sang', name: '복순 · 상군 해녀', actor: new Actor(LOOKS.sang, 19, bs + 1, 'right') },
+  { id: 'old', name: '할망 해녀', actor: new Actor(LOOKS.old, 20, bs + 3, 'up') },
+  { id: 'samchon', name: '마을 삼촌', actor: new Actor(LOOKS.samchon, 25, 20, 'down') },
+];
+
+// ---------------- collectibles & things to look at
+function shellImg(kind) {
+  const img = new A.Img(10, 8);
+  if (kind === 'bomal') A.shadeBlob(img, (x, y) => (x - 4.5) ** 2 / 16 + (y - 4.5) ** 2 / 9 < 1, [0x2e2622, 0x4a3c34, 0x6a5a4c, 0x8a7a68].map(A.hex), A.hex(0x1a1410), { round: 2 });
+  else if (kind === 'gujaenggi') { A.shadeBlob(img, (x, y) => (x - 4.5) ** 2 / 18 + (y - 4) ** 2 / 12 < 1, [0x5a4a36, 0x7a6448, 0x9a8460, 0xc0a87c].map(A.hex), A.hex(0x2a2016), { round: 2 }); for (const x of [1, 4, 7]) img.set(x, 0, A.hex(0x7a6448)); }
+  else for (let x = 0; x < 10; x++) for (let y = 2; y < 6; y++) if (Math.abs(y - 4 - Math.sin(x * 0.9)) < 1.2) img.set(x, y, A.hex(x % 3 ? 0x5a4a1e : 0x7a6a2a));
+  return img;
+}
+const items = [];
+{
+  let n = 0;
+  for (let x = 2; x < W - 2 && n < 18; x++) {
+    const y = shoreRow(x) + (x % 3);
+    const t = map.at(x, y);
+    if ((t !== T.ROCK && t !== T.SAND) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`) || (x % 2)) continue;
+    if (Math.abs(x - 20) < 3) continue;
+    const kind = t === T.SAND ? 'meyeok' : (x % 4 ? 'bomal' : 'gujaenggi');
+    const m = card(shellImg(kind), { shadow: false }); m.position.set(x + 0.5, 0.01, y + 0.5); m.rotation.x = -Math.PI / 2; scene.add(m);
+    items.push({ x, y, kind, mesh: m }); n++;
+  }
+}
+const sumImgs = [0, 1, 2, 3].map((k) => tex(A.sumgyeol(k * 1.6)));
+const sum = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), new THREE.MeshBasicMaterial({ map: sumImgs[0], transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+sum.position.set(18.5, 0.9, bs + 0.4); sum.rotation.x = SPRITE_TILT; scene.add(sum);
+const sumLight = new THREE.PointLight(0x9ff4e6, 1.5, 4, 2); sumLight.position.copy(sum.position); scene.add(sumLight);
+let sumTaken = false;
+
+const sundeok = map.yards.find((y) => y.id === 'sundeok');
+const bag = { bomal: 0, gujaenggi: 0, meyeok: 0, sum: 0 };
+const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
+
+// ---------------- dialogue (Jeju speech + 표준어 gloss; flagged for native review)
+const talked = {};
+const SCRIPT = {
+  okja: () => (talked.okja ? (bag.bomal + bag.gujaenggi + bag.meyeok >= 5 ? [
+    ['잘도 줍엄저! 상군 될 상이여.', '잘도 줍는구나! 상군 될 얼굴이야.'],
+    ['어둡거든 할망 집이 강 자라. 이불은 그대로 이시메.', '어두워지면 할머니 집에 가서 자렴. 이불은 그대로 있으니까.']] : [
+    ['할망 집 정낭 봐시냐? 세 개 다 걸쳐져 이서.', '할머니 집 정낭 봤니? 세 개가 다 걸쳐져 있어.'],
+    ['주인이 멀리 갔댄 허는 뜻이여.', '주인이 멀리 갔다는 뜻이야.']]) : [
+    ['아이고, 이게 누게고? 순덕이 손지 아니가?', '아이고, 이게 누구야? 순덕이 손주 아니니?'],
+    ['육지서 혼자 완? 하영 속앗저.', '육지에서 혼자 왔니? 많이 수고했다.'],
+    ['느네 할망은… 그날 물질 나강 안 돌아와서.', '너희 할머니는… 그날 물질 나가서 안 돌아왔어.'],
+    ['요새 바당이 수상허다. 물빛이 검어지는 디가 이서.', '요즘 바다가 수상해. 물빛이 검어지는 데가 있어.'],
+    ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많이 있으니, 주워 봐.']]),
+  sang: () => [['물에 들젠 허믄 숨부터 잘 쉬어사 혼다.', '물에 들어가려면 숨부터 잘 쉬어야 해.'], ['숨비소리 들어봐시냐? 휘이— 허는 거.', '숨비소리 들어 봤니? 휘이— 하는 거.']],
+  old: () => [['나 젊을 땐 무명 물옷 입엉 물질 해서.', '나 젊을 땐 무명 물옷 입고 물질 했어.'], ['순덕이는 나보다 숨이 질었주.', '순덕이는 나보다 숨이 길었지.']],
+  samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불 켜지는 걸 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
+    ['혼저 옵서예. 이디가 숨비마을이우다.', '어서 오세요. 여기가 숨비마을이에요.'],
+    ['이 폭낭은 마을 지켜주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년을 여기 서 있었어.'],
+    ['겨울엔 당근이영 무 캐느라 바빠. 구좌 당근 먹어 봐시냐?', '겨울엔 당근이랑 무 캐느라 바빠. 구좌 당근 먹어 봤니?']]),
+};
+const $ = (s) => document.querySelector(s);
+let dq = null, di = 0, dEnd = null;
+function say(who, lines, end) { dq = lines; di = 0; dEnd = end; $('#dlg').classList.remove('hide'); showLine(who); }
+function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who; $('#dlg .who').style.display = $('#dlg .who').textContent ? '' : 'none'; $('#dlg .jeju').textContent = dq[di][0]; $('#dlg .gloss').textContent = dq[di][1] ? dq[di][1] : ''; }
+function nextLine() { if (!dq) return; di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
+function toast(t, s = '') { const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
+function hud() {
+  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
+}
+hud();
+
+// ---------------- time
+const date = params.get('date') ? new Date(params.get('date')) : new Date();
+let hours = params.has('t') ? parseFloat(params.get('t')) : 15.8;
+
+// ---------------- movement (grid, Pokémon style)
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+function blocked(x, y) {
+  if (x < 0 || y < 0 || x >= W || y >= H) return true;
+  if (WATER(map.at(x, y)) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return true;
+  return npcs.some((n) => n.actor.tx === x && n.actor.ty === y);
+}
+const keys = {};
+addEventListener('keydown', (e) => {
+  keys[e.code] = true;
+  if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+$('#dlg').addEventListener('click', nextLine);
+function heldDir() {
+  if (keys.ArrowUp || keys.KeyW) return 'up'; if (keys.ArrowDown || keys.KeyS) return 'down';
+  if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
+  return null;
+}
+let sleeping = false;
+function act() {
+  if (dq) { nextLine(); return; }
+  if (player.moving || sleeping) return;
+  const [dx, dy] = DIRS[player.dir], fx = player.tx + dx, fy = player.ty + dy;
+  const npc = npcs.find((n) => n.actor.tx === fx && n.actor.ty === fy);
+  if (npc) {
+    const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
+    const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; npc.actor.frame(); });
+    return;
+  }
+  const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
+  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 주웠다!`, it.kind === 'bomal' ? '보말: 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기: 제주말로 소라' : '메역: 제주말로 미역'); return; }
+  if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
+    sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
+    say('', [['숨결 1 / 40 · 불턱의 온기', ''], ['할망은 여기서 언 몸을 녹이며, 다른 해녀들과 웃곤 했다.', '']]); return;
+  }
+  if (Math.abs(fx - sundeok.gate.x) <= 1 && fy === sundeok.gate.y) {
+    say('정낭', [['정주석 구멍에 나무 세 개가 모두 걸쳐져 있다.', ''], ['정낭 하나면 "곧 돌아옴", 둘이면 "조금 멀리", 셋이면 "멀리 나갔음".', ''], ['할망은 어디까지 간 걸까.', '']]); return;
+  }
+  const sg = map.objects.find((o) => o.kind === 'sign');
+  if (Math.floor(sg.x) === fx && Math.floor(sg.y) === fy) { say('', [['← 불턱 · 포구     하도 해변 →', ''], ['↓ 당근밭       숨비마을 · 구좌읍 하도리', '']]); return; }
+  const door = sundeok.door;
+  if (Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
+    if (hours > 5 && hours < 17) { toast('아직 해가 떠 있다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
+    sleeping = true; $('#fade').classList.add('on');
+    setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 나는 이불에서 잤다.', '아침이 밝았다.'); }, 1800);
+  }
+}
+function stepActor(a, dt) {
+  if (!a.moving) return;
+  const spd = a.run ? 7.5 : 4.2;
+  a.anim += dt * (a.run ? 10 : 7);
+  const [dx, dy] = DIRS[a.dir];
+  a.fx += dx * spd * dt; a.fy += dy * spd * dt;
+  if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) { a.fx = a.tx; a.fy = a.ty; a.moving = 0; }
+  a.place();
+}
+function updatePlayer(dt) {
+  if (dq || sleeping) { player.moving = 0; player.frame(); return; }
+  if (!player.moving) {
+    const d = heldDir();
+    if (d) {
+      if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = 0.08; player.frame(); }
+      const [dx, dy] = DIRS[d];
+      if (player.turnT > 0) player.turnT -= dt;
+      else if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight); }
+      else { player.frame(); }
+    } else player.turnT = 0;
+  }
+  stepActor(player, dt);
+  if (!player.moving) { player.anim = 0; player.frame(); }
+}
+
+// ---------------- camera
+const CAM = new THREE.Vector3(0, 15.5, 13.5);
+const camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const goal = new THREE.Vector3(player.fx + 0.5, 0.4, player.fy + 0.5);
+  goal.x = Math.max(12, Math.min(W - 12, goal.x)); goal.z = Math.max(2, Math.min(H - 9, goal.z));
+  if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
+  camera.position.copy(camTarget).add(CAM);
+  camera.lookAt(camTarget);
+}
+
+// ---------------- post: AO, miniature depth-of-field, bloom, grade
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
+const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
+ao.setQualityMode('Medium');
+Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
+composer.addPass(ao);
+const tilt = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (any(isnan(c))) c = vec4(0.0);
+      // miniature look: the top and bottom of the frame soften
+      float b = smoothstep(0.26, 0.52, abs(vUv.y - 0.47)) * 2.2;
+      if (b > 0.05) {
+        vec3 acc = c.rgb; float n = 1.0;
+        for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) / uRes * b * 1.6; acc += texture2D(tDiffuse, vUv + o).rgb; n += 1.0; }
+        c.rgb = acc / n;
+      }
+      gl_FragColor = vec4(min(c.rgb, vec3(48.0)), 1.0);
+    }`,
+});
+composer.addPass(tilt);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.45, 0.5, 0.82);
+composer.addPass(bloom);
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uNight, uWarm; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+      c.rgb = mix(vec3(l), c.rgb, 1.16);                                   // a little more colour
+      c.rgb *= mix(vec3(1.0), vec3(1.07, 0.98, 0.86), uWarm);              // golden hour
+      c.rgb = mix(c.rgb, c.rgb * vec3(0.72, 0.85, 1.25), uNight * 0.6);   // blue night
+      vec2 q = vUv - 0.5; c.rgb *= mix(0.7, 1.0, smoothstep(0.85, 0.3, length(q * vec2(1.0, 1.2))));
+      gl_FragColor = c;
+    }`,
+});
+composer.addPass(grade);
+composer.addPass(new OutputPass());
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  tilt.uniforms.uRes.value.set(innerWidth, innerHeight);
+});
+camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+
+// ---------------- loop
+const clock = new THREE.Clock();
+let t = 0, frames = 0;
+updateCamera(1);
+function clockText() {
+  const h = Math.floor(hours), m = Math.floor((hours - h) * 60);
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+  $('#clock').innerHTML = `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}<small>${date.getMonth() + 1}월 ${date.getDate()}일 (${days[date.getDay()]})</small>`;
+}
+function loop() {
+  const dt = STILL ? 1 / 30 : Math.min(clock.getDelta(), 0.05);
+  t += dt;
+  if (!STILL && !sleeping) hours += dt / 60;
+  if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
+  updatePlayer(dt);
+  updateCamera(dt);
+  const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
+  world.water.userData.update(t);
+  for (const f of world.anims) f(t);
+  scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3);
+  const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
+  world.mats.front.emissiveIntensity = lampOn * 2.2;
+  world.mats.pool.opacity = lampOn * 0.7;
+  for (const l of world.lights) {
+    if (l.kind === 'lamp') { l.light.intensity = l.base * lampOn; l.mesh.material.emissiveIntensity = lampOn * 3; }
+    else l.light.intensity = (l.base * (0.4 + lampOn)) * (0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 7));
+  }
+  if (!sumTaken) { sum.material.map = sumImgs[Math.floor(t * 4) % 4]; sum.position.y = 0.9 + Math.sin(t * 2) * 0.08; }
+  for (const it of items) if (!it.taken) it.mesh.position.y = 0.01;
+  grade.uniforms.uNight.value = st.night;
+  grade.uniforms.uWarm.value = Math.max(0, 1 - Math.abs(st.sunEl - 6) / 14) * (1 - st.night);
+  renderer.toneMappingExposure = 1.05 + st.night * 0.7;
+  clockText();
+  composer.render();
+  frames++;
+  if (frames > 6) window.__ready = true;
+  if (STILL && frames > 10) { window.__done = true; return; }
+  requestAnimationFrame(loop);
+}
+window.__player = player;
+loop();
+setTimeout(() => toast('숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'), 600);

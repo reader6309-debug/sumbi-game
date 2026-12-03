@@ -11,27 +11,48 @@ export async function loadCharacterAssets(names) {
   await Promise.all(names.map((n) => new Promise((res, rej) => loader.load(`/models/char_${n}.glb`, (g) => { cache[n] = g; res(); }, undefined, rej))));
 }
 
-// stylised treatment: a little wrap-around fill and a soft fresnel rim so they read like toys
+// Every character shares one body; outfits differ by material. A material named
+// "base#pattern:rrggbb" gets that pattern drawn on the body in rest-pose space, so it
+// moves with the cloth: stripe, wave (Jeju sea motif), dots, veins (검은 숨 glow), quilt.
+const PATTERNS = {
+  quilt: 'float q = abs(sin(P.y*40.0)); diffuseColor.rgb *= 0.8 + 0.2*smoothstep(0.0,0.4,q);',
+  stripe: 'float b = step(fract(P.y*10.0+0.1), 0.22) * step(P.y, 0.6); diffuseColor.rgb = mix(diffuseColor.rgb, uC2, b);',
+  wave: 'float w = abs(fract(P.y*7.0 + 0.035*sin(P.x*38.0 + P.z*20.0)) - 0.5); float b = (1.0 - smoothstep(0.05, 0.075, w)) * step(P.y, 0.6); diffuseColor.rgb = mix(diffuseColor.rgb, uC2, b);',
+  dots: 'vec3 g = fract(P*16.0) - 0.5; float b = 1.0 - smoothstep(0.17, 0.22, length(g)); diffuseColor.rgb = mix(diffuseColor.rgb, uC2, b*0.8);',
+  veins: 'float n = cn(P*9.0)*0.6 + cn(P*21.0)*0.4; float v = pow(1.0 - abs(n*2.0 - 1.0), 10.0); diffuseColor.rgb = mix(diffuseColor.rgb, uC2, v*0.6); vVein = v;',
+};
 function dressMaterial(m) {
-  const extra = [];
-  if (/jacket/.test(m.name)) extra.push('quilt');
+  const [base, pat] = m.name.split('#');
+  const [pname, hex] = (pat || '').split(':');
+  const code = PATTERNS[pname];
   m.onBeforeCompile = (s) => {
+    s.uniforms.uC2 = { value: new THREE.Color('#' + (hex || 'ffffff')) };
+    if (code) {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRest; uniform vec3 uC2; float vVein = 0.0;
+        float ch(vec3 p){ p = fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+        float cn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+          return mix(mix(mix(ch(i),ch(i+vec3(1,0,0)),f.x),mix(ch(i+vec3(0,1,0)),ch(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(ch(i+vec3(0,0,1)),ch(i+vec3(1,0,1)),f.x),mix(ch(i+vec3(0,1,1)),ch(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 P = vRest; ${code} }`);
+      if (pname === 'veins') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += uC2 * vVein * 1.6;');
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
         vec3 Vd = normalize(vViewPosition);
         float fr = pow(1.0 - abs(dot(normal, Vd)), 3.0);
-        reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.16 + vec3(1.0, 0.93, 0.82) * fr * 0.18;
+        float lum = dot(diffuseColor.rgb, vec3(0.3,0.59,0.11));
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * 0.14 + vec3(1.0, 0.93, 0.82) * fr * 0.16 * (1.0 - 0.8*lum);
       }`);
-    if (extra.includes('quilt')) {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vQY;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvQY = position.y;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vQY;')
-        .replace('#include <color_fragment>', '#include <color_fragment>\n{ float q = abs(sin(vQY*40.0)); diffuseColor.rgb *= 0.8 + 0.2*smoothstep(0.0,0.4,q); }');
-    }
   };
-  m.customProgramCacheKey = () => 'char-' + extra.join(',');
-  if (/eye_hi/.test(m.name)) { m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0.7; }
-  if (/lens/.test(m.name)) { m.transparent = true; m.opacity = 0.75; }
+  m.customProgramCacheKey = () => 'char-' + (pname || '') + (hex || '');
+  if (/eye_hi/.test(base)) { m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = 0.25; }
+  if (/pupil/.test(base)) m.roughness = 0.15;
+  if (/eye_glow/.test(base)) { m.emissive = m.color.clone(); m.emissiveIntensity = 2.2; }
+  if (/lens/.test(base)) { m.transparent = true; m.opacity = 0.75; }
 }
 
 export function buildCharacter(name, scale = 1) {
@@ -97,7 +118,7 @@ export function animateCharacter(rig, dt, t, speed, talk = 0, turn = 0) {
 
   // arms: hang relaxed, swing opposite the legs, pump when running
   const armA = (0.55 + 0.5 * r) * w;
-  const down = 0.3 - 0.12 * r;
+  const down = 0.12 - 0.08 * r;
   const wave = talk * (0.7 + 0.3 * Math.sin(t * 4.2));
   pose(rig, 'upperarm.L', s * armA, 0, -down + 0.03 * breathe);
   pose(rig, 'upperarm.R', -s * armA - wave, 0, down - 0.03 * breathe - talk * 0.1);

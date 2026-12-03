@@ -18,6 +18,7 @@
   },
   "homepage": "https://github.com/reader6309-debug/sumbi-game#readme",
   "dependencies": {
+    "galmuri": "^2.40.3",
     "n8ao": "^2.1.0",
     "three": "^0.187.0"
   },

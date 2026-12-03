@@ -19,6 +19,7 @@ export function buildSea(skyUniforms) {
     uTime: { value: 0 }, hTex: { value: null }, world: { value: WORLD },
     sunDir: { value: new THREE.Vector3() }, sunCol: { value: new THREE.Color() },
     zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, night: { value: 0 },
+    tRefl: { value: null }, uRefMat: { value: new THREE.Matrix4() }, uHasRefl: { value: 0 },
   }]);
   uniforms.hTex.value = hTex;
   const mat = new THREE.ShaderMaterial({
@@ -42,6 +43,7 @@ export function buildSea(skyUniforms) {
       #include <fog_pars_fragment>
       uniform float uTime, world, night; uniform sampler2D hTex;
       uniform vec3 sunDir, sunCol, zen, hor; varying vec3 vWP;
+      uniform sampler2D tRefl; uniform mat4 uRefMat; uniform float uHasRefl;
       float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
         return mix(mix(hh(i),hh(i+vec2(1,0)),f.x), mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x), f.y); }
@@ -61,6 +63,13 @@ export function buildSea(skyUniforms) {
         float fres = 0.02 + 0.98*pow(1.0 - max(dot(n, V), 0.0), 5.0);
         vec3 R = reflect(-V, n);
         vec3 skyC = mix(hor, zen, pow(clamp(R.y,0.0,1.0), 0.45));
+        // planar reflection of the village, sky and sun, rippled by the wave normal
+        if (uHasRefl > 0.5) {
+          vec4 rc = uRefMat * vec4(vWP.x, 0.0, vWP.z, 1.0);
+          rc.xy += n.xz * rc.w * 0.045;
+          vec3 rr = texture2DProj(tRefl, rc).rgb;
+          skyC = rr;
+        }
         // water body colour by depth (Beer–Lambert-ish)
         vec3 shallow = vec3(0.42, 0.84, 0.78);
         vec3 mid = vec3(0.06, 0.50, 0.58);
@@ -75,8 +84,8 @@ export function buildSea(skyUniforms) {
         // sun glitter
         float spec = pow(max(dot(R, sunDir), 0.0), 220.0) * 14.0 + pow(max(dot(R, sunDir), 0.0), 18.0)*0.25;
         col += sunCol * spec * step(0.0, sunDir.y);
-        col = mix(col, skyC, fres*0.85);
-        alpha = max(alpha, fres*0.9);
+        col = mix(col, skyC, fres*0.92 + 0.06);
+        alpha = max(alpha, fres*0.95);
         // shore foam: thin lines that ride the swell
         float f = smoothstep(0.22, 0.0, depth) * (0.55 + 0.45*sin(depth*28.0 - uTime*2.2 + vn(p*0.8)*6.0));
         f *= smoothstep(0.35, 0.75, vn(p*2.2 + uTime*0.3));
@@ -99,6 +108,43 @@ export function buildSea(skyUniforms) {
     uniforms.zen.value.copy(skyUniforms.zen.value);
     uniforms.hor.value.copy(skyUniforms.hor.value);
     uniforms.night.value = skyUniforms.night.value;
+  };
+  // ---- planar reflection (adapted from three's Reflector) ----
+  const rt = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType });
+  uniforms.tRefl.value = rt.texture;
+  const vcam = new THREE.PerspectiveCamera();
+  const N_ = new THREE.Vector3(0, 1, 0), plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
+  const camPos = new THREE.Vector3(), rot = new THREE.Matrix4(), look = new THREE.Vector3(), view = new THREE.Vector3(), target = new THREE.Vector3();
+  sea.userData.reflect = (renderer, scene, camera, scale = 0.5) => {
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const w = Math.max(64, Math.floor(size.x * scale)), h = Math.max(64, Math.floor(size.y * scale));
+    if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
+    camPos.setFromMatrixPosition(camera.matrixWorld);
+    if (camPos.y <= 0.05) { uniforms.uHasRefl.value = 0; return; }
+    rot.extractRotation(camera.matrixWorld);
+    look.set(0, 0, -1).applyMatrix4(rot).add(camPos);
+    view.copy(camPos).negate().reflect(N_).negate();
+    target.copy(look).negate().reflect(N_).negate();
+    vcam.position.copy(view);
+    vcam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N_);
+    vcam.lookAt(target);
+    vcam.far = camera.far; vcam.near = camera.near;
+    vcam.updateMatrixWorld();
+    vcam.projectionMatrix.copy(camera.projectionMatrix);
+    uniforms.uRefMat.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    // oblique near plane: clip everything below the water surface
+    plane.setFromNormalAndCoplanarPoint(N_, new THREE.Vector3(0, 0.02, 0)).applyMatrix4(vcam.matrixWorldInverse);
+    clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+    const e = vcam.projectionMatrix.elements;
+    q.x = (Math.sign(clip.x) + e[8]) / e[0]; q.y = (Math.sign(clip.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14];
+    clip.multiplyScalar(2 / clip.dot(q));
+    e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
+    const prevT = renderer.getRenderTarget(), prevXr = renderer.xr.enabled, prevSh = renderer.shadowMap.autoUpdate;
+    sea.visible = false; renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
+    renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, vcam);
+    renderer.setRenderTarget(prevT); renderer.xr.enabled = prevXr; renderer.shadowMap.autoUpdate = prevSh;
+    sea.visible = true; uniforms.uHasRefl.value = 1;
   };
   return sea;
 }

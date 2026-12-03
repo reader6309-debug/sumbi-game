@@ -177,7 +177,7 @@ export function buildPoknang(x, z, seed = 3) {
   const base = new THREE.Vector3(0, -0.3, 0);
   branch(base, new THREE.Vector3(0.1, 1, 0.15).normalize(), 3.0, 0.42, 0);
   const geo = mergeGeometries(parts.map((p) => p.toNonIndexed ? p.toNonIndexed() : p));
-  const bark = std(0x5b5146, 0.95);
+  const bark = std(0x8a7560, 0.85);
   const tree = shadowed(new THREE.Mesh(geo, bark));
   const g = new THREE.Group();
   g.add(tree);
@@ -201,44 +201,29 @@ export function buildPoknang(x, z, seed = 3) {
 
 // ---------- 동백: evergreen camellia in bloom ----------
 export function buildCamellia(seed) {
+  // 동백: a puffy, rounded evergreen crown (Animal-Crossing style) dotted with red blossoms
   const rand = mulberry32(seed);
   const g = new THREE.Group();
-  const h = 2.2 + rand() * 1.4;
-  const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.12, h * 0.55, 7), std(0x6d6157, 0.8)));
-  trunk.position.y = h * 0.27; g.add(trunk);
-  const verts = [], norms = [], cols = [];
+  const h = 1.7 + rand() * 0.8;
+  const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, h * 0.6, 10), std(0x7a6452, 0.8)));
+  trunk.position.y = h * 0.3; g.add(trunk);
+  const leaf = windify(new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.45 }), 0.01, 'height');
   const flowers = [];
-  const clusters = 5 + Math.floor(rand() * 3);
-  for (let i = 0; i < clusters; i++) {
-    const c = new THREE.Vector3((rand() - 0.5) * 1.1, h * (0.5 + rand() * 0.45), (rand() - 0.5) * 1.1);
-    const r = 0.55 + rand() * 0.4;
-    for (let k = 0; k < 170; k++) {
-      const d = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
-      if (d.lengthSq() > 1) { k--; continue; }
-      d.normalize();
-      const p = c.clone().addScaledVector(d, r * (0.6 + 0.4 * rand()));
-      const t1 = new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).cross(d).normalize();
-      const t2 = d.clone().cross(t1).normalize();
-      const L = 0.075 + rand() * 0.03, W = 0.04;
-      const a = p.clone().addScaledVector(t1, -L), b = p.clone().addScaledVector(t2, W), e = p.clone().addScaledVector(t1, L), f = p.clone().addScaledVector(t2, -W);
-      const sh = 0.75 + 0.3 * rand() + 0.2 * d.y;
-      for (const v of [a, b, e, a, e, f]) { verts.push(v.x, v.y, v.z); norms.push(d.x, d.y, d.z); cols.push(0.07 * sh, 0.2 * sh, 0.09 * sh); }
-      if (rand() < 0.06 && d.y > -0.3) flowers.push(p.clone().addScaledVector(d, 0.04));
+  const blobs = [[0, h * 0.85, 0, 0.75], [0.45, h * 0.7, 0.15, 0.5], [-0.4, h * 0.72, -0.1, 0.52], [0.05, h * 1.15, 0.05, 0.5], [0.1, h * 0.65, -0.42, 0.45]];
+  for (const [x, y, z, r] of blobs) {
+    const b = shadowed(new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.9 + rand() * 0.2), 4), leaf));
+    b.position.set(x, y, z); b.scale.y = 0.88; g.add(b);
+    for (let k = 0; k < 7; k++) {
+      const d = new THREE.Vector3(rand() * 2 - 1, rand() * 1.4 - 0.3, rand() * 2 - 1).normalize();
+      flowers.push(new THREE.Vector3(x, y, z).addScaledVector(d, r * 0.98));
     }
   }
-  const cg = new THREE.BufferGeometry();
-  cg.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  cg.setAttribute('normal', new THREE.Float32BufferAttribute(norms, 3));
-  cg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
-  g.add(shadowed(new THREE.Mesh(cg, windify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }), 0.012))));
-  const fg = new THREE.SphereGeometry(0.06, 8, 6);
-  const fm = new THREE.InstancedMesh(fg, std(0xc4142a, 0.55), flowers.length);
+  const fm = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 12, 8), std(0xd8203a, 0.5), flowers.length);
   const d = new THREE.Object3D();
-  flowers.forEach((p, i) => { d.position.copy(p); d.scale.set(1, 0.7, 1); d.updateMatrix(); fm.setMatrixAt(i, d.matrix); });
-  g.add(fm);
-  // a few fallen blossoms on the ground (camellias drop whole)
-  const fallen = new THREE.InstancedMesh(fg, std(0xa8102a, 0.6), 10);
-  for (let i = 0; i < 10; i++) { d.position.set((rand() - 0.5) * 2.2, 0.03, (rand() - 0.5) * 2.2); d.scale.set(1, 0.5, 1); d.updateMatrix(); fallen.setMatrixAt(i, d.matrix); }
+  flowers.forEach((p, i) => { d.position.copy(p); d.scale.set(1, 0.75, 1); d.updateMatrix(); fm.setMatrixAt(i, d.matrix); });
+  fm.castShadow = true; g.add(fm);
+  const fallen = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 10, 6), std(0xc01830, 0.6), 6);
+  for (let i = 0; i < 6; i++) { d.position.set((rand() - 0.5) * 1.8, 0.03, (rand() - 0.5) * 1.8); d.scale.set(1, 0.45, 1); d.updateMatrix(); fallen.setMatrixAt(i, d.matrix); }
   g.add(fallen);
   return g;
 }
@@ -308,8 +293,8 @@ export function buildCrops(scene) {
 export function buildGrass(scene, avoid) {
   const rand = mulberry32(17);
   const blades = [];
-  for (let i = 0; i < 11; i++) {
-    const h = 0.16 + rand() * 0.2, w = 0.035 + rand() * 0.02;
+  for (let i = 0; i < 6; i++) {
+    const h = 0.14 + rand() * 0.12, w = 0.06 + rand() * 0.03;
     const g = new THREE.PlaneGeometry(w, h, 1, 2);
     const p = g.attributes.position;
     const col = new Float32Array(p.count * 3);
@@ -318,17 +303,17 @@ export function buildGrass(scene, avoid) {
       p.setX(k, p.getX(k) * (1 - t * 0.85));
       p.setY(k, t * h);
       p.setZ(k, t * t * h * 0.55);
-      const v = 0.45 + 0.75 * t; col[k * 3] = v; col[k * 3 + 1] = v; col[k * 3 + 2] = v;
+      const v = 0.7 + 0.45 * t; col[k * 3] = v; col[k * 3 + 1] = v; col[k * 3 + 2] = v;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.deleteAttribute('uv');
     g.rotateY(rand() * Math.PI * 2);
-    g.translate((rand() - 0.5) * 0.14, 0, (rand() - 0.5) * 0.14);
+    g.translate((rand() - 0.5) * 0.1, 0, (rand() - 0.5) * 0.1);
     blades.push(g);
   }
   const geo = mergeGeometries(blades);
   const mat = windify(std(0xffffff, 0.92, { side: THREE.DoubleSide, vertexColors: true }), 1.2);
-  const N = 42000;
+  const N = 16000;
   const im = new THREE.InstancedMesh(geo, mat, N);
   const d = new THREE.Object3D(); const c = new THREE.Color();
   let n = 0;
@@ -347,7 +332,7 @@ export function buildGrass(scene, avoid) {
     const s = 0.75 + rand() * 0.7; d.scale.set(s, s * (0.6 + dens * 0.7), s);
     d.updateMatrix(); im.setMatrixAt(n, d.matrix);
     const dry = smooth(-0.25, 0.45, fbm2(x * 0.05, z * 0.05, 3));
-    im.setColorAt(n, c.setRGB(0.42 + dry * 0.22, 0.47 + dry * 0.08, 0.2 + dry * 0.04).multiplyScalar(0.85 + rand() * 0.25));
+    im.setColorAt(n, c.setRGB(0.5 + dry * 0.12, 0.72 + dry * 0.04, 0.3).multiplyScalar(0.9 + rand() * 0.15));
     n++;
   }
   im.count = n; im.receiveShadow = true;

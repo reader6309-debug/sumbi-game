@@ -21,18 +21,18 @@ export function makeHouseMaterials() {
         float straw(vec2 uv){ return sn(vec2(uv.x*190.0, uv.y*7.0))*0.55 + sn(vec2(uv.x*530.0, uv.y*19.0))*0.45; }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float st = straw(vTU);
-          diffuseColor.rgb *= 0.62 + 0.62*st;
+          diffuseColor.rgb *= 0.9 + 0.16*st;
           float clump = sn(vTU*vec2(23.0, 5.0));
-          diffuseColor.rgb *= 0.85 + 0.3*clump; }`)
+          diffuseColor.rgb *= 0.95 + 0.08*clump; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { float e = 0.0015; float s0 = straw(vTU);
           float dx = (straw(vTU+vec2(e,0.0))-s0)/e;
           normal = normalize(normal + vec3(dx*0.0009, 0.0, 0.0)); }`);
   };
-  const rope = new THREE.MeshStandardMaterial({ color: 0x6b5a3e, roughness: 0.95 });
+  const rope = new THREE.MeshStandardMaterial({ color: 0x8c6e45, roughness: 0.9 });
   const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
   const paper = new THREE.MeshStandardMaterial({ color: 0xeee3c8, roughness: 0.9, emissive: 0xffb35c, emissiveIntensity: 0 });
-  const mud = new THREE.MeshStandardMaterial({ color: 0x3d342b, roughness: 1 });
+  const mud = new THREE.MeshStandardMaterial({ color: 0x4f4a48, roughness: 1 });
   const jar = new THREE.MeshStandardMaterial({ color: 0x5a3121, roughness: 0.38, metalness: 0.05 });
   const heobeok = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.7 });
   return { thatch, rope, wood, paper, mud, jar, heobeok };
@@ -52,7 +52,7 @@ function roofGeometry(a, c, b, rand) {
   const pos = [], uv = [], col = [], idx = [];
   const tint = () => {
     const w = rand();
-    return [0.55 + 0.08 * w, 0.49 + 0.06 * w, 0.38 + 0.04 * w]; // weathered grey-gold straw
+    return [0.78 + 0.05 * w, 0.64 + 0.04 * w, 0.4 + 0.03 * w]; // warm golden straw
   };
   const base = tint();
   for (let i = 0; i <= rings; i++) {
@@ -68,7 +68,7 @@ function roofGeometry(a, c, b, rand) {
       y += wob * s;
       pos.push(x, y, z);
       uv.push(j / segs * (2 * (a + c)) / 4, s);
-      const dark = 1 - 0.28 * Math.pow(s, 4); // eaves weathered darker
+      const dark = 1 - 0.18 * Math.pow(s, 4); // eaves a touch darker
       col.push(base[0] * dark, base[1] * dark, base[2] * dark);
     }
   }
@@ -105,10 +105,10 @@ function ropeGeometry(a, c, b, e1, e2) {
   const along = (pts) => {
     if (pts.length < 3) return;
     const curve = new THREE.CatmullRomCurve3(pts);
-    parts.push(new THREE.TubeGeometry(curve, pts.length * 2, 0.022, 4, false));
+    parts.push(new THREE.TubeGeometry(curve, pts.length * 2, 0.04, 6, false));
   };
   // ropes running across the roof (front to back) every ~0.5 m
-  const nx = Math.round((2 * a) / 0.5);
+  const nx = Math.round((2 * a) / 0.95);
   for (let i = 1; i < nx; i++) {
     const x = -a + (i / nx) * 2 * a;
     const pts = [];
@@ -120,7 +120,7 @@ function ropeGeometry(a, c, b, e1, e2) {
     along(pts);
   }
   // ropes running lengthwise
-  const nz = Math.round((2 * c) / 0.5);
+  const nz = Math.round((2 * c) / 0.95);
   for (let i = 1; i < nz; i++) {
     const z = -c + (i / nz) * 2 * c;
     const pts = [];

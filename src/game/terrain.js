@@ -6,10 +6,10 @@ import { fbm2, noise2, smooth } from './noise.js';
 
 const C = (hex) => new THREE.Color(hex);
 const PAL = {
-  grassGreen: C(0x6c7a3c), grassDry: C(0x9a9058), grassDeep: C(0x52632f),
-  soil: C(0x3a2f27), soilDark: C(0x231d19), path: C(0x8a7458),
-  basalt: C(0x3a3835), basaltWet: C(0x1d1c1b), basaltLight: C(0x5a5650),
-  sand: C(0xe9dfc6), sandWet: C(0xb9ad92), seabedSand: C(0xd8d2b4), seabedRock: C(0x39403a),
+  grassGreen: C(0x7fae4a), grassDry: C(0xa8b45e), grassDeep: C(0x6a9a40),
+  soil: C(0x5b4636), soilDark: C(0x47372c), path: C(0xcdb68a),
+  basalt: C(0x4a4e55), basaltWet: C(0x30343b), basaltLight: C(0x5d626a),
+  sand: C(0xf2e8cc), sandWet: C(0xd7cba8), seabedSand: C(0xd8d2b4), seabedRock: C(0x39403a),
   weed: C(0x3d4a2a),
 };
 
@@ -32,7 +32,7 @@ export function buildTerrain() {
     // inland grass: patchy mix of winter-green and straw
     c.copy(PAL.grassGreen).lerp(PAL.grassDry, smooth(-0.2, 0.5, n1)).lerp(PAL.grassDeep, smooth(0.55, 0.9, n2) * 0.5);
     // foreshore basalt; sand in the cove
-    const crack = smooth(0.42, 0.5, Math.abs(noise2(x * 0.9, z * 0.9) - 0.5) < 0.04 ? 1 : 0);
+    const crack = 0;
     const rockC = PAL.basalt.clone().lerp(PAL.basaltLight, smooth(0.0, 0.8, n2) * 0.7).lerp(PAL.basaltWet, 1 - smooth(-0.1, 0.35, h)).multiplyScalar(1 - 0.5 * crack);
     const sandC = PAL.sand.clone().lerp(PAL.sandWet, 1 - smooth(0.05, 0.5, h));
     const shoreC = rockC.lerp(sandC, cove);
@@ -76,8 +76,8 @@ export function buildTerrain() {
         {
           vec2 p = vWP.xz;
           float n = tf(p*1.7), fine = tn(p*9.0);
-          diffuseColor.rgb *= 0.82 + 0.36*n;           // break up vertex-colour smoothness
-          diffuseColor.rgb *= 0.92 + 0.16*fine;
+          diffuseColor.rgb *= 0.94 + 0.12*tn(p*0.15);   // only broad, painterly variation
+          diffuseColor.rgb *= 0.98 + 0.04*fine;
           // furrows: ridges of soil every 0.9 m running north-south
           float fr = 0.5+0.5*sin(p.x*6.98);
           diffuseColor.rgb *= mix(1.0, 0.72 + 0.4*fr, vExtra.x);
@@ -87,7 +87,7 @@ export function buildTerrain() {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         {
           vec2 p = vWP.xz; float e = 0.03;
-          float amp = 0.035 + 0.05*vExtra.y + 0.05*vExtra.x;
+          float amp = 0.004 + 0.01*vExtra.y + 0.05*vExtra.x;
           float b0 = tf(p*3.0);
           vec2 g = vec2(tf((p+vec2(e,0))*3.0)-b0, tf((p+vec2(0,e))*3.0)-b0)/e;
           g.x += vExtra.x * cos(p.x*6.98)*6.98*0.08;

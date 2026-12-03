@@ -40,30 +40,21 @@ def srgb(h):
 
 # ------------------------------------------------------------------ skeleton
 def joints(spec):
-    s = spec
+    """Animal Crossing proportions: the head is almost half the height, the body a
+    short rounded bean, stubby legs, short arms that hang slightly out."""
     J = {
-        'pelvis': (0, 0, 0.90), 'waist': (0, 0.0, 1.02), 'chest': (0, 0.0, 1.18), 'upchest': (0, 0.005, 1.31),
-        'neck0': (0, 0.0, 1.405), 'neck1': (0, -0.005, 1.48),
-        'hip.L': (0.1, 0, 0.86), 'knee.L': (0.105, -0.012, 0.49), 'ankle.L': (0.108, 0.012, 0.095),
-        'ball.L': (0.11, -0.075, 0.04), 'toe.L': (0.112, -0.125, 0.035),
-        'shoulder.L': (0.175, 0.005, 1.355), 'elbow.L': (0.295, 0.015, 1.125), 'wrist.L': (0.38, -0.015, 0.925),
-        'palm.L': (0.402, -0.022, 0.872), 'finger.L': (0.42, -0.03, 0.805), 'thumb.L': (0.385, -0.06, 0.875),
+        'pelvis': (0, 0, 0.33), 'waist': (0, 0.0, 0.40), 'chest': (0, 0.0, 0.47), 'upchest': (0, 0.0, 0.535),
+        'neck0': (0, 0.0, 0.585), 'neck1': (0, 0.0, 0.62),
+        'hip.L': (0.068, 0, 0.29), 'knee.L': (0.07, -0.005, 0.17), 'ankle.L': (0.07, 0.005, 0.065),
+        'ball.L': (0.072, -0.05, 0.035), 'toe.L': (0.072, -0.085, 0.035),
+        'shoulder.L': (0.115, 0.0, 0.535), 'elbow.L': (0.185, 0.005, 0.455), 'wrist.L': (0.235, -0.005, 0.38),
+        'palm.L': (0.25, -0.01, 0.345), 'finger.L': (0.256, -0.012, 0.315), 'thumb.L': (0.24, -0.04, 0.35),
     }
     for k in list(J):
         if k.endswith('.L'):
             x, y, z = J[k]
             J[k[:-2] + '.R'] = (-x, y, z)
-    # Animal-Crossing proportions: stubby legs and arms (the big head is added later)
-    J = {k: Vector(v) for k, v in J.items()}
-    for k, v in J.items():
-        if v.z < 0.9: v.z = 0.9 - (0.9 - v.z) * 0.52
-    for S in ('L', 'R'):
-        sh = J[f'shoulder.{S}']
-        for k in ('elbow', 'wrist', 'palm', 'finger', 'thumb'):
-            J[f'{k}.{S}'] = sh + (J[f'{k}.{S}'] - sh) * 0.66
-    drop = J['toe.L'].z - 0.03
-    for v in J.values(): v.z -= drop
-    return J
+    return {k: Vector(v) for k, v in J.items()}
 
 
 EDGES = [('pelvis', 'waist'), ('waist', 'chest'), ('chest', 'upchest'), ('upchest', 'neck0'), ('neck0', 'neck1')]
@@ -75,11 +66,11 @@ for S in ('L', 'R'):
 
 def body_mesh(spec, J):
     R = {  # (width x, depth y) skin radii
-        'pelvis': (0.2, 0.15), 'waist': (0.19, 0.145), 'chest': (0.2, 0.145), 'upchest': (0.18, 0.13),
-        'neck0': (0.07, 0.07), 'neck1': (0.065, 0.065),
-        'hip': (0.1, 0.1), 'knee': (0.088, 0.09), 'ankle': (0.082, 0.084), 'ball': (0.085, 0.058), 'toe': (0.07, 0.05),
-        'shoulder': (0.1, 0.1), 'elbow': (0.092, 0.092), 'wrist': (0.08, 0.076), 'palm': (0.09, 0.056),
-        'finger': (0.068, 0.044), 'thumb': (0.032, 0.032),
+        'pelvis': (0.125, 0.105), 'waist': (0.118, 0.1), 'chest': (0.122, 0.1), 'upchest': (0.108, 0.09),
+        'neck0': (0.05, 0.05), 'neck1': (0.048, 0.048),
+        'hip': (0.058, 0.058), 'knee': (0.052, 0.052), 'ankle': (0.048, 0.05), 'ball': (0.052, 0.04), 'toe': (0.044, 0.034),
+        'shoulder': (0.044, 0.044), 'elbow': (0.04, 0.04), 'wrist': (0.036, 0.036), 'palm': (0.045, 0.036),
+        'finger': (0.036, 0.03), 'thumb': (0.018, 0.018),
     }
     for k, v in spec.get('radii', {}).items():
         R[k] = v
@@ -99,7 +90,7 @@ def body_mesh(spec, J):
         d.radius = (rx, ry)
         d.use_root = (n == 'pelvis')
     sub = ob.modifiers.new('Sub', 'SUBSURF')
-    sub.levels = 2
+    sub.levels = 3
     dg = bpy.context.evaluated_depsgraph_get()
     m2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
     bpy.data.objects.remove(ob)
@@ -121,14 +112,14 @@ def head_bm(spec, H):
     vs = uv_sphere(bm, (0, 0, 0), r, 56, 40)
     for v in vs:
         x, y, z = v.co
-        y *= 1.06; z *= 1.1
+        x *= 1.08; y *= 1.0; z *= 1.0
         if z < 0:  # jaw narrows toward a soft chin
             t = min(1, -z / (r * 1.1))
-            x *= 1 - 0.3 * t ** 1.6
+            x *= 1 - 0.16 * t ** 1.8
             if y > 0: y *= 1 - 0.35 * t ** 1.4
         if y > 0: y *= 1.07; z += 0.01 * (y / r)  # rounder back of the skull
         if y < -0.06:  # flatter face plane
-            y = -0.06 + (y + 0.06) * 0.72
+            y = -0.06 + (y + 0.06) * 0.85
         # cheeks
         if y < -0.02 and -0.06 < z < 0.0:
             x *= 1.03
@@ -142,56 +133,46 @@ def add_face(bm, head_bvh, H, spec, tag):
     def surf(x, z):
         hit = head_bvh.ray_cast(Vector((x, -0.5, z)) + Vector((0, 0, 0)), Vector((0, 1, 0)))
         return hit[0]
-    ex, ez = spec.get('eye_x', 0.046), H.z + spec.get('eye_z', 0.008)
+    ex, ez = spec.get('eye_x', 0.05), H.z + spec.get('eye_z', -0.006)
     for s in (1, -1):
         p = surf(s * ex, ez)
         if p is None: continue
         n = (p - H).normalized()
-        # sclera, iris, pupil, catch-light
-        sv = uv_sphere(bm, p + Vector((0, 0.004, 0)), 1.0, 16, 12, (0.024, 0.009, 0.03))
-        out.append((sv, 'eye_white'))
-        iv = uv_sphere(bm, p + Vector((s * -0.002, -0.004, -0.002)), 1.0, 16, 12, (0.017, 0.006, 0.021))
-        out.append((iv, 'iris'))
-        pv = uv_sphere(bm, p + Vector((s * -0.002, -0.0085, -0.002)), 1.0, 10, 8, (0.008, 0.003, 0.01))
-        out.append((pv, 'pupil'))
-        hv = uv_sphere(bm, p + Vector((s * -0.008, -0.011, 0.009)), 1.0, 8, 6, (0.0045, 0.002, 0.005))
+        # Animal-Crossing eye: a flat glossy black oval with two white glints
+        ev = uv_sphere(bm, p + Vector((0, 0.0035, 0)), 1.0, 20, 14, (0.017, 0.006, 0.024))
+        out.append((ev, 'pupil'))
+        hv = uv_sphere(bm, p + Vector((s * -0.005, -0.0028, 0.008)), 1.0, 10, 8, (0.0055, 0.002, 0.0065))
         out.append((hv, 'eye_hi'))
-        # upper lash line
-        lv = []
-        for i in range(9):
-            a = math.pi * (0.1 + 0.8 * i / 8)
-            q = surf(s * ex + math.cos(a) * 0.026 * s * -1, ez + math.sin(a) * 0.026 + 0.004)
-            if q is None: continue
-            lv += uv_sphere(bm, q + Vector((0, -0.004, 0)), 1.0, 6, 4, (0.0055, 0.004, 0.004 + 0.002 * math.sin(a)))
-        out.append((lv, 'lash'))
+        hv2 = uv_sphere(bm, p + Vector((s * 0.004, -0.0024, -0.009)), 1.0, 8, 6, (0.0028, 0.0015, 0.0028))
+        out.append((hv2, 'eye_hi'))
         # brow
         bv = []
         for i in range(7):
             u = i / 6
-            q = surf(s * (ex - 0.026 + u * 0.05), ez + 0.045 + 0.008 * math.sin(u * math.pi) + spec.get('brow_tilt', 0.0) * (u - 0.5) * s * 0)
+            q = surf(s * (ex - 0.013 + u * 0.026), ez + 0.042 + 0.004 * math.sin(u * math.pi))
             if q is None: continue
-            bv += uv_sphere(bm, q + Vector((0, -0.002, 0)), 1.0, 6, 4, (0.0085, 0.004, 0.0045))
+            bv += uv_sphere(bm, q + Vector((0, 0.0, 0)), 1.0, 6, 4, (0.006, 0.002, 0.0032))
         out.append((bv, 'brow'))
         # ear
-        ev = uv_sphere(bm, H + Vector((s * spec.get('head_r', 0.125) * 0.98, 0.012, -0.004)), 1.0, 14, 10, (0.012, 0.026, 0.036))
+        ev = uv_sphere(bm, H + Vector((s * spec.get('head_r', 0.125) * 0.98, 0.012, -0.004)), 1.0, 14, 10, (0.01, 0.02, 0.026))
         out.append((ev, 'skin'))
         # blush
-        q = surf(s * 0.068, ez - 0.035)
+        q = surf(s * 0.07, ez - 0.03)
         if q is not None:
-            cv = uv_sphere(bm, q + Vector((0, 0.003, 0)), 1.0, 12, 8, (0.02, 0.004, 0.012))
+            cv = uv_sphere(bm, q + Vector((0, 0.0025, 0)), 1.0, 14, 10, (0.022, 0.003, 0.014))
             out.append((cv, 'blush'))
     # nose
-    q = surf(0, ez - 0.032)
+    q = surf(0, ez - 0.026)
     if q is not None:
-        nv = uv_sphere(bm, q + Vector((0, -0.002, 0)), 1.0, 14, 10, (0.013, 0.014, 0.016))
+        nv = uv_sphere(bm, q + Vector((0, 0.002, 0)), 1.0, 12, 8, (0.008, 0.008, 0.007))
         out.append((nv, 'skin'))
     # mouth: a gentle smile made of small beads
     mv = []
-    for i in range(11):
-        u = i / 10 - 0.5
-        q = surf(u * 0.036, ez - 0.066 + 0.008 * (u * 2) ** 2)
+    for i in range(9):
+        u = i / 8 - 0.5
+        q = surf(u * 0.024, ez - 0.05 + 0.006 * (u * 2) ** 2)
         if q is None: continue
-        mv += uv_sphere(bm, q + Vector((0, -0.001, 0)), 1.0, 6, 4, (0.0045, 0.003, 0.003))
+        mv += uv_sphere(bm, q + Vector((0, 0.0005, 0)), 1.0, 6, 4, (0.0035, 0.0018, 0.0022))
     out.append((mv, 'mouth'))
     return out
 
@@ -231,57 +212,45 @@ def bez(a, b, c, n=12):
 
 
 def hair_player(bm, H, r):
+    """chunky, smooth Animal-Crossing hair: a rounded shell plus soft sculpted lobes"""
     out = []
-    # base cap covering crown and back, leaving the face open
-    cap = uv_sphere(bm, H + Vector((0, 0.008, 0.012)), 1.0, 40, 28, (r * 1.07, r * 1.13, r * 1.12))
-    kill = [v for v in cap if (v.co.z < H.z - 0.02 and v.co.y < H.y + 0.03) or v.co.z < H.z - 0.085 or (v.co.y < H.y - 0.07 and v.co.z < H.z + 0.07)]
-    bmesh.ops.delete(bm, geom=kill, context='VERTS')
-    cap = [v for v in cap if v.is_valid]
-    out.append((cap, 'hair'))
-    C = H + Vector((0, 0.01, 0.0))
-    top = H + Vector((0, 0.0, r * 1.18))
-    # swept fringe falling over the forehead, parted slightly to one side
-    for i, x in enumerate((-0.075, -0.045, -0.015, 0.02, 0.055, 0.08)):
-        a = H + Vector((x * 0.4 + 0.02, -0.02, r * 1.15))
-        b = H + Vector((x + 0.015, -r * 1.05, r * 0.75))
-        c = H + Vector((x * 1.15 - 0.012, -r * 1.02, r * 0.36 - abs(x) * 0.4))
-        out.append((tube(bm, bez(a, b, c), 0.026, 0.006, 0.45, C), 'hair'))
-    # side locks over the ears
-    for s in (1, -1):
-        for k in range(2):
-            a = H + Vector((s * r * 0.8, -0.03 + k * 0.035, r * 0.9))
-            b = H + Vector((s * r * 1.12, -0.02 + k * 0.03, r * 0.35))
-            c = H + Vector((s * r * 1.02, -0.035 + k * 0.03, -r * 0.18))
-            out.append((tube(bm, bez(a, b, c), 0.024, 0.007, 0.5, C), 'hair'))
-    # crown clumps sweeping back and down to the nape
-    for i in range(7):
-        x = (i - 3) * 0.032
-        a = top + Vector((x * 0.5, -0.01, -0.005))
-        b = H + Vector((x * 1.1, r * 0.95, r * 0.95))
-        c = H + Vector((x * 1.2, r * 1.12, -r * 0.35 + abs(x) * 0.3))
-        out.append((tube(bm, bez(a, b, c), 0.03, 0.008, 0.5, C), 'hair'))
-    # a cowlick on top
-    a = top + Vector((0.01, 0.01, -0.01)); b = top + Vector((0.02, 0.03, 0.05)); c = top + Vector((0.035, 0.06, 0.045))
-    out.append((tube(bm, bez(a, b, c, 8), 0.015, 0.004, 0.5, C), 'hair'))
+    shell = uv_sphere(bm, H + Vector((0, 0.012, 0.016)), 1.0, 48, 32, (r * 1.18, r * 1.12, r * 1.08))
+    for v in shell:  # tuck the face area and the underside inside the skull: clean rounded hairline
+        d = v.co - H
+        face = d.y < -0.02 and d.z < 0.045 and abs(d.x) < r * 0.88
+        if face or d.z < -0.075:
+            v.co = H + d * 0.72
+    out.append((shell, 'hair'))
+    # side-swept fringe: three overlapping lobes, biggest on the right
+    # each lobe is a flattened disc laid onto the forehead and tilted to follow it
+    for x, z, sx, sz, rot in ((-0.06, 0.052, 0.055, 0.04, 0.35), (0.0, 0.06, 0.06, 0.045, 0.05), (0.065, 0.048, 0.065, 0.05, -0.4)):
+        c0 = H + Vector((x, 0, z))
+        dirn = Vector((x * 1.2, -1.0, z * 0.8)).normalized()
+        c0 = H + dirn * r * 1.02 + Vector((0, 0, z * 0.2))
+        vs = uv_sphere(bm, Vector((0, 0, 0)), 1.0, 22, 14, (sx, 0.016, sz))
+        tilt = Matrix.Rotation(rot, 4, 'Y') @ Matrix.Rotation(-0.35, 4, 'X')
+        face = dirn.to_track_quat('-Y', 'Z').to_matrix().to_4x4()
+        for v in vs:
+            v.co = c0 + (face @ tilt @ v.co.to_4d()).to_3d()
+        out.append((vs, 'hair'))
+    # sideburn lobes and a full back
+    out.append((uv_sphere(bm, H + Vector((0, r * 0.55, -0.035)), 1.0, 24, 16, (r * 0.95, r * 0.6, r * 0.6)), 'hair'))
+    # a single cowlick tuft
+    top = H + Vector((0.02, 0.0, r * 1.06))
+    out.append((tube(bm, bez(top, top + Vector((0.01, 0.02, 0.05)), top + Vector((0.03, 0.05, 0.04)), 8), 0.016, 0.004, 0.6, H), 'hair'))
     return out
 
 
 def hood(bm, H, r):
     vs = uv_sphere(bm, H + Vector((0, 0.01, 0.006)), 1.0, 96, 64, (r * 1.1, r * 1.16, r * 1.16))
-    face = []
+    # instead of cutting a hole (jagged edge), tuck the face area inside the skull:
+    # the hood's lip then rolls smoothly inward around the face
     for v in vs:
         d = v.co - H
-        # oval opening for the face
-        if d.y < -0.02 and (d.x / 0.085) ** 2 + ((d.z + 0.005) / 0.105) ** 2 < 1:
-            face.append(v)
-    bmesh.ops.delete(bm, geom=face, context='VERTS')
-    vs = [v for v in vs if v.is_valid]
-    for v in vs:  # snap the cut edge onto a clean oval
-        if v.is_boundary and v.co.z > H.z - r * 0.8:
-            d = v.co - H
-            a = math.atan2((d.z + 0.005) / 0.105, d.x / 0.085)
-            v.co.x = H.x + math.cos(a) * 0.085
-            v.co.z = H.z + math.sin(a) * 0.105 - 0.005
+        e = (d.x / 0.088) ** 2 + ((d.z + 0.005) / 0.108) ** 2
+        if d.y < 0 and e < 1.25:
+            k = max(0.0, min(1.0, (1.25 - e) / 0.35))
+            v.co = H + d * (1 - 0.3 * k)
     # the hood continues into the suit's neck: extend bottom verts down
     for v in vs:
         if v.co.z < H.z - r * 0.9:
@@ -339,18 +308,18 @@ def seg_dist(p, a, b):
 def build(spec):
     reset()
     J = joints(spec)
-    H = J['neck1'] + Vector((0, -0.004, spec.get('head_r', 0.125) * 0.82))
+    H = J['neck1'] + Vector((0, -0.004, spec.get('head_r', 0.125) * 0.55))
     J['headtop'] = H + Vector((0, 0, 0.14))
-    B, K = spec.get('B', 0.62), spec.get('K', 1.75)  # body scale, head scale
+    B, K = spec.get('B', 1.0), spec.get('K', 1.9)  # body scale, head scale
 
     # materials
     M = {k: mat(k, srgb(c), r, mt) for k, (c, r, mt) in spec['mats'].items()}
     M.update({
         'skin': mat('skin', srgb(spec['skin']), 0.62), 'eye_white': mat('eye_white', srgb(0xf7f4ee), 0.25),
-        'iris': mat('iris', srgb(spec.get('iris', 0x4a2e1e)), 0.3), 'pupil': mat('pupil', srgb(0x120c0a), 0.2),
+        'iris': mat('iris', srgb(spec.get('iris', 0x4a2e1e)), 0.3), 'pupil': mat(spec.get('eye_mat', 'pupil'), srgb(spec.get('eye', 0x120c0a)), 0.2),
         'eye_hi': mat('eye_hi', srgb(0xffffff), 0.1), 'lash': mat('lash', srgb(0x1a1310), 0.6),
         'brow': mat('brow', srgb(spec.get('brow', 0x2a1d16)), 0.8), 'mouth': mat('mouth', srgb(0x8a3a34), 0.6),
-        'blush': mat('blush', srgb(0xe8907e), 0.8),
+        'blush': mat('blush', srgb(spec.get('blush', 0xe8907e)), 0.8),
     })
     names = list(M)
 
@@ -361,7 +330,8 @@ def build(spec):
     part = bm.verts.layers.int.new('part')  # 0 body (skinned), 1 head (rigid)
     for f in bm.faces:
         c = f.calc_center_median()
-        f.material_index = names.index(zone(c, J))
+        zn = zone(c, J)
+        f.material_index = names.index(spec.get('rename', {}).get(zn, zn))
         f.smooth = True
 
     # ---- head and attachments
@@ -384,7 +354,7 @@ def build(spec):
     for extra in spec.get('extras', []):
         pieces += extra(bm, H, spec.get('head_r', 0.125), J)
     for vs, mname in pieces:
-        idx = names.index(mname)
+        idx = names.index(spec.get('rename', {}).get(mname, mname))
         vset = set(vs)
         for v in vs:
             if not v.is_valid: continue
@@ -438,7 +408,7 @@ def build(spec):
             if n.endswith('.R') and p.x > 0.02: continue
             d, t = seg_dist(p, a, b)
             # arms only influence verts that are actually on the arm
-            if n.startswith('upperarm') and abs(p.x) < 0.13: continue
+            if n.startswith('upperarm') and abs(p.x) < 0.085: continue
             if n.startswith('thigh') and p.z > J['waist'].z: continue
             w = math.exp(-(d / 0.055) ** 2)
             ws.append((w, n))
@@ -482,7 +452,7 @@ def proj(p, a, b):
 
 def zone_player(c, J):
     for S in ('L', 'R'):
-        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.02 and (c.x > 0) == (S == 'L') and abs(c.x) > 0.3: return 'skin'
+        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.02 and (c.x > 0) == (S == 'L') and (c - J[f'palm.{S}']).length < 0.075: return 'skin'
     if c.z > J['neck0'].z: return 'skin'
     if c.z < J['ankle.L'].z + 0.03:
         return 'sole' if c.z < 0.035 else 'shoe'
@@ -492,14 +462,13 @@ def zone_player(c, J):
 
 def zone_haenyeo(c, J):
     for S in ('L', 'R'):
-        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.04 and (c.x > 0) == (S == 'L') and abs(c.x) > 0.3: return 'skin'
-    if abs(c.x) < 0.02 and c.y < -0.05 and J['waist'].z < c.z < J['neck0'].z: return 'trim'
+        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.04 and (c.x > 0) == (S == 'L') and (c - J[f'palm.{S}']).length < 0.075: return 'skin'
     return 'suit'
 
 
 def zone_samchon(c, J):
     for S in ('L', 'R'):
-        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.0 and (c.x > 0) == (S == 'L') and abs(c.x) > 0.3: return 'skin'
+        if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.0 and (c.x > 0) == (S == 'L') and (c - J[f'palm.{S}']).length < 0.075: return 'skin'
     if c.z > J['neck0'].z: return 'skin'
     if c.z < J['ankle.L'].z + 0.03: return 'shoe'
     if c.z < J['pelvis'].z - 0.06: return 'pants'
@@ -509,56 +478,152 @@ def zone_samchon(c, J):
 
 def scarf(bm, H, r, J):
     n0 = J['neck0'] + Vector((0, 0, 0.02))
-    ring = [n0 + Vector((math.cos(a) * 0.075, math.sin(a) * 0.07, 0.012 * math.sin(a * 2))) for a in [2 * math.pi * i / 24 for i in range(25)]]
-    tail = bez(n0 + Vector((0.04, -0.07, 0.0)), n0 + Vector((0.07, -0.12, -0.1)), n0 + Vector((0.06, -0.12, -0.26)), 10)
-    return [(tube(bm, ring, 0.036, 0.036, 0.75, None, 10), 'scarf'), (tube(bm, tail, 0.036, 0.03, 0.35, None, 10), 'scarf')]
+    ring = [n0 + Vector((math.cos(a) * 0.065, math.sin(a) * 0.06, 0.006 * math.sin(a * 2))) for a in [2 * math.pi * i / 24 for i in range(25)]]
+    tail = bez(n0 + Vector((0.035, -0.06, -0.01)), n0 + Vector((0.055, -0.1, -0.06)), n0 + Vector((0.05, -0.105, -0.15)), 10)
+    return [(tube(bm, ring, 0.03, 0.03, 0.8, None, 12), 'scarf'), (tube(bm, tail, 0.03, 0.026, 0.4, None, 10), 'scarf')]
 
 
 def backpack(bm, H, r, J):
-    c = J['chest'] + Vector((0, 0.175, 0.04))
-    vs = uv_sphere(bm, c, 1.0, 20, 14, (0.14, 0.07, 0.17))
+    c = J['chest'] + Vector((0, 0.135, 0.01))
+    vs = uv_sphere(bm, c, 1.0, 20, 14, (0.095, 0.045, 0.1))
     for v in vs:  # squarer
         d = v.co - c
-        v.co = c + Vector((math.copysign(abs(d.x / 0.14) ** 0.6 * 0.14, d.x), d.y, math.copysign(abs(d.z / 0.17) ** 0.7 * 0.17, d.z)))
-    flap = uv_sphere(bm, c + Vector((0, 0.03, 0.1)), 1.0, 16, 10, (0.13, 0.05, 0.07))
+        v.co = c + Vector((math.copysign(abs(d.x / 0.095) ** 0.6 * 0.095, d.x), d.y, math.copysign(abs(d.z / 0.1) ** 0.7 * 0.1, d.z)))
+    flap = uv_sphere(bm, c + Vector((0, 0.02, 0.06)), 1.0, 16, 10, (0.09, 0.035, 0.045))
     straps = []
     for s in (1, -1):
-        pts = bez(J['upchest'] + Vector((s * 0.09, 0.1, 0.04)), J['upchest'] + Vector((s * 0.12, -0.07, 0.02)), J['chest'] + Vector((s * 0.11, -0.11, -0.12)), 10)
-        straps.append((tube(bm, pts, 0.014, 0.014, 0.35, None, 6), 'strap'))
+        pts = bez(J['upchest'] + Vector((s * 0.06, 0.09, 0.02)), J['upchest'] + Vector((s * 0.085, -0.06, 0.02)), J['chest'] + Vector((s * 0.08, -0.105, -0.07)), 10)
+        straps.append((tube(bm, pts, 0.01, 0.01, 0.35, None, 6), 'strap'))
     return [(vs, 'pack'), (flap, 'pack2')] + straps
 
 
 def weight_belt(bm, H, r, J):
     w = J['waist'] + Vector((0, 0, -0.02))
-    ring = [w + Vector((math.cos(a) * 0.135, math.sin(a) * 0.1, 0)) for a in [2 * math.pi * i / 30 for i in range(31)]]
-    out = [(tube(bm, ring, 0.014, 0.014, 0.8, None, 6), 'rubber')]
+    ring = [w + Vector((math.cos(a) * 0.122, math.sin(a) * 0.104, 0)) for a in [2 * math.pi * i / 30 for i in range(31)]]
+    out = [(tube(bm, ring, 0.011, 0.011, 0.8, None, 6), 'rubber')]
     for a in (-2.2, -1.2, -0.3, 0.6, 1.5, 2.6):
-        p = w + Vector((math.cos(a) * 0.14, math.sin(a) * 0.105, 0))
-        out.append((uv_sphere(bm, p, 1.0, 10, 6, (0.026, 0.02, 0.022)), 'lead'))
+        p = w + Vector((math.cos(a) * 0.125, math.sin(a) * 0.108, 0))
+        out.append((uv_sphere(bm, p, 1.0, 10, 6, (0.02, 0.015, 0.017)), 'lead'))
     return out
 
 
 def tie_cord(bm, H, r, J):
-    p = J['chest'] + Vector((0.05, -0.115, 0.06))
-    return [(tube(bm, bez(p, p + Vector((0.02, -0.02, -0.08)), p + Vector((0.03, -0.01, -0.19)), 8), 0.012, 0.009, 0.4, None, 6), 'collar')]
+    p = J['chest'] + Vector((0.035, -0.1, 0.03))
+    return [(tube(bm, bez(p, p + Vector((0.012, -0.012, -0.05)), p + Vector((0.02, -0.006, -0.11)), 8), 0.008, 0.006, 0.4, None, 6), 'collar')]
 
 
-rigid_pack = {lambda p, J: p.y > 0.14 and p.z > J['pelvis'].z: 'chest'}
+rigid_pack = {lambda p, J: p.y > 0.11 and p.z > J['pelvis'].z: 'chest'}
 
+# ------------------------------------------------------------------ one base body, many outfits
+# Every character (player, villagers, haenyeo, monsters, spirits) shares the same body,
+# head and face. Only the outfit changes: which material each body region wears,
+# accessories, colours and patterns. Pattern names after '#' are drawn by the game's shader
+# (stripe, wave, dots, veins, quilt), with the second colour after ':'.
+
+def outfit_zone(o):
+    def z(c, J):
+        for S in ('L', 'R'):
+            if proj(c, J[f'elbow.{S}'], J[f'wrist.{S}']) > 1.02 and (c.x > 0) == (S == 'L') and (c - J[f'palm.{S}']).length < 0.075:
+                return o.get('hands', 'skin')
+        if c.z > J['neck0'].z: return o.get('neck', 'skin')
+        if c.z < J['ankle.L'].z + 0.03: return o.get('shoe', 'skin')
+        if o.get('shorts') and c.z < J['knee.L'].z + 0.02: return o.get('legs', 'skin')
+        if c.z < J['pelvis'].z - 0.06: return o.get('bottom', o['top'])
+        if o.get('belt') and abs(c.z - J['waist'].z) < 0.018: return o['belt']
+        return o['top']
+    return z
+
+
+def headscarf(bm, H, r, J):
+    """물수건: the white cloth older haenyeo tied over the hair"""
+    vs = uv_sphere(bm, H + Vector((0, 0.01, 0.015)), 1.0, 40, 26, (r * 1.15, r * 1.12, r * 1.1))
+    for v in vs:
+        d = v.co - H
+        if (d.y < -0.01 and d.z < 0.05 and abs(d.x) < r * 0.9) or d.z < -0.06:
+            v.co = H + d * 0.72
+    knot = uv_sphere(bm, H + Vector((0, r * 1.1, 0.02)), 1.0, 12, 8, (0.035, 0.03, 0.03))
+    tails = [tube(bm, bez(H + Vector((s * 0.02, r * 1.12, 0.0)), H + Vector((s * 0.05, r * 1.25, -0.05)), H + Vector((s * 0.06, r * 1.2, -0.11)), 8), 0.018, 0.012, 0.35, None, 8) for s in (1, -1)]
+    return [(vs, 'scarf_w'), (knot, 'scarf_w')] + [(t, 'scarf_w') for t in tails]
+
+
+def old_goggles(bm, H, r, J):
+    """족세눈: the small round twin goggles of the older generation"""
+    out = []
+    for s in (1, -1):
+        c = H + Vector((s * 0.04, -r * 1.0, r * 0.55))
+        out.append((uv_sphere(bm, c, 1.0, 16, 10, (0.024, 0.012, 0.022)), 'lens'))
+        ring = [c + Vector((math.cos(a) * 0.026, 0.002, math.sin(a) * 0.024)) for a in [2 * math.pi * k / 12 for k in range(13)]]
+        out.append((tube(bm, ring, 0.005, 0.005, 1.0, None, 6), 'brass'))
+    return out
+
+
+def horns(bm, H, r, J):
+    out = []
+    for s in (1, -1):
+        base = H + Vector((s * 0.05, -0.01, r * 0.95))
+        pts = bez(base, base + Vector((s * 0.03, 0.0, 0.05)), base + Vector((s * 0.06, 0.02, 0.07)), 8)
+        out.append((tube(bm, pts, 0.02, 0.003, 1.0, None, 10), 'horn'))
+    return out
+
+
+def kelp_hair(bm, H, r, J):
+    """검은 숨에 물든 잡귀: strands of dark kelp hanging from the head"""
+    out = []
+    for i in range(9):
+        a = math.pi * (0.15 + 0.7 * i / 8) + math.pi
+        p0 = H + Vector((math.cos(a) * r * 0.9, -math.sin(a) * r * 0.7 + 0.02, r * 0.75))
+        out.append((tube(bm, bez(p0, p0 + Vector((math.cos(a) * 0.04, 0.03, -0.06)), p0 + Vector((math.cos(a) * 0.05, 0.05, -0.2 - 0.03 * (i % 3))), 10), 0.016, 0.005, 0.4, None, 6), 'kelp'))
+    return out
+
+
+def camellia_crown(bm, H, r, J):
+    out = []
+    for i in range(7):
+        a = math.pi * (0.2 + 0.6 * i / 6)
+        p = H + Vector((math.cos(a) * r * 0.95, -math.sin(a) * r * 0.35, r * 0.82 + 0.01 * math.sin(a * 3)))
+        out.append((uv_sphere(bm, p, 1.0, 10, 8, (0.022, 0.022, 0.016)), 'petal'))
+        out.append((uv_sphere(bm, p + Vector((0, -0.006, 0.01)), 1.0, 6, 4, (0.007, 0.007, 0.006)), 'stamen'))
+    return out
+
+
+hood_x = lambda bm, H, r, J: hood(bm, H, r)
+goggles_x = lambda bm, H, r, J: goggles(bm, H, r)
+hair_x = lambda bm, H, r, J: hair_player(bm, H, r)
+
+SUIT = {'top': 'suit', 'bottom': 'suit', 'shoe': 'suit', 'neck': 'suit', 'hands': 'skin', 'belt': 'suit'}
 CAST = [
-    dict(name='player', skin=0xf0c7a6, iris=0x3b2618, zone=zone_player, height=0.98,
-         radii={'chest': (0.22, 0.165), 'upchest': (0.2, 0.15), 'waist': (0.21, 0.165), 'shoulder': (0.1, 0.1), 'elbow': (0.088, 0.088), 'wrist': (0.078, 0.074)},
-         mats={'jacket': (0x24314d, 0.78, 0), 'pants': (0x3c4a63, 0.9, 0), 'shoe': (0xe9e6de, 0.6, 0), 'sole': (0xb9b2a4, 0.7, 0),
-               'hair': (0x1e1611, 0.7, 0), 'scarf': (0xd8a237, 0.9, 0), 'pack': (0x8a3c2c, 0.75, 0), 'pack2': (0x6e2e22, 0.75, 0), 'strap': (0x2a2522, 0.7, 0)},
-         extras=[lambda bm, H, r, J: hair_player(bm, H, r), scarf, backpack], rigid=rigid_pack),
-    dict(name='haenyeo', skin=0xc38c69, iris=0x2a1a12, zone=zone_haenyeo, height=0.93, head_r=0.123, brow=0x6a625c,
-         radii={},
-         mats={'suit': (0x1d1f23, 0.55, 0), 'trim': (0x9a3542, 0.6, 0), 'lens': (0xa9d6e2, 0.08, 0.2), 'rubber': (0x2b2b2e, 0.5, 0), 'lead': (0x7d7f86, 0.35, 0.7)},
-         extras=[lambda bm, H, r, J: hood(bm, H, r), lambda bm, H, r, J: goggles(bm, H, r), weight_belt]),
-    dict(name='samchon', skin=0xc6906a, iris=0x2e1d13, zone=zone_samchon, height=1.0, brow=0x3d3530,
-         radii={'waist': (0.2, 0.17), 'pelvis': (0.19, 0.15), 'elbow': (0.072, 0.072), 'wrist': (0.066, 0.06)},
+    dict(name='player', skin=0xf0c7a6, zone=outfit_zone({'top': 'jacket#quilt:1b2640', 'bottom': 'pants', 'shoe': 'shoe'}),
+         radii={'chest': (0.14, 0.115), 'upchest': (0.125, 0.105), 'waist': (0.135, 0.112), 'shoulder': (0.052, 0.052), 'elbow': (0.048, 0.048), 'wrist': (0.044, 0.044)},
+         mats={'jacket#quilt:1b2640': (0x26344f, 0.78, 0), 'pants': (0x3c4a63, 0.9, 0), 'shoe': (0xe9e6de, 0.6, 0),
+               'hair': (0x2a1d16, 0.55, 0), 'scarf': (0xd8a237, 0.9, 0), 'pack': (0x8a3c2c, 0.75, 0), 'pack2': (0x6e2e22, 0.75, 0), 'strap': (0x2a2522, 0.7, 0)},
+         extras=[hair_x, scarf, backpack], rigid=rigid_pack),
+    # --- haenyeo: same body; suit colour, trim pattern and gear differ
+    dict(name='haenyeo', skin=0xc38c69, brow=0x6a625c, zone=outfit_zone(SUIT),
+         mats={'suit': (0x1d1f23, 0.55, 0), 'lens': (0xa9d6e2, 0.08, 0.2), 'rubber': (0x2b2b2e, 0.5, 0), 'lead': (0x7d7f86, 0.35, 0.7)},
+         extras=[hood_x, goggles_x, weight_belt]),
+    dict(name='haenyeo_sang', skin=0xcf9a74, brow=0x2a1d16, zone=outfit_zone(SUIT),
+         mats={'suit#stripe:e8742c': (0x22304a, 0.55, 0), 'lens': (0xa9d6e2, 0.08, 0.2), 'rubber': (0x2b2b2e, 0.5, 0), 'lead': (0x7d7f86, 0.35, 0.7)},
+         extras=[hood_x, goggles_x, weight_belt], rename={'suit': 'suit#stripe:e8742c'}),
+    dict(name='haenyeo_wave', skin=0xc89470, brow=0x4a3d35, zone=outfit_zone(SUIT),
+         mats={'suit#wave:3fb3a8': (0x1c2a2e, 0.55, 0), 'lens': (0xa9d6e2, 0.08, 0.2), 'rubber': (0x2b2b2e, 0.5, 0), 'lead': (0x7d7f86, 0.35, 0.7)},
+         extras=[hood_x, goggles_x, weight_belt], rename={'suit': 'suit#wave:3fb3a8'}),
+    # 1950s-60s 물옷: white cotton 물소중이 (shorts) and 물적삼, 물수건 on the head, 족세눈
+    dict(name='haenyeo_old', skin=0xb98262, brow=0x8a8078, zone=outfit_zone({'top': 'cotton', 'bottom': 'cotton', 'shoe': 'skin', 'shorts': True}),
+         mats={'cotton#dots:d9d2c2': (0xf1ece0, 0.95, 0), 'scarf_w': (0xf4f0e6, 0.95, 0), 'lens': (0xa9d6e2, 0.08, 0.2), 'brass': (0xb8933e, 0.4, 0.7)},
+         extras=[headscarf, old_goggles], rename={'cotton': 'cotton#dots:d9d2c2'}),
+    dict(name='samchon', skin=0xc6906a, brow=0x3d3530, zone=outfit_zone({'top': 'galot', 'bottom': 'pants', 'shoe': 'shoe'}),
+         radii={'waist': (0.13, 0.115), 'pelvis': (0.132, 0.11)},
          mats={'galot': (0xa9632f, 0.95, 0), 'pants': (0x8c5428, 0.95, 0), 'collar': (0x7a4720, 0.95, 0), 'shoe': (0x2a2420, 0.7, 0), 'cap': (0x3c4a5d, 0.95, 0)},
          extras=[lambda bm, H, r, J: knit_cap(bm, H, r), tie_cord]),
+    # --- monsters and spirits wear the same body too
+    dict(name='japgwi', skin=0x2c2438, brow=0x120d18, eye=0xff6a3a, eye_mat='eye_glow', blush=0x5a2a5a,
+         zone=outfit_zone({'top': 'blight#veins:9b5cff', 'bottom': 'blight#veins:9b5cff', 'shoe': 'blight#veins:9b5cff', 'hands': 'skin', 'neck': 'skin'}),
+         mats={'blight#veins:9b5cff': (0x1a1622, 0.6, 0), 'horn': (0x3b3330, 0.5, 0), 'kelp': (0x2a3320, 0.45, 0)},
+         extras=[horns, kelp_hair]),
+    dict(name='jeongryeong', skin=0xeaf6f2, brow=0x9fc9c2, eye=0x1d5a63, blush=0x9fe0d6,
+         zone=outfit_zone({'top': 'robe#wave:bfeee6', 'bottom': 'robe#wave:bfeee6', 'shoe': 'skin'}),
+         mats={'robe#wave:bfeee6': (0xf6fbf8, 0.7, 0), 'petal': (0xc4142a, 0.55, 0), 'stamen': (0xf2c33a, 0.5, 0)},
+         extras=[camellia_crown]),
 ]
 
 for spec in CAST:
