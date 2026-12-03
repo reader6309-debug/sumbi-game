@@ -12,6 +12,7 @@ async def main():
         pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
         await pg.goto(url)
         await pg.wait_for_function("window.__ready === true", timeout=240000)
+        await pg.wait_for_function("!document.querySelector('#iris') || document.querySelector('#iris').style.background==='transparent'", timeout=240000)
         st = "JSON.stringify({hp: __combat.st.hp, br: Math.round(__combat.st.breath), p:[__player.tx,__player.ty]})"
         print("start", await pg.evaluate(st), flush=True)
         for k in sys.argv[3:]:

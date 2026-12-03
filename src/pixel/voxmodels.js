@@ -265,6 +265,14 @@ export function characterParts(look) {
       head.set(0, 12, 0, 0x5a3a22); head.box(1, 12, 0, 3, 12, 1, 0x3f8a3a); head.set(4, 13, 1, 0x56a84a);
       for (let x = -6; x <= 5; x += 2) head.set(x, 6, 5, 0xf6a040);
     }
+    if (look.head === 'smoke') { // 검은 숨 머리: smoke flickering up into ragged spikes with violet tips
+      for (let x = -5; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+        const h = 1 + Math.floor(Math.abs(Math.sin(x * 2.1 + z * 1.3)) * 3.2 + (z < 0 ? 1 : 0));
+        for (let y = 10; y < 10 + h; y++) head.set(x, y, z, y === 10 + h - 1 && h > 2 ? 0x6a2e8a : 0x120c18);
+      }
+      head.box(-5, 6, 4, 4, 7, 5, 0x120c18); head.set(-4, 5, 5, 0x120c18); head.set(3, 5, 5, 0x120c18); head.set(0, 5, 5, 0x120c18);
+      for (let y = 1; y < 8; y += 2) { head.set(-6, y, -2 + (y % 3), 0x3a1e4a); head.set(5, y, 1 - (y % 3), 0x3a1e4a); } // cracks on the temples
+    }
     if (look.head === 'scarf') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.box(-1, 3, -6, 0, 5, -5, 0xe6dfd0); }
   }
   // face (z = 5 plane in front of the skin)
@@ -280,6 +288,7 @@ export function characterParts(look) {
     if (pat === 'stripe' && (y === 3)) return pc;                                           // 고무옷 stripe
     if (pat === 'wave' && y === Math.round(2.5 + Math.sin((x + z) * 1.3) * 1.2)) return pc;  // 물결
     if (pat === 'flower' && ((x * 3 + y * 5 + z * 7) % 9 === 0)) return y % 2 ? pc : 0x2f6b3c;  // 동백 무늬
+    if (pat === 'crack' && (z === 2 || z === -2) && Math.abs(x + 0.5 - Math.sin(y * 1.9) * 2) < 0.6) return pc;    // 검은 숨 갈라진 틈
     return look.top;
   });
   body.box(-4, 0, -2, 3, 0, 2, dark(look.top, 0.8));
@@ -294,9 +303,25 @@ export function characterParts(look) {
     if (a === 'bitchang') { acc.box(4, 0, 1, 4, 3, 1, 0xb8bcc4); acc.set(4, 4, 1, 0x5a4030); }
     if (a === 'pack') { acc.box(-3, 1, -5, 2, 6, -3, 0x8a3c2c); acc.box(-3, 5, -5, 2, 6, -5, 0xb05a40); }
     if (a === 'gyul') { acc.box(2, 3, 3, 3, 4, 3, 0xf28a1a); acc.set(3, 5, 3, 0x3f8a3a); }
+    if (a === 'tatters') { // 해진 검은 망토: back panel with ragged strips hanging below the hem
+      const cc = look.cape ?? 0x120c18;
+      acc.box(-5, 1, -3, 4, 7, -3, cc); acc.box(-5, 6, -2, -5, 7, 2, cc); acc.box(4, 6, -2, 4, 7, 2, cc);
+      for (let x = -5; x <= 4; x++) { const d = 2 + Math.floor(Math.abs(Math.sin(x * 2.3)) * 4); acc.box(x, 1 - d, -3, x, 0, -3, x % 2 ? cc : 0x2a1a3a); }
+    }
+    if (a === 'geojeok') { // 거적 (straw mat) thrown over the shoulders
+      acc.box(-6, -1, -4, 5, 8, -3, (x, y) => (y % 2 ? 0x4a3a22 : 0x3a2c1a)); acc.box(-6, 6, -3, -5, 8, 3, 0x3a2c1a); acc.box(4, 6, -3, 5, 8, 3, 0x3a2c1a);
+      for (let x = -6; x <= 5; x += 2) acc.box(x, -3, -4, x, -2, -4, 0x2a2014);
+    }
   }
   parts.acc = acc;
   const headAcc = new Vox();
+  for (const a of look.acc ?? []) {
+    if (a === 'horns') for (const sgn of [-1, 1]) for (let i = 0; i < 6; i++) headAcc.set(Math.round(sgn * (3.5 + i * 0.7)) - (sgn < 0 ? 1 : 0), 9 + i, Math.round(-i * 0.3), i > 3 ? 0x5a2e7a : 0x1a1024);
+    if (a === 'jar') { // a cracked black 항아리 over the whole head
+      headAcc.ball(-0.5, 4.5, 0, 6.6, 6.2, 6.2, (x, y, z) => (y > 9.5 ? 0x2a1c18 : Math.abs(Math.sin(x * 1.7 + y * 0.9)) < 0.08 ? 0x8a3aaa : (x + y + z) % 5 === 0 ? 0x2a2026 : 0x18121a));
+      headAcc.box(-3, 11, -2, 2, 11, 2, 0x0c080e);
+    }
+  }
   for (const a of look.acc ?? []) if (a === 'camellia') { headAcc.box(-6, 6, 2, -5, 7, 3, 0xd8203a); headAcc.set(-6, 8, 2, 0xff6a7a); headAcc.set(-7, 6, 3, 0x2f6b3c); }
   parts.headAcc = headAcc;
   const handAcc = new Vox();

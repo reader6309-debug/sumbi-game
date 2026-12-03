@@ -131,38 +131,64 @@ export function createCombat(ctx) {
   const canSwim = (t) => st.skills.includes('heom') && (t === T.SHALLOW || t === T.SEA);
 
   // ---------------------------------------------------------------- 검은 숨 잡귀
-  // same base body as everyone; smoke-black clothes, cracked violet glow, burning eyes
-  const JLOOK = { skin: 0x2a2230, hair: 0x120e18, top: 0x1a1422, bottom: 0x140f1c, shoe: 0x0c0a12, accent: 0x5a2e7a, head: 'hood', acc: [], glowEyes: 0x2a2230 };
+  // Same base body as every 해녀 and 삼춘 — only clothes, accessories, colours and pattern differ (Henry's rule).
+  // Three kinds, each with one readable, telegraphed attack:
+  //  잡귀       ragged cape + black-breath horns · crouches, then lunges in a straight line
+  //  항아리 잡귀 a cracked black jar over the head · keeps its distance and spits slow black-breath orbs
+  //  거적 덩치   a straw mat over big shoulders · raises its arms (red circle on the ground), then slams
+  const BASE = { skin: 0x2a2230, hair: 0x120e18, top: 0x1a1422, bottom: 0x140f1c, shoe: 0x0c0a12, accent: 0x3a1e4a, head: 'smoke', hair: 0x120c18, glowEyes: 0x2a2230, pat: 'crack', pc: 0x7a3aaa };
+  const KINDS = {
+    grunt: { name: '잡귀', look: { ...BASE, acc: ['tatters', 'horns'] }, hp: 3, scale: 1.22, speed: 2.0, eyeZ: 6.05 },
+    jar: { name: '항아리 잡귀', look: { ...BASE, head: 'bald', acc: ['jar', 'tatters'], cape: 0x1e1410 }, hp: 2, scale: 1.18, speed: 1.6, eyeZ: 6.75 },
+    brute: { name: '거적 덩치', look: { ...BASE, top: 0x221a1e, acc: ['geojeok', 'horns'], pc: 0x9a3a5a }, hp: 6, scale: 1.75, speed: 1.15, eyeZ: 6.05 },
+  };
   const enemies = [];
-  function makeEnemy(x, y) {
-    const model = VM.buildCharacter(JLOOK);
+  const warnMat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a5a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  function makeEnemy(x, y, kind = 'grunt') {
+    const K = KINDS[kind];
+    const model = VM.buildCharacter(K.look);
     const mat = voxMat.clone(); mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0;
     model.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = true; } });
-    model.scale.setScalar(1.22);
+    model.scale.setScalar(K.scale);
     const rig = model.userData.rig;
-    // burning eyes: emissive quads on the face
     const S = 1 / 16, eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff6a8a).multiplyScalar(3.2) });
-    for (const ex of [-2, 2]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(S * 1.6, S * 2.2), eyeMat); e.position.set(ex * S, 3.5 * S, 6.05 * S); rig.headG.add(e); }
+    for (const ex of [-2, 2]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(S * 1.6, S * (kind === 'jar' ? 1.2 : 2.2)), eyeMat); e.position.set(ex * S, 3.5 * S, K.eyeZ * S); rig.headG.add(e); }
     const g = new THREE.Group(); g.add(model);
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a0a2a, transparent: true, opacity: 0.35, depthWrite: false }));
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.34 * K.scale / 1.22, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x1a0a2a, transparent: true, opacity: 0.35, depthWrite: false }));
     blob.position.y = 0.02; g.add(blob);
-    scene.add(g);
-    const e = { g, model, mat, rig, x, y, hp: 3, vx: 0, vy: 0, kb: new THREE.Vector2(), stun: 0, flash: 0, yaw: 0, wander: new THREE.Vector2(), wt: 0, dying: 0, smokeT: 0, home: new THREE.Vector2(x, y), t0: Math.random() * 10 };
+    // telegraphs: a lane for the lunge, a circle for the slam
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3).translate(0, 1.5, 0).rotateX(-Math.PI / 2), warnMat()); lane.position.y = 0.04;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.7, 32).rotateX(-Math.PI / 2), warnMat()); ring.position.y = 0.04;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32).rotateX(-Math.PI / 2), warnMat()); disc.position.y = 0.03;
+    scene.add(g, lane, ring, disc);
+    const e = { kind, K, g, model, mat, rig, eyeMat, lane, ring, disc, x, y, hp: K.hp, kb: new THREE.Vector2(), stun: 0, flash: 0, yaw: 0, wander: new THREE.Vector2(), wt: 0, dying: 0, smokeT: 0,
+      home: new THREE.Vector2(x, y), t0: Math.random() * 10, mode: 'move', mt: 0, cd: rnd(0.8, 2), aim: new THREE.Vector2() };
     enemies.push(e);
     return e;
   }
+  const orbs = [];
+  function spitOrb(e, dir) {
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.15, 0), glowMat(0x9a4ad8, 2.4)); m.material.transparent = false;
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0x0a0610 })); m.add(core);
+    m.position.set(e.x + dir.x * 0.5, surf(e.x, e.y) + 0.95, e.y + dir.y * 0.5); scene.add(m);
+    orbs.push({ m, v: dir.clone().multiplyScalar(3.6), d: 0 });
+  }
   function spawnEnemies() {
     if (!ctx.enemySpots) return;
-    for (const [x, y] of ctx.enemySpots) makeEnemy(x + 0.5, y + 0.5);
+    const kinds = ['grunt', 'jar', 'grunt', 'brute', 'grunt', 'jar', 'brute'];
+    ctx.enemySpots.forEach(([x, y], i) => makeEnemy(x + 0.5, y + 0.5, kinds[i % kinds.length]));
   }
   spawnEnemies();
+  if (ctx.params.get('foe')) ctx.params.get('foe').split(',').forEach((k, i) => makeEnemy(player.tx + 0.5 + (i - 1) * 2.2, player.ty - 2.5, k)); // test staging
   let respawnT = 0;
 
   function hurtEnemy(e, dmg, from, kb = 0.9) {
     if (e.dying) return;
-    e.hp -= dmg; e.flash = 0.18; e.stun = 0.35;
+    e.hp -= dmg; e.flash = 0.18;
+    const heavy = e.kind === 'brute';
+    if (!heavy || e.mode === 'recover') { e.stun = 0.35; if (e.mode === 'wind') { e.mode = 'move'; e.cd = 1.2; } } // interrupting a wind-up
     const d = new THREE.Vector2(e.x - from.x, e.y - from.y).normalize();
-    e.kb.copy(d).multiplyScalar(kb * 6);
+    e.kb.copy(d).multiplyScalar(kb * (heavy ? 1.5 : 6));
     for (let i = 0; i < 6; i++) spark(new THREE.Vector3(e.x, surf(e.x, e.y) + 0.7, e.y), { mat: smokeMats[i % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1)), life: 0.5, size: 0.08, grow: 1.5 });
     ctx.shake(0.12);
     if (e.hp <= 0) { e.dying = 0.001; }
@@ -353,11 +379,11 @@ export function createCombat(ctx) {
       const c = ((t + v.ph * 1.1) % 3.4); // 0–1.7 calm, 1.7–2.6 bubbling (warning), 2.6–3.4 erupting
       const warn = c > 1.7 && c < 2.6, erupt = c >= 2.6;
       v.crack.material.color.setHex(warn ? 0x6a2a8a : erupt ? 0x8a3aaa : 0x140c1c);
-      v.col.material.opacity = erupt ? 0.75 * Math.sin(((c - 2.6) / 0.8) * Math.PI) : 0;
+      v.col.material.opacity = erupt ? 0.3 * Math.sin(((c - 2.6) / 0.8) * Math.PI) : 0;
       v.col.scale.y = erupt ? 0.4 + Math.sin(((c - 2.6) / 0.8) * Math.PI) * 0.8 : 0.01;
       v.col.position.y = surf(v.x, v.y) + 0.85 * v.col.scale.y;
       if (warn && Math.random() < dt * 14) spark(new THREE.Vector3(v.x + rnd(-0.15, 0.15), surf(v.x, v.y) + 0.05, v.y + rnd(-0.15, 0.15)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(0, rnd(0.4, 1), 0), life: 0.6, size: 0.06, grow: 1.2 });
-      if (erupt && Math.random() < dt * 30) spark(new THREE.Vector3(v.x + rnd(-0.2, 0.2), surf(v.x, v.y) + rnd(0.2, 1.4), v.y + rnd(-0.2, 0.2)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.3, 0.3), rnd(1.5, 3), rnd(-0.3, 0.3)), life: 0.7, size: 0.1, grow: 2 });
+      if (erupt) for (let q = 0; q < 2; q++) if (Math.random() < dt * 45) spark(new THREE.Vector3(v.x + rnd(-0.15, 0.15), surf(v.x, v.y) + rnd(0.05, 0.5), v.y + rnd(-0.15, 0.15)), { mat: Math.random() < 0.2 ? glowMat(0x9a4ad8, 1.8) : smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.35, 0.35), rnd(2.2, 3.6), rnd(-0.35, 0.35)), life: 0.65, size: rnd(0.08, 0.14), grow: 2.4 });
       if (erupt && Math.hypot(p.x - v.x, p.y - v.y) < 0.6) hurtPlayer(1);
     }
     boulderT -= dt;
@@ -465,40 +491,100 @@ export function createCombat(ctx) {
       if (e.dying) {
         e.dying += dt;
         const k = Math.min(1, e.dying / 0.55);
-        e.model.scale.setScalar(1.22 * (1 - k * 0.8)); e.model.position.y = k * 0.5; e.mat.emissiveIntensity = 0.6 * (1 - k);
+        e.model.scale.setScalar(e.K.scale * (1 - k * 0.8)); e.model.position.y = k * 0.5; e.mat.emissiveIntensity = 0.6 * (1 - k);
         if (Math.random() < dt * 60) spark(new THREE.Vector3(e.x + rnd(-0.3, 0.3), surf(e.x, e.y) + rnd(0.2, 1.0), e.y + rnd(-0.3, 0.3)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.8, 2.0), rnd(-0.4, 0.4)), life: 1.0, size: 0.1, grow: 2.5 });
-        if (k >= 1) { scene.remove(e.g); enemies.splice(i, 1); dropShard(e.x, e.y); }
+        e.lane.material.opacity = e.ring.material.opacity = e.disc.material.opacity = 0;
+        if (k >= 1) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); dropShard(e.x, e.y); }
         continue;
       }
       e.flash = Math.max(0, e.flash - dt); e.mat.emissiveIntensity = e.flash > 0 ? 1.6 : 0;
-      e.stun = Math.max(0, e.stun - dt);
-      const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy);
-      let mx = 0, my = 0, spd = 0;
-      if (!e.stun && !st.dead) {
-        if (d < 6 && !(dive > 0)) { mx = dx / d; my = dy / d; spd = d < 1.4 ? 2.6 : 2.0; }
-        else {
+      e.stun = Math.max(0, e.stun - dt); e.cd = Math.max(0, e.cd - dt);
+      const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 0.001;
+      const toP = new THREE.Vector2(dx / d, dy / d);
+      let mx = 0, my = 0, spd = 0, face = null;
+      const aggro = d < 6.5 && !(dive > 0) && !st.dead;
+      e.mt += dt;
+      if (e.stun > 0) e.mode = e.mode === 'dash' ? 'recover' : e.mode;
+      else if (e.mode === 'move') {
+        if (aggro) {
+          face = toP;
+          if (e.kind === 'grunt') { mx = toP.x; my = toP.y; spd = e.K.speed; if (d < 2.8 && e.cd <= 0) { e.mode = 'wind'; e.mt = 0; e.aim.copy(toP); } }
+          if (e.kind === 'jar') { const want = d < 3.3 ? -1 : d > 4.8 ? 1 : 0; mx = toP.x * want + -toP.y * 0.5; my = toP.y * want + toP.x * 0.5; spd = e.K.speed * (want === 0 ? 0.6 : 1); if (e.cd <= 0 && d < 7) { e.mode = 'wind'; e.mt = 0; } }
+          if (e.kind === 'brute') { mx = toP.x; my = toP.y; spd = e.K.speed; if (d < 1.9 && e.cd <= 0) { e.mode = 'wind'; e.mt = 0; } }
+        } else {
           e.wt -= dt;
-          if (e.wt <= 0) { e.wt = rnd(1.5, 3.5); const a = rnd(0, Math.PI * 2); e.wander.set(Math.cos(a), Math.sin(a)); if (Math.hypot(e.x - e.home.x, e.y - e.home.y) > 4) e.wander.set(e.home.x - e.x, e.home.y - e.y).normalize(); if (Math.random() < 0.35) e.wander.set(0, 0); }
+          if (e.wt <= 0) { e.wt = rnd(1.5, 3.5); const an = rnd(0, Math.PI * 2); e.wander.set(Math.cos(an), Math.sin(an)); if (Math.hypot(e.x - e.home.x, e.y - e.home.y) > 4) e.wander.set(e.home.x - e.x, e.home.y - e.y).normalize(); if (Math.random() < 0.35) e.wander.set(0, 0); }
           mx = e.wander.x; my = e.wander.y; spd = 0.8;
         }
+      } else if (e.mode === 'wind') {
+        const T0 = e.kind === 'grunt' ? 0.5 : e.kind === 'jar' ? 0.6 : 0.9;
+        face = e.kind === 'grunt' ? e.aim : toP;
+        if (e.kind === 'grunt' && e.mt < T0 * 0.6) e.aim.copy(toP); // locks its aim shortly before it goes
+        if (e.mt >= T0) {
+          if (e.kind === 'grunt') { e.mode = 'dash'; e.mt = 0; }
+          if (e.kind === 'jar') { spitOrb(e, toP); e.mode = 'recover'; e.mt = 0; }
+          if (e.kind === 'brute') {
+            e.mode = 'recover'; e.mt = 0; ctx.shake(0.3);
+            for (let k = 0; k < 26; k++) { const an = (k / 26) * Math.PI * 2; spark(new THREE.Vector3(e.x + Math.cos(an) * 0.4, surf(e.x, e.y) + 0.1, e.y + Math.sin(an) * 0.4), { mat: k % 2 ? smokeMats[1] : dustMats[0], v: new THREE.Vector3(Math.cos(an) * 4, rnd(0.3, 1), Math.sin(an) * 4), life: 0.45, size: 0.1, grow: 1.5 }); }
+            if (d < 1.7 && !glide) hurtPlayer(2);
+          }
+        }
+      } else if (e.mode === 'dash') {
+        mx = e.aim.x; my = e.aim.y; spd = 8.5; face = e.aim;
+        if (Math.random() < dt * 40) spark(new THREE.Vector3(e.x, surf(e.x, e.y) + 0.5, e.y), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(0, rnd(0.2, 0.6), 0), life: 0.5, size: 0.09, grow: 2 });
+        if (d < 0.7 && !glide) hurtPlayer(1);
+        if (e.mt > 0.33) { e.mode = 'recover'; e.mt = 0; }
+      } else if (e.mode === 'recover') {
+        if (e.mt > (e.kind === 'brute' ? 1.0 : e.kind === 'jar' ? 0.4 : 0.7)) { e.mode = 'move'; e.mt = 0; e.cd = e.kind === 'jar' ? rnd(1.8, 2.8) : rnd(1.2, 2.2); }
       }
-      let vx = mx * spd + e.kb.x, vy = my * spd + e.kb.y;
+      // telegraph visuals
+      const wind = e.mode === 'wind' ? Math.min(1, e.mt / (e.kind === 'grunt' ? 0.5 : e.kind === 'jar' ? 0.6 : 0.9)) : 0;
+      e.lane.material.opacity = e.kind === 'grunt' && e.mode === 'wind' ? 0.25 + 0.45 * wind : 0;
+      e.lane.position.set(e.x, surf(e.x, e.y) + 0.04, e.y); e.lane.rotation.y = Math.atan2(e.aim.x, e.aim.y) + Math.PI;
+      e.ring.material.opacity = e.kind === 'brute' && e.mode === 'wind' ? 0.8 : 0;
+      e.disc.material.opacity = e.kind === 'brute' && e.mode === 'wind' ? 0.12 + 0.25 * wind : 0;
+      e.disc.scale.setScalar(Math.max(0.01, wind));
+      for (const m of [e.ring, e.disc]) m.position.set(e.x, surf(e.x, e.y) + 0.04, e.y);
+      e.eyeMat.color.setRGB(1, 0.42, 0.54).multiplyScalar(3.2 + wind * 4);
+
+      const kbScale = e.kind === 'brute' ? 0.4 : 1;
+      let vx = mx * spd + e.kb.x * kbScale, vy = my * spd + e.kb.y * kbScale;
       e.kb.multiplyScalar(Math.max(0, 1 - dt * 9));
       const cx = Math.floor(e.x), cy = Math.floor(e.y);
       const nx = e.x + vx * dt, ny = e.y + vy * dt;
       const okx = tileFree(Math.floor(nx + Math.sign(vx) * 0.25), cy, cx, cy), oky = tileFree(cx, Math.floor(ny + Math.sign(vy) * 0.25), cx, cy);
-      if (okx) e.x = nx; else e.wt = 0;
-      if (oky) e.y = ny; else e.wt = 0;
+      if (okx) e.x = nx; else { e.wt = 0; if (e.mode === 'dash') { e.mode = 'recover'; e.mt = 0; e.stun = 0.5; } }
+      if (oky) e.y = ny; else { e.wt = 0; if (e.mode === 'dash') { e.mode = 'recover'; e.mt = 0; e.stun = 0.5; } }
       const moving = Math.hypot(vx, vy) > 0.2;
-      if (moving && spd > 0) { const want = Math.atan2(mx, my); let dd = ((want - e.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; e.yaw += dd * Math.min(1, dt * 10); }
+      const fv = face ?? (moving ? new THREE.Vector2(mx, my) : null);
+      if (fv && fv.lengthSq() > 0.01) { const want = Math.atan2(fv.x, fv.y); const dd = ((want - e.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI; e.yaw += dd * Math.min(1, dt * 10); }
       e.model.rotation.y = e.yaw;
       e.g.position.set(e.x, surf(e.x, e.y), e.y);
-      e.model.position.y = Math.sin(t * 3 + e.t0) * 0.05 + 0.06; // hovers a little
       VM.animateVox(e.rig, dt, t, moving, spd > 1.5);
-      e.rig.arms[0].rotation.x = e.rig.arms[1].rotation.x = d < 1.6 ? -1.3 + Math.sin(t * 10) * 0.3 : e.rig.arms[0].rotation.x;
+      // poses
+      const R = e.rig;
+      e.model.position.y = Math.sin(t * 3 + e.t0) * 0.05 + 0.06;
+      e.model.scale.set(e.K.scale, e.K.scale * (e.mode === 'wind' && e.kind !== 'brute' ? 1 - 0.14 * wind : 1), e.K.scale);
+      R.pivot.rotation.x = e.mode === 'wind' && e.kind === 'grunt' ? 0.35 * wind : e.mode === 'dash' ? 0.5 : 0;
+      if (e.kind === 'brute' && e.mode === 'wind') { R.arms[0].rotation.x = R.arms[1].rotation.x = -3.0 * wind; }
+      else if (e.kind === 'brute' && e.mode === 'recover') { R.arms[0].rotation.x = R.arms[1].rotation.x = -0.6; R.pivot.rotation.x = 0.25; }
+      else if (e.kind === 'jar' && e.mode === 'wind') { R.headG.rotation.z = Math.sin(t * 40) * 0.12 * wind; R.headG.rotation.x = -0.3 * wind; }
+      else if (e.mode === 'dash') { R.arms[0].rotation.x = R.arms[1].rotation.x = 1.4; }
+      else { R.headG.rotation.z = 0; if (d < 1.6 && e.kind === 'grunt') R.arms[0].rotation.x = R.arms[1].rotation.x = -1.3 + Math.sin(t * 10) * 0.3; }
       e.smokeT -= dt;
-      if (e.smokeT <= 0) { e.smokeT = 0.09; spark(new THREE.Vector3(e.x + rnd(-0.25, 0.25), surf(e.x, e.y) + rnd(0.1, 0.9), e.y + rnd(-0.25, 0.25)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.15, 0.15), rnd(0.3, 0.8), rnd(-0.15, 0.15)), life: 0.9, size: 0.06, grow: 2 }); }
-      if (d < 0.72 && !glide) hurtPlayer(1, e);
+      if (e.smokeT <= 0) { e.smokeT = 0.09; spark(new THREE.Vector3(e.x + rnd(-0.25, 0.25), surf(e.x, e.y) + rnd(0.1, 0.9) * e.K.scale, e.y + rnd(-0.25, 0.25)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.15, 0.15), rnd(0.3, 0.8), rnd(-0.15, 0.15)), life: 0.9, size: 0.06, grow: 2 }); }
+    }
+    // black-breath orbs from the jar ones: slow, can be cut with the 빗창
+    for (let i = orbs.length - 1; i >= 0; i--) {
+      const o = orbs[i]; o.d += o.v.length() * dt;
+      o.m.position.x += o.v.x * dt; o.m.position.z += o.v.y * dt; o.m.rotation.y += dt * 5;
+      const ox = o.m.position.x, oz = o.m.position.z;
+      o.m.position.y = surf(ox, oz) + 0.85;
+      if (Math.random() < dt * 30) spark(o.m.position.clone(), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2)), life: 0.5, size: 0.07, grow: 1.5 });
+      let gone = o.d > 8 || (!tileFree(Math.floor(ox), Math.floor(oz)) && !WATER(map.at(Math.floor(ox), Math.floor(oz))));
+      if (!gone && Math.hypot(ox - p.x, oz - p.y) < 0.5) { hurtPlayer(1); gone = true; }
+      if (!gone && swing > 0.1 && Math.hypot(ox - (p.x + facing().x * 0.9), oz - (p.y + facing().y * 0.9)) < 0.7) gone = true; // cut it
+      if (gone) { for (let k = 0; k < 10; k++) spark(o.m.position.clone(), { mat: smokeMats[k % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.3, 1.5), rnd(-1.5, 1.5)), life: 0.5, size: 0.08, grow: 1.5 }); scene.remove(o.m); orbs.splice(i, 1); }
     }
     // respawn a few when the field has been cleared for a while
     if (ctx.enemySpots && enemies.length < ctx.enemySpots.length) {
@@ -506,7 +592,7 @@ export function createCombat(ctx) {
       if (respawnT > 40) {
         respawnT = 0;
         const free = ctx.enemySpots.filter(([x, y]) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > 10 && !enemies.some((e) => Math.hypot(e.home.x - x - 0.5, e.home.y - y - 0.5) < 1));
-        if (free.length) { const [x, y] = free[Math.floor(Math.random() * free.length)]; makeEnemy(x + 0.5, y + 0.5); }
+        if (free.length) { const [x, y] = free[Math.floor(Math.random() * free.length)]; makeEnemy(x + 0.5, y + 0.5, ['grunt', 'jar', 'brute'][Math.floor(Math.random() * 3)]); }
       }
     }
     // shards: bob and get picked up
