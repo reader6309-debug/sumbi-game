@@ -15,6 +15,7 @@ import { buildCharacter, animateVox } from './voxmodels.js';
 import { createCombat } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
+import { createMapUI } from './mapui.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -199,6 +200,8 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
+const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
 
 // ---------------- time
@@ -216,6 +219,8 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
+  if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
   if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
   if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
   if (e.code === 'KeyV' && !dq && !e.repeat) closet.open('closet');
@@ -267,8 +272,8 @@ function act() {
   if (sundeok && Math.abs(fx - sundeok.gate.x) <= 1 && fy === sundeok.gate.y) {
     say('정낭', [['정주석 구멍에 나무 세 개가 모두 걸쳐져 있다.', ''], ['정낭 하나면 "곧 돌아옴", 둘이면 "조금 멀리", 셋이면 "멀리 나갔음".', ''], ['할망은 어디까지 간 걸까.', '']]); return;
   }
-  const sg = map.objects.find((o) => o.kind === 'sign');
-  if (sg && Math.floor(sg.x) === fx && Math.floor(sg.y) === fy) { say('', VILLAGE ? [['← 불턱 · 포구     하도 해변 →', ''], ['↓ 당근밭 · 오름       숨비마을 · 구좌읍 하도리', '']] : [[sg.text, '']]); return; }
+  const sg = map.objects.find((o) => o.kind === 'sign' && Math.floor(o.x) === fx && Math.floor(o.y) === fy);
+  if (sg) { say('표지판 · ' + sg.title, sg.lines); return; }
   // horses: mount / dismount
   if (riding) { dismount(); return; }
   const hz = world.horses.find((h) => h.tx === fx && h.ty === fy);
@@ -304,7 +309,7 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 function updatePlayer(dt) {
@@ -417,6 +422,11 @@ function loop() {
   player.update(dt, t);
   combat.update(dt, t);
   cine.update(dt, t);
+  mapui.update(dt);
+  // 오름 전망대: reaching the summit draws the whole area onto the map
+  if (map.fireShrine && !mapui.isFull() && Math.hypot(player.tx - map.fireShrine[0], player.ty - map.fireShrine[1]) < 2.5 && mapui.revealAll(map.fireShrine[0], map.fireShrine[1])) {
+    cine.areaTitle('오름 전망대', '먹물이 번지듯 들녘이 지도에 그려진다 · M 지도', 3.6);
+  }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
@@ -458,5 +468,5 @@ function loop() {
 }
 window.__player = player; window.__combat = combat; window.__cine = cine;
 loop();
-if (!STILL) cine.arrive(VILLAGE ? '숨비마을' : '오름 들녘', VILLAGE ? '구좌읍 하도리 · 할망이 살던 바닷마을' : '억새 들판 · 제주마 목장 · 본향당');
+if (!STILL) cine.arrive(...AREA);
 sessionStorage.removeItem('sumbi');

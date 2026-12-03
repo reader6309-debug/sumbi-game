@@ -473,7 +473,7 @@ export function createCombat(ctx) {
   }
 
   return {
-    st, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
+    st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, skills: st.skills, skillSel: st.sel }),
   };

@@ -66,7 +66,7 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 @keyframes hurt { 0% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 옷장 / 옷방 */
-#closet { position: fixed; right: 18px; top: 90px; width: 300px; padding: 14px 16px 12px; font: 15px 'Galmuri11';
+#closet { position: fixed; left: 18px; top: 150px; width: 300px; padding: 14px 16px 12px; font: 15px 'Galmuri11';
   background: #fbf8ef; border: 4px solid #4a5a78; border-radius: 10px; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #b8c6d8, 0 6px 0 rgba(0,0,0,.25); }
 #closet.shop { border-color: #7a4720; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #e0c8a8, 0 6px 0 rgba(0,0,0,.25); }
 #closet.hide { display: none; }
@@ -114,3 +114,18 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #get::before { margin-bottom: 12px; } #get::after { margin-top: 14px; }
 @keyframes getin { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); letter-spacing: .1em; } to { opacity: 1; transform: translate(-50%, 0); letter-spacing: normal; } }
 @keyframes getout { to { opacity: 0; transform: translate(-50%, -8px); } }
+
+/* ---- 지도 */
+#minimap { position: fixed; right: 18px; top: 92px; width: 168px; height: 168px; cursor: pointer; image-rendering: pixelated; filter: drop-shadow(0 5px 0 rgba(0,0,0,.22)); }
+#bigmap { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(20,60,70,.55), rgba(5,12,16,.85)); }
+#bigmap.hide { display: none; }
+#bigmap .sheet { position: relative; padding: 18px 22px 14px; background: #efe3c6; border-radius: 6px;
+  box-shadow: 0 0 0 3px #b8a27a, 0 0 0 6px rgba(140,240,224,.55), 0 0 40px rgba(120,240,230,.35), 0 18px 40px rgba(0,0,0,.5); }
+#bigmap .hd { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+#bigmap .hd b { font: 700 22px 'Galmuri11'; color: #3a2a1a; letter-spacing: .1em; }
+#bigmap .hd span { font: 12px 'Galmuri9'; color: #8a7458; }
+#bigmap canvas { display: block; width: min(78vw, calc(70vh * 56 / 44)); image-rendering: pixelated; border: 1px solid #c8b28a; }
+#bigmap .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font: 12px 'Galmuri9'; color: #4a3a28; }
+#bigmap .legend i { display: inline-block; width: 16px; height: 16px; line-height: 16px; border-radius: 50%; color: #fff; font: 9px 'Galmuri9'; text-align: center; font-style: normal; margin-right: 4px; vertical-align: middle; }
+#bigmap small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #8a7458; }

@@ -8,6 +8,22 @@ export const WATER = (t) => t <= T.SHALLOW;
 
 export function shoreRow(x) { return Math.round(8 + Math.sin(x * 0.23) * 0.8 + Math.sin(x * 0.07 + 1) * 1.0); }
 
+
+// 표지판: nudged onto the nearest free tile beside the given spot. lines = [[제주어/안내, 풀이], ...]
+function placeSigns(m, list) {
+  const taken = (x, y) => m.objects.some((o) => o.kind !== 'tuft' && o.kind !== 'eoksae' && Math.abs(o.x - x - 0.5) < 0.9 && Math.abs(o.y - y - 0.5) < 0.9);
+  for (const sg of list) {
+    let best = null;
+    for (let r = 0; r <= 3 && !best; r++) for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r && !best; dx++) {
+      const x = sg.x + dx, y = sg.y + dy, t = m.at(x, y);
+      if (WATER(t) || m.walls.has(`${x},${y}`) || taken(x, y) || (t === T.PATH && !sg.onPath)) continue;
+      if (m.height && m.height(x, y) > 0.3 && !sg.onHill) continue;
+      best = [x, y];
+    }
+    if (best) m.objects.push({ kind: 'sign', x: best[0] + 0.5, y: best[1] + 0.5, title: sg.title, lines: sg.lines, icon: sg.icon });
+  }
+}
+
 export function buildMap() {
   const g = new Uint8Array(W * H).fill(T.GRASS);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
@@ -93,7 +109,6 @@ export function buildMap() {
   // 원담: a stone fish-trap arc in the shallows off the beach
   for (let a = 0; a <= 10; a++) { const t = a / 10 * Math.PI; wall(Math.round(43 + Math.cos(t) * 5), Math.round(shoreRow(43) - 1 - Math.sin(t) * 2.5)); }
   for (const [x, dy] of [[12, 0], [15, 1], [24, 0], [29, 1], [5, 1], [18, 2]]) objects.push({ kind: 'rock', x: x + 0.5, y: shoreRow(x) + dy + 0.5 });
-  objects.push({ kind: 'sign', x: 25.4, y: 24.6, text: '숨비마을 · 하도리' });
   // 돌하르방 pair guarding the road into the village, 방사탑 at the village edges
   objects.push({ kind: 'harubang', x: 2.5, y: 20.5, ry: Math.PI / 2 }, { kind: 'harubang', x: 2.5, y: 23.5, ry: Math.PI / 2 });
   objects.push({ kind: 'harubang', x: 53.5, y: 20.5, ry: -Math.PI / 2 }, { kind: 'harubang', x: 53.5, y: 23.5, ry: -Math.PI / 2 });
@@ -111,7 +126,20 @@ export function buildMap() {
   // grass tufts and flowers scattered on open grass
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 13.1 + y * 7.7)) < 0.18) objects.push({ kind: 'tuft', x: x + 0.2 + Math.abs(r(x + y)) * 0.6, y: y + 0.3 + Math.abs(r(x * y + 1)) * 0.5 });
 
-  return { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down' }] };
+  const M = { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down', label: '오름 들녘' }] };
+  const ps2 = shoreRow(6), bs2 = shoreRow(20);
+  placeSigns(M, [
+    { x: 24, y: 24, title: '숨비마을', lines: [['혼저 옵서예, 숨비마을', '어서 오세요, 숨비마을'], ['← 불턱 · 포구      ↑ 갯가      → 갈옷 옷방 · 원담', ''], ['↓ 당근밭 · 오름 들녘', '']] },
+    { x: 17, y: bs2 + 2, title: '불턱', lines: [['불턱: 해녀덜이 물질 전후에 불 피왕 몸 녹이던 돌담 쉼터', '불턱: 해녀들이 물질 전후에 불을 피워 몸을 녹이던 돌담 쉼터'], ['이디서 물질 기술도 배우고 마을 소식도 나눴수다.', '여기서 물질 기술도 배우고 마을 소식도 나눴어요.']] },
+    { x: 5, y: ps2 + 2, title: '도대불', lines: [['도대불: 밤바당 나간 배가 돌아올 때 길 밝혀 주던 옛 등대', '도대불: 밤바다에 나간 배가 돌아올 때 길을 밝혀 주던 옛 등대'], ['밤이 되믄 불이 켜지쿠다.', '밤이 되면 불이 켜집니다.']] },
+    { x: 41, y: shoreRow(41) + 1, title: '원담', lines: [['원담: 바당에 돌로 둥글게 쌓은 고기 잡는 담', '원담: 바다에 돌로 둥글게 쌓은 물고기 잡는 담'], ['물 들 때 들어온 고기가 물 빠지믄 담 안에 갇혀마씸.', '밀물에 들어온 물고기가 썰물이면 담 안에 갇혀요.']] },
+    { x: 31, y: 17, onPath: true, title: '폭낭', lines: [['마을 폭낭(팽나무)', ''], ['여름엔 그늘 아래서 쉬고, 마을 일을 의논하던 자리', '']] },
+    { x: 24, y: 30, title: '구좌 당근밭', lines: [['검은 흙 밭에 밭담을 둘렀수다.', '검은 흙 밭에 밭담을 둘렀어요.'], ['바람이 돌 틈으로 빠져나가 담이 안 무너져마씸.', '바람이 돌 틈으로 빠져나가서 담이 무너지지 않아요.']] },
+    { x: 2, y: 22, onPath: true, title: '← 종달리', lines: [['← 종달리 · 지미봉', ''], ['(아직 갈 수 없는 길)', '']] },
+    { x: 53, y: 22, onPath: true, title: '하도 해변 →', lines: [['하도 해변 · 철새도래지 →', ''], ['(아직 갈 수 없는 길)', '']] },
+    { x: 28, y: 41, title: '↓ 오름 들녘', lines: [['↓ 오름 들녘', '억새 들판 · 제주마 목장 · 본향당']] },
+  ]);
+  return M;
 }
 
 // ---------------------------------------------------------------- 오름 지대 (south of the village)
@@ -214,11 +242,17 @@ export function buildOreumMap() {
     if (trailPts.every((p) => Math.hypot(p.x - x - 0.5, p.y - y - 0.5) > 1.8)) objects.push({ kind: 'eoksae', x, y, onHill: true });
   }
   for (const [x, y] of [[22, 6], [30, 4], [45, 34], [24, 38], [50, 8]]) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
-  objects.push({ kind: 'sign', x: 28.4, y: 13.6, text: '↑ 숨비마을  ← 본향당 · 목장  → 오름' });
 
   const trailSet = new Set(trail.map((p) => p.key));
-  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, fireShrine,
+  const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, fireShrine,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
-    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up' }] };
+    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' }] };
+  placeSigns(M, [
+    { x: 28, y: 13, title: '갈림길', lines: [['↑ 숨비마을    ← 본향당 · 제주마 목장    → 오름 탐방로', '']] },
+    { x: 10, y: 22, title: '제주마 목장', lines: [['제주마 목장', ''], ['제주마는 천연기념물이우다. 놀래키지 맙서.', '제주마는 천연기념물이에요. 놀라게 하지 마세요.'], ['E로 말에 오를 수 있다.', '']] },
+    { x: 11, y: 10, title: '본향당', lines: [['본향당: 마을을 지키는 본향신을 모신 당', ''], ['신목에 물색 천을 걸고 무사를 빌었수다. 조용히 들어갑서.', '신목에 물색 천을 걸고 무사를 빌었어요. 조용히 들어가세요.']] },
+    { x: trail[0].x - 1, y: trail[0].y - 1, title: '오름 탐방로', lines: [['오름 탐방로 · 정상 전망대까지', ''], ['송이(붉은 화산석)는 밟으면 부서지니 길로만 다닙서.', '송이는 밟으면 부서지니 길로만 다니세요.'], ['길에 검은 숨이 새어 나오는 구멍이 있수다. 조심!', '길에 검은 숨이 새어 나오는 구멍이 있어요. 조심!']] },
+  ]);
+  return M;
 }
