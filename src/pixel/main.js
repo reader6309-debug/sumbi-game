@@ -693,7 +693,7 @@ function storyGoal() {
   if (INTRO) return introGoal();
   if (ENDING || TITLE) return null;
   const done = shrines.save() ?? {}, skills = combat.st.skills, B = saved.bossDone;
-  const exitTo = (to, label, todo) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label, todo } : { x: (e.x0 + e.x1) / 2 + 0.5, y: e.y + 0.5, label, todo }; };
+  const exitTo = (to, label, todo) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label, todo } : { x: (e.x0 + e.x1) / 2 + 0.5, y: (e.y === 0 ? 2 : e.y - 2) + 0.5, label, todo, edge: true }; }; // edge exits: mark a little inside so the beacon is on screen
   const site = (id, label, todo) => { const s = shrineSites(MAPNAME).find((x) => x.id === id); return s && !done[id] ? { x: s.altar[0] + 0.5, y: s.altar[1] + 0.5, label, todo } : null; };
   if (VILLAGE) {
     if (!sumTaken) return { x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' };
@@ -742,7 +742,11 @@ function updateQuest(t) {
     const fresh = !questKey.startsWith(`${g.label}|`);
     questKey = key;
     questEl.innerHTML = `<small>다음 할 일</small><b>${g.todo ?? g.label}</b><span><i>${arrow}</i>${g.label} · ${d < 2 ? '바로 여기' : `${d}걸음`}</span>`;
-    if (fresh) { questEl.classList.remove('pop'); void questEl.offsetWidth; questEl.classList.add('pop'); }
+    if (fresh) {
+      questEl.classList.remove('pop'); void questEl.offsetWidth; questEl.classList.add('pop');
+      if (!INTRO && updateQuest.seen) { sfx('chime'); toast(`다음 목적지 · ${g.label}`, `${g.todo ?? ''} · 미니맵 ★과 빛기둥을 따라가자`); }
+      updateQuest.seen = true;
+    }
   }
   const { beam, gem, ring } = beacon.userData;
   const h = map.surface ? map.surface(g.x, g.y) : 0;
