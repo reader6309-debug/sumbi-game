@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
+  base: process.env.PAGES ? '/sumbi-game/' : '/',
   build: {
     chunkSizeWarningLimit: 2000,
     target: 'esnext',

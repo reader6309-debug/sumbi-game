@@ -193,7 +193,7 @@ composer.addPass(new OutputPass());
 // ---------- load cave + dress the set ----------
 const fpsEl = document.getElementById('fps');
 let dust;
-new GLTFLoader().load('/models/cave_skylight.glb', (gltf) => {
+new GLTFLoader().load(import.meta.env.BASE_URL + 'models/cave_skylight.glb', (gltf) => {
   const cave = gltf.scene;
   cave.traverse((o) => {
     if (o.isMesh) {

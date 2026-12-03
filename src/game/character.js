@@ -8,7 +8,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 const cache = {};
 export async function loadCharacterAssets(names) {
   const loader = new GLTFLoader();
-  await Promise.all(names.map((n) => new Promise((res, rej) => loader.load(`/models/char_${n}.glb`, (g) => { cache[n] = g; res(); }, undefined, rej))));
+  await Promise.all(names.map((n) => new Promise((res, rej) => loader.load(`${import.meta.env.BASE_URL}models/char_${n}.glb`, (g) => { cache[n] = g; res(); }, undefined, rej))));
 }
 
 // Every character shares one body; outfits differ by material. A material named
