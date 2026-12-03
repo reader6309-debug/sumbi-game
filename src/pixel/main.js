@@ -369,7 +369,10 @@ addEventListener('keydown', (ev) => {
   if (TITLE) return;
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
-  if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && !dex.isOpen() && growthSel < 0) { settings.open(); return; }
+  // Esc / P only opens settings when nothing else is on screen; otherwise it closes that thing first
+  const overlay = dq || closet.isOpen() || mapui.isOpen() || dex.isOpen() || growthSel >= 0 || economy.isOpen() || choiceCb || economy.fishing();
+  if ((ev.code === 'Escape' || ev.code === 'KeyP') && !overlay) { settings.open(); return; }
+  if (ev.code === 'Escape' && economy.fishing() && !economy.isOpen()) { economy.stopFish(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
   if (ev.metaKey || ev.ctrlKey) return; // shortcuts (⌘-Shift-4 …) are not game input
   keys[e.code] = true;
@@ -427,7 +430,8 @@ function choose(q, opts, cb) { choiceOpts = opts; choiceSel = 0; choiceCb = cb; 
 function drawChoice(q) { choiceEl.innerHTML = `<p>${q ?? choiceEl.dataset.q}</p>` + choiceOpts.map((o, i) => `<div class="${i === choiceSel ? 'on' : ''}">${i === choiceSel ? '▶' : '　'} ${o}</div>`).join(''); if (q) choiceEl.dataset.q = q; }
 function choiceKey(code) {
   if (code === 'ArrowUp' || code === 'ArrowDown') { choiceSel = (choiceSel + 1) % choiceOpts.length; drawChoice(); return; }
-  if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) { choiceEl.classList.add('hide'); const cb = choiceCb; choiceCb = null; cb(choiceSel); }
+  if (code === 'Escape') choiceSel = choiceOpts.length - 1; // Esc = the last ('no / leave') option
+  if (['KeyE', 'Space', 'Enter', 'KeyZ', 'Escape'].includes(code)) { choiceEl.classList.add('hide'); const cb = choiceCb; choiceCb = null; cb(choiceSel); }
 }
 function memorialVisit() {
   dex.found('places', 'memorial');

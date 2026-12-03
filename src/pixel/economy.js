@@ -279,7 +279,7 @@ export function createEconomy(ctx) {
   }
   return {
     key, isOpen: () => !!panel, close: closePanel, market, eatMenu, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
-    canFish, startFish, reel, fishing: () => fish.on, update, fx, buffs,
+    canFish, startFish, reel, stopFish: () => { if (fish.on) { stopFish(); ctx.toast('낚싯줄을 거뒀다.', ''); } }, fishing: () => fish.on, update, fx, buffs,
     fishSell: () => FISH.map(([name, price]) => ({ id: `fish:${name}`, name, price })),
   };
 }
