@@ -236,6 +236,7 @@ export function createCombat(ctx) {
       if (d < (combo === 2 ? 1.05 : 0.85)) { hurtEnemy(e, combo === 2 ? 2 : 1, p, combo === 2 ? 1.6 : 0.7); any = true; }
     }
     if (TP && smashBoulders(hit)) any = true;
+    if (ctx.bossHit && ctx.bossHit(hit.x, hit.y, combo === 2 ? 2 : 1, 'slash')) any = true;
     // 신성한 존재: 제주마
     if (!any) for (const h of world.horses) {
       if (Math.hypot(h.tx + 0.5 - hit.x, h.ty + 0.5 - hit.y) < 0.9) {
@@ -453,7 +454,7 @@ export function createCombat(ctx) {
       b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 11;
       b.sp -= dt;
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
-      let hit = (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
+      let hit = (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
       if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('신의 가호가 이 생명을 감싸고 있다.', '해칠 수 없다.'); hit = true; }
       if (hit) {
@@ -612,6 +613,8 @@ export function createCombat(ctx) {
   }
 
   return {
+    fx: (p, n, kind) => { for (let i = 0; i < n; i++) spark(p.clone(), { mat: kind === 'holy' ? holyMat : kind === 'gold' ? emberMats[2] : smokeMats[i % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.4, 2.2), rnd(-1.5, 1.5)), life: kind === 'smoke' ? 0.8 : 0.6, size: kind === 'smoke' ? 0.1 : 0.05, grow: kind === 'smoke' ? 2 : 0 }); },
+    hurt: (n) => hurtPlayer(n), spawn: (x, y, k) => makeEnemy(x, y, k),
     st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, skills: st.skills, skillSel: st.sel }),

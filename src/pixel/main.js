@@ -18,6 +18,7 @@ import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
 import { createShrines, shrineSites } from './shrines.js';
 import { buildCaveMap, buildCaveWorld } from './cave.js';
+import { createBoss } from './boss.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -198,6 +199,7 @@ const combat = createCombat({
   enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
+  bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
   busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0,
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
@@ -232,6 +234,44 @@ function growthKey(code) {
     combat.grow(growthSel === 0 ? 'hp' : 'breath'); growthEl.classList.add('hide');
     toast(growthSel === 0 ? '전복 껍데기가 한 칸 늘었다.' : '숨이 한 마디 길어졌다.', '본향당의 가호'); growthSel = -1;
   }
+}
+// ---------------- 김녕굴의 큰 뱀 (cave only)
+let boss = null;
+const seals = [];
+function makeSeal(tiles) { // a curtain of black breath across a passage
+  const grp = new THREE.Group();
+  for (const [x, y] of tiles) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1.8, 0.25), new THREE.MeshBasicMaterial({ color: 0x0e0614, transparent: true, opacity: 0.85, depthWrite: false }));
+    m.position.set(x + 0.5, 0.9, y + 0.5); grp.add(m);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(1, 0.06, 0.28), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x7a3ab0).multiplyScalar(1.4) }));
+    edge.position.set(x + 0.5, 1.8, y + 0.5); grp.add(edge);
+  }
+  scene.add(grp);
+  const s = { grp, tiles, on: false, set(on) { s.on = on; grp.visible = on; for (const [x, y] of tiles) { const k = `${x},${y}`; if (on) world.solids.add(k); else world.solids.delete(k); } } };
+  seals.push(s); return s;
+}
+if (CAVE) {
+  const door = makeSeal(map.zones.boss.door), lakeSeal = makeSeal(map.zones.seal);
+  door.set(false); lakeSeal.set(!saved.bossDone);
+  boss = createBoss({
+    scene, map, player, saved,
+    spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+    title: (a, b) => cine.areaTitle(a, b, 4.2),
+    seal: (on) => door.set(on),
+    summon: () => { combat.spawn(map.zones.boss.x - 5, map.zones.boss.y + 2, 'grunt'); combat.spawn(map.zones.boss.x + 5, map.zones.boss.y + 2, 'grunt'); toast('검은 숨이 잡귀를 불러낸다!', ''); },
+    onDefeat: () => {
+      saved.bossDone = true; door.set(false);
+      setTimeout(() => say('김녕굴의 큰 뱀', [
+        ['검은 탈이 부서지며 검은 숨이 연기처럼 흩어졌다. 비늘이 금빛으로 되살아난다.', ''],
+        ['"…오래 꿈을 꾸었구나. 검고 찬 꿈이었다."', ''],
+        ['"옛 사람들은 나를 두려워해 제를 지내고, 끝내 칼을 들었지. 너는 칼 대신 숨을 들고 왔구나."', ''],
+        ['"호수 너머로 바다가 열려 있다. 그 길로 나가거라. 할망의 숨결도 바다 쪽에서 났다."', ''],
+      ], () => {
+        lakeSeal.set(false); bag.sum++; hud();
+        cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당 · 정화', title: `숨결 ${bag.sum} / 40`, desc: '김녕굴의 큰 뱀이 본래 모습으로 돌아갔다 · 체력이나 숨을 키울 수 있다' }, () => openGrowth());
+      }), 900);
+    },
+  });
 }
 const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
@@ -332,7 +372,7 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 let push = false;
@@ -511,6 +551,8 @@ function loop() {
     grade.uniforms.uNight.value = 0; grade.uniforms.uWarm.value = 0.35; grade.uniforms.uLift.value = 0.15;
     lantern.intensity = 9 * (0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 6.3));
     caveFx.update(dt, t, player);
+    boss?.update(dt, t);
+    for (const sl of seals) if (sl.on) sl.grp.children.forEach((m, i) => { if (m.material.opacity < 1) m.material.opacity = 0.7 + Math.sin(t * 3 + i) * 0.08; });
   }
   clockText();
   composer.render();
@@ -519,7 +561,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map;
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 loop();
 if (!STILL) cine.arrive(...AREA);
 sessionStorage.removeItem('sumbi');

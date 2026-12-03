@@ -140,3 +140,9 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #growth .opts div.on { border-color: #d0503a; background: #fff6ea; }
 #growth strong { display: block; color: #2a3a58; } #growth .opts small { display: block; margin-top: 4px; font: 12px 'Galmuri9'; color: #6a7a90; }
 #growth > small { display: block; margin-top: 10px; font: 11px 'Galmuri9'; color: #8a9ab0; }
+
+#bossbar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); width: 460px; text-align: center; z-index: 12; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+#bossbar.hide { display: none; }
+#bossbar b { font: 700 18px 'Galmuri11'; letter-spacing: .2em; } #bossbar small { display: block; font: 11px 'Galmuri9'; color: #d8c8f0; margin: 2px 0 6px; }
+#bossbar div { height: 12px; border: 3px solid #2a1a3a; border-radius: 7px; background: #120c18; overflow: hidden; box-shadow: 0 0 18px rgba(154,74,216,.5); }
+#bossbar i { display: block; height: 100%; background: linear-gradient(#c48af0, #6a2e9a); transition: width .3s; }
