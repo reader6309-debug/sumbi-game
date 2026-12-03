@@ -1,0 +1,64 @@
+// 설정: 키 바꾸기와 소리 크기 (Esc 또는 P). 바꾼 키는 이 컴퓨터에 저장된다.
+import { setVolume, getVolume, sfx } from './audio.js';
+
+export const ACTIONS = [
+  { id: 'up', name: '위로', def: 'ArrowUp' }, { id: 'down', name: '아래로', def: 'ArrowDown' },
+  { id: 'left', name: '왼쪽', def: 'ArrowLeft' }, { id: 'right', name: '오른쪽', def: 'ArrowRight' },
+  { id: 'run', name: '달리기', def: 'ShiftLeft' }, { id: 'act', name: '말 걸기 · 줍기', def: 'KeyE' },
+  { id: 'attack', name: '빗창', def: 'KeyX' }, { id: 'skill', name: '신당 능력', def: 'KeyC' },
+  { id: 'cycle', name: '능력 바꾸기', def: 'KeyQ' }, { id: 'closet', name: '옷장', def: 'KeyV' },
+  { id: 'map', name: '지도', def: 'KeyM' }, { id: 'mute', name: '소리 끄기', def: 'KeyN' },
+];
+const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Space: '스페이스', Enter: 'Enter', Tab: 'Tab', Backspace: '←Back' };
+const label = (code) => NAMES[code] ?? (code || '').replace(/^Key/, '').replace(/^Digit/, '');
+
+export function createSettings({ onChange }) {
+  let bind = {};
+  try { bind = JSON.parse(localStorage.getItem('sumbi_keys') || '{}'); } catch (e) { bind = {}; }
+  try { const v = parseFloat(localStorage.getItem('sumbi_vol')); if (!isNaN(v)) setVolume(v); } catch (e) { /* ignore */ }
+  const key = (a) => bind[a.id] ?? a.def;
+  const el = document.createElement('div'); el.id = 'settings'; el.className = 'hide'; document.body.appendChild(el);
+  let row = 0, waiting = false;
+  const rows = () => [...ACTIONS.map((a) => ({ a })), { vol: true }, { reset: true }];
+  function draw() {
+    el.innerHTML = `<b>설정</b><div class="list">` + rows().map((r, i) => {
+      const on = i === row ? 'on' : '';
+      if (r.vol) return `<div class="${on}"><span>소리 크기</span><em>${'■'.repeat(Math.round(getVolume() * 10))}${'□'.repeat(10 - Math.round(getVolume() * 10))}</em></div>`;
+      if (r.reset) return `<div class="${on}"><span>처음 키로 되돌리기</span><em></em></div>`;
+      return `<div class="${on}"><span>${r.a.name}</span><em>${waiting && i === row ? '키를 누르세요…' : label(key(r.a))}</em></div>`;
+    }).join('') + `</div><small>↑↓ 고르기 · E 바꾸기 · ←→ 소리 · Esc 닫기</small>`;
+  }
+  const open = () => { row = 0; waiting = false; el.classList.remove('hide'); draw(); };
+  const close = () => { el.classList.add('hide'); waiting = false; };
+  const isOpen = () => !el.classList.contains('hide');
+  function save() { try { localStorage.setItem('sumbi_keys', JSON.stringify(bind)); localStorage.setItem('sumbi_vol', String(getVolume())); } catch (e) { /* ignore */ } onChange?.(); }
+  // raw key while the panel is open
+  function handle(code) {
+    if (waiting) {
+      if (code !== 'Escape') {
+        const a = rows()[row].a;
+        for (const b of ACTIONS) if (b !== a && key(b) === code) bind[b.id] = key(a); // swap with whatever used it
+        bind[a.id] = code; save();
+      }
+      waiting = false; draw(); return;
+    }
+    if (code === 'Escape' || code === 'KeyP') { close(); return; }
+    if (code === 'ArrowDown') row = Math.min(rows().length - 1, row + 1);
+    if (code === 'ArrowUp') row = Math.max(0, row - 1);
+    const r = rows()[row];
+    if (r.vol && (code === 'ArrowLeft' || code === 'ArrowRight')) { setVolume(Math.max(0, Math.min(1, getVolume() + (code === 'ArrowRight' ? 0.1 : -0.1)))); sfx('pick'); save(); }
+    if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.reset) { bind = {}; save(); } else if (r.a) waiting = true; }
+    draw();
+  }
+  // translate a pressed key into the game's default key for that action
+  function remap(code) {
+    for (const a of ACTIONS) if (key(a) === code) return a.def;
+    if (ACTIONS.some((a) => a.def === code && bind[a.id] && bind[a.id] !== code)) return 'Unbound'; // its action moved elsewhere
+    return code;
+  }
+  function helpText() {
+    const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
+    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당 능력 · ${k.cycle} 능력 바꾸기 · ${k.closet} 옷장 · ${k.map} 지도 · ${k.mute} 소리 · Esc 설정`;
+  }
+  return { open, close, isOpen, handle, remap, helpText };
+}

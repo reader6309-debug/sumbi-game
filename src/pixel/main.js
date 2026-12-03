@@ -21,6 +21,7 @@ import { buildCaveMap, buildCaveWorld } from './cave.js';
 import { createBoss } from './boss.js';
 import { createIntro, HALMANG } from './intro.js';
 import { sfx, unlock, toggleMute, ambience, music } from './audio.js';
+import { createSettings } from './settings.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -204,7 +205,7 @@ const combat = createCombat({
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
-  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0,
+  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen(),
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -296,8 +297,13 @@ function blocked(x, y) {
 }
 const keys = {};
 addEventListener('pointerdown', () => unlock());
-addEventListener('keydown', (e) => {
+const settings = createSettings({ onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
+{ const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
+addEventListener('keydown', (ev) => {
   unlock();
+  if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
+  const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
+  if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && growthSel < 0) { settings.open(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
   keys[e.code] = true;
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
@@ -312,10 +318,11 @@ addEventListener('keydown', (e) => {
     if (e.code === 'KeyQ') combat.cycleSkill();
   }
 });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keyup', (ev) => { keys[settings.remap(ev.code)] = false; keys[ev.code] = false; });
 $('#dlg').addEventListener('click', nextLine);
 function heldDir() {
   if (closet.isOpen()) return null;
+  if (settings.isOpen()) return null;
   if (keys.ArrowUp || keys.KeyW) return 'up'; if (keys.ArrowDown || keys.KeyS) return 'down';
   if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
   return null;

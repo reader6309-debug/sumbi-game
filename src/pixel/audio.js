@@ -1,14 +1,14 @@
 // 소리: 전부 WebAudio로 즉석에서 합성한다 (녹음 파일 없음, 저작권 걱정 없음).
 // 바다 물결, 오름 바람, 동굴 물방울, 발소리, 빗창, 불씨, 잡귀, 숨비소리(해녀가 물 위로 올라와 내쉬는 휘파람 소리),
 // 그리고 제주 민요 음계(계면조 느낌의 5음)로 조용히 흐르는 배경 가락.
-let ctx = null, master = null, sfxBus = null, ambBus = null, musBus = null, muted = false;
+let ctx = null, master = null, sfxBus = null, ambBus = null, musBus = null, muted = false, volume = 0.8;
 let noiseBuf = null;
 const amb = {};
 
 function init() {
   if (ctx) return;
   ctx = new (window.AudioContext || window.webkitAudioContext)();
-  master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = muted ? 0 : volume; master.connect(ctx.destination);
   sfxBus = ctx.createGain(); sfxBus.gain.value = 0.7; sfxBus.connect(master);
   ambBus = ctx.createGain(); ambBus.gain.value = 0.5; ambBus.connect(master);
   musBus = ctx.createGain(); musBus.gain.value = 0.22; musBus.connect(master);
@@ -17,7 +17,9 @@ function init() {
 }
 // browsers only allow sound after a key or click
 export function unlock() { init(); if (ctx.state === 'suspended') ctx.resume(); }
-export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; return muted; }
+export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : volume; return muted; }
+export function setVolume(v) { volume = v; if (master && !muted) master.gain.value = v; }
+export function getVolume() { return volume; }
 
 function noise(dur, { type = 'bandpass', f = 1000, q = 1, f2, gain = 0.5, attack = 0.005, bus = sfxBus, at = 0 } = {}) {
   const t0 = ctx.currentTime + at;
