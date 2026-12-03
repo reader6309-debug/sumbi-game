@@ -146,3 +146,16 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #bossbar b { font: 700 18px 'Galmuri11'; letter-spacing: .2em; } #bossbar small { display: block; font: 11px 'Galmuri9'; color: #d8c8f0; margin: 2px 0 6px; }
 #bossbar div { height: 12px; border: 3px solid #2a1a3a; border-radius: 7px; background: #120c18; overflow: hidden; box-shadow: 0 0 18px rgba(154,74,216,.5); }
 #bossbar i { display: block; height: 100%; background: linear-gradient(#c48af0, #6a2e9a); transition: width .3s; }
+
+#intro { position: fixed; inset: 0; z-index: 40; pointer-events: none; display: flex; align-items: center; justify-content: center; background: #05070a; transition: background 2.4s; }
+#intro.play { background: transparent; }
+#intro.dark { background: #000; transition: background 1.4s; }
+#intro .logo { text-align: center; color: #f4ead6; transition: opacity 1.2s; }
+#intro .logo.off { opacity: 0; }
+#intro .logo h1 { font: 700 96px 'Galmuri11'; letter-spacing: .35em; margin: 0 0 0 .35em; text-shadow: 0 0 30px rgba(140,240,224,.5); animation: breathe 4s ease-in-out infinite; }
+#intro .logo p { font: 16px 'Galmuri9'; letter-spacing: .5em; color: #8cf0e0; margin: 8px 0 40px; }
+#intro .logo small { font: 12px 'Galmuri9'; color: #8a9ab0; animation: blink 1.6s steps(2) infinite; }
+@keyframes breathe { 50% { text-shadow: 0 0 50px rgba(140,240,224,.85); } }
+#intro .cap { position: absolute; left: 0; right: 0; bottom: 22%; text-align: center; font: 22px 'Galmuri11'; color: #f4ead6; letter-spacing: .15em; opacity: 0; text-shadow: 0 2px 8px rgba(0,0,0,.8); }
+#intro .cap.on { animation: capin 2.6s ease forwards; }
+@keyframes capin { 0% { opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }

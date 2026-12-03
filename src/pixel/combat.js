@@ -124,7 +124,7 @@ export function createCombat(ctx) {
   const placed = []; // 돌담 쌓기 walls
   const tileFree = (x, y, fromX, fromY) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return false;
-    if (WATER(map.at(x, y)) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return false;
+    if ((WATER(map.at(x, y)) && !ctx.waterFoes) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return false;
     if (fromX !== undefined && Math.abs(hAt(x, y) - hAt(fromX, fromY)) > 0.55) return false;
     return true;
   };

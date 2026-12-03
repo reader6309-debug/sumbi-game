@@ -19,6 +19,7 @@ import { createMapUI } from './mapui.js';
 import { createShrines, shrineSites } from './shrines.js';
 import { buildCaveMap, buildCaveWorld } from './cave.js';
 import { createBoss } from './boss.js';
+import { createIntro, HALMANG } from './intro.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -49,6 +50,8 @@ try { saved = JSON.parse(sessionStorage.getItem('sumbi') || '{}'); } catch (e) {
 const MAPNAME = params.get('map') ?? saved.map ?? 'village';
 const VILLAGE = MAPNAME === 'village';
 const CAVE = MAPNAME === 'cave';
+let introSeen = false; try { introSeen = localStorage.getItem('sumbi_intro') === '1'; } catch (e) { /* private mode */ }
+const INTRO = params.has('intro') || (!introSeen && !saved.introDone && !params.has('map') && !params.has('spawn') && !STILL && !saved.map);
 const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
@@ -99,7 +102,7 @@ class Actor {
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const player = new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
+const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
 if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
 const npcs = !VILLAGE ? [] : [
@@ -195,7 +198,7 @@ function enemySpots() {
 const shakeV = { a: 0 };
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
-  scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
+  scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
@@ -205,6 +208,7 @@ const combat = createCombat({
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   onDeath: (revive) => {
+    if (INTRO) { intro.end(); return; }
     cine.irisClose(() => {
       const [sx, sy] = VILLAGE ? [25, 22] : [26, 2];
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
@@ -279,7 +283,7 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
+let hours = INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
 function blocked(x, y) {
@@ -372,12 +376,13 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, sum1: sumTaken && VILLAGE ? true : saved.sum1, introDone: true, ...combat.save() }));
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 let push = false;
 function updatePlayer(dt) {
   if (combat.gliding()) return;
+  if (intro && (intro.st.stage === 'title' || intro.st.ending)) { player.moving = 0; player.frame(); return; }
   if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
   if (dq || sleeping || combat.st.dead) { player.moving = 0; player.frame(); return; }
   if (!player.moving) {
@@ -554,6 +559,7 @@ function loop() {
     boss?.update(dt, t);
     for (const sl of seals) if (sl.on) sl.grp.children.forEach((m, i) => { if (m.material.opacity < 1) m.material.opacity = 0.7 + Math.sin(t * 3 + i) * 0.08; });
   }
+  if (intro) intro.update(dt, t);
   clockText();
   composer.render();
   frames++;
@@ -562,6 +568,17 @@ function loop() {
   requestAnimationFrame(loop);
 }
 window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+const intro = INTRO ? createIntro({
+  scene, player, map, combat, grade, toast,
+  finish: () => {
+    try { localStorage.setItem('sumbi_intro', '1'); } catch (e) { /* ignore */ }
+    sessionStorage.setItem('sumbi', JSON.stringify({ introDone: true, arrived: true, map: 'village', spawn: [9, 11], dir: 'down', hours: 10.5, bag: {}, talked: {} }));
+    location.href = location.pathname;
+  },
+}) : null;
+if (!STILL && !INTRO) {
+  cine.arrive(...AREA);
+  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 후. 육지에서 온 배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개 걸린 집이다.'), 4200); }
+}
 loop();
-if (!STILL) cine.arrive(...AREA);
 sessionStorage.removeItem('sumbi');
