@@ -26,7 +26,7 @@ export const CATALOG = {
     dopo_sky: { name: '하늘빛 도포', price: 0, set: { top: 0x8cc0e0, dopo: true, sash: 0x2a3a6a } },
     jeogori_pink: { name: '분홍 저고리', price: 0, set: { top: 0xd8949c, collar: 0xf4f0e6, jeogori: true, gorum: 0xecc0c4, cuff: 0xf4f0e6, highWaist: true, norigae: true } },
     jeogori: { name: '무명 저고리', price: 0, set: { top: 0xeee8da, collar: 0xf4f0e6, jeogori: true, gorum: 0x2a3a6a } },
-    muljeoksam: { name: '해녀의 물적삼', price: 7, shop: 'village', set: { top: 0xf0ece0, collar: 0xe0dccf } },
+    muljeoksam: { name: '해녀의 물적삼', price: 7, shop: 'village', set: { top: 0xdcd6c8, collar: 0xe0dccf } },
     galot: { name: '농부의 갈옷 적삼', price: 8, shop: 'village', set: { top: 0xb06a32, collar: 0x7a4720, jeogori: true, gorum: 0x7a4720 } },
     dongbaek: { name: '동백 저고리', price: 12, shop: 'village', set: { top: 0xf4ecd8, collar: 0x2f6b3c, pat: 'flower', pc: 0xd8203a, jeogori: true, gorum: 0xc8283a, cuff: 0x2f6b3c } },
     dopo_navy: { name: '쪽빛 두루마기', price: 12, shop: 'village', set: { top: 0x2c3e6a, dopo: true, sash: 0xc8ccd8 } },

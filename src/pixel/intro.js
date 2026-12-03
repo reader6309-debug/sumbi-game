@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { WATER } from './map.js';
 import { sfx, playMusic } from './audio.js';
 
-export const HALMANG = { skin: 0xb98262, hair: 0xd8d4cc, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xb98262, accent: 0xe0dccf, collar: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] }; // 흰 물적삼과 물소중이, 물수건
+export const HALMANG = { skin: 0xb98262, hair: 0xd8d4cc, top: 0xd9d3c4, bottom: 0xd9d3c4, shoe: 0xb98262, accent: 0xe0dccf, collar: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] }; // 흰 물적삼과 물소중이, 물수건
 
 export function createIntro(ctx) {
   const { scene, player, map, combat, bag } = ctx;
@@ -23,9 +23,9 @@ export function createIntro(ctx) {
   const STEPS = [
     { text: '갯가로 걸어 보자', hint: () => `${arrows()}방향키를 눌러 걷는다 · 누르고 있으면 계속 걷는다`, done: () => st.moved >= 3 },
     { text: '달려 보자', hint: () => `${arrows()}${kbd('run')} 를 누른 채로 방향키`, done: () => st.ran > 0.8 },
-    { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `반짝이는 곳 가까이 가서 ${kbd('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
+    { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `미니맵 <b class="gold">★</b>을 따라 북쪽 갯바위로 · <b class="gold">반짝이는 것</b> 옆에서 ${kbd('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
     { text: '지도를 펼쳐 보자', hint: () => `${kbd('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },
-    { text: '바다로 들어가자', hint: () => `${arrows()}물가 쪽으로 걸어 들어간다`, done: () => WATER(map.at(player.tx, player.ty)) },
+    { text: '바다로 들어가자', hint: () => `${arrows()}미니맵 <b class="gold">★</b> 쪽 물가로 걸어 들어간다`, done: () => WATER(map.at(player.tx, player.ty)) },
     { text: '물속으로 자맥질해 보자', hint: () => `${kbd('skill')} · 숨을 쓴다`, done: () => combat.diving() },
     { text: '검은 숨을 빗창으로 물리치자', hint: () => `${kbd('attack')} · 연달아 누르면 3연타`, done: () => st.kills >= 2 },
   ];

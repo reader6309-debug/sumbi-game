@@ -90,8 +90,8 @@ if (CAVE) { // underground: no sun; the player carries a small warm lantern
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
 const LOOKS = { // 조선 후기 제주: 흰 물옷의 해녀, 갈옷 입은 농부, 무명 저고리의 할망
-  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xb98262, accent: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] },
-  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xcf9a74, accent: 0x9a3542, head: 'mulsugeon', acc: ['tewak', 'bitchang'] },
+  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0xdcd6c8, bottom: 0xdcd6c8, shoe: 0xb98262, accent: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] },
+  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0xdcd6c8, bottom: 0xdcd6c8, shoe: 0xcf9a74, accent: 0x9a3542, head: 'mulsugeon', acc: ['tewak', 'bitchang'] },
   old: { skin: 0xb98262, hair: 0xd8d4cc, top: 0xeee8da, bottom: 0xe6dfd0, shoe: 0xc8b07a, accent: 0xf1ece0, head: 'scarf', jeogori: true, gorum: 0x6a4a3a, skirt: true, acc: ['camellia'] },
   otjip: { skin: 0xc89070, hair: 0x3a3030, top: 0xb06a32, bottom: 0x8c5428, shoe: 0xc8b07a, accent: 0x7a4720, head: 'scarf', jeogori: true, gorum: 0x7a4720, skirt: true, acc: ['cloth'] },
   bobu: { skin: 0xc08a64, hair: 0x2a2420, top: 0x8a7a5a, bottom: 0x6a5a42, shoe: 0xc8b07a, accent: 0x5a3a22, head: 'paraengi', jeogori: true, gorum: 0x5a3a22, ties: 0x5a3a22, acc: ['bundle'] },
@@ -151,6 +151,12 @@ function shellImg(kind) {
   return img;
 }
 const items = [];
+const glintTex = (() => { // a little four-point sparkle so shells on the rocks catch the eye
+  const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+  const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, 'rgba(255,250,220,1)'); grd.addColorStop(0.25, 'rgba(255,230,160,.55)'); grd.addColorStop(1, 'rgba(255,220,140,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 32, 32); g.fillStyle = 'rgba(255,255,240,.95)'; g.fillRect(15, 2, 2, 28); g.fillRect(2, 15, 28, 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
 if (VILLAGE) {
   let n = 0;
   for (let x = 2; x < W - 2 && n < 18; x++) {
@@ -160,7 +166,9 @@ if (VILLAGE) {
     if (Math.abs(x - 20) < 3) continue;
     const kind = t === T.SAND ? 'meyeok' : (x % 4 ? 'bomal' : 'gujaenggi');
     const m = card(shellImg(kind), { shadow: false }); m.position.set(x + 0.5, 0.01, y + 0.5); m.rotation.x = -Math.PI / 2; scene.add(m);
-    items.push({ x, y, kind, mesh: m }); n++;
+    const glint = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: glintTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glint.position.set(x + 0.5, 0.55, y + 0.5); glint.rotation.x = SPRITE_TILT; scene.add(glint);
+    items.push({ x, y, kind, mesh: m, glint, ph: x * 1.7 }); n++;
   }
 }
 const sumImgs = [0, 1, 2, 3].map((k) => tex(A.sumgyeol(k * 1.6)));
@@ -452,7 +460,7 @@ function act() {
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
-  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
+  if (it) { it.taken = true; scene.remove(it.mesh); scene.remove(it.glint); bag[it.kind]++; hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
     sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
     say('', [['할망의 숨결 1 / 40 · 불턱의 온기', ''], ['할망은 이곳에서 언 몸을 녹이며 다른 해녀들과 웃곤 했다.', '']]); return;
@@ -486,11 +494,15 @@ function stepActor(a, dt) {
     a.fx = a.tx; a.fy = a.ty; a.moving = 0;
     if (a === player) {
       sfx(WATER(map.at(a.tx, a.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE });
-      // still holding the same way and the road is open: glide straight on without a stop-start hitch
-      if (heldDir() === a.dir && !cine.busy() && !dq && !map.exits?.some((e) => e.tiles ? e.tiles.some(([x, y]) => x === a.tx && y === a.ty) : a.ty === e.y && a.tx >= e.x0 && a.tx <= e.x1)
-        && (() => { const p = shrines.tryPush(a.tx + dx, a.ty + dy, dx, dy); return p === true || (p !== 'blocked' && !blocked(a.tx + dx, a.ty + dy)); })()) {
-        a.tx += dx; a.ty += dy; a.moving = 1; a.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1;
-        a.fx += dx * over; a.fy += dy * over;
+      // still holding a direction and the road is open: keep gliding (turning a corner too) without a stop-start hitch
+      const hd = heldDir();
+      if (hd && !cine.busy() && !dq && !map.exits?.some((e) => e.tiles ? e.tiles.some(([x, y]) => x === a.tx && y === a.ty) : a.ty === e.y && a.tx >= e.x0 && a.tx <= e.x1)) {
+        const [nx, ny] = DIRS[hd];
+        const p = shrines.tryPush(a.tx + nx, a.ty + ny, nx, ny);
+        if (p === true || (p !== 'blocked' && !blocked(a.tx + nx, a.ty + ny))) {
+          a.dir = hd; a.tx += nx; a.ty += ny; a.moving = 1; a.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1;
+          a.fx += nx * over; a.fy += ny * over; // carry the leftover distance into the new step (same axis or round the corner)
+        } else if (hd !== a.dir) { a.dir = hd; a.frame(); } // blocked ahead: at least face the way pressed
       }
     }
   }
@@ -582,7 +594,7 @@ const tilt = new ShaderPass({
     }`,
 });
 composer.addPass(tilt);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.8, 0.7);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.86);
 composer.addPass(bloom);
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 } },
@@ -615,6 +627,23 @@ addEventListener('resize', () => {
   tilt.uniforms.uRes.value.set(innerWidth, innerHeight);
 });
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+// 자동 화질: if the machine can't hold ~50 fps, render fewer pixels (and lighter AO) so movement stays smooth
+const perf = { t: 0, n: 0, pr: Math.min(devicePixelRatio, 2), steps: 0, cool: 3 };
+function adaptQuality(rawDt) {
+  if (STILL || LOGIC || document.hidden) return;
+  perf.t += rawDt; perf.n++;
+  if (perf.t < 2) return;
+  const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
+  if (perf.cool > 0) { perf.cool--; return; } // ignore loading hitches
+  const floor = 0.75;
+  if (fps < 48 && perf.pr > floor) {
+    perf.pr = Math.max(floor, perf.pr - 0.25); perf.steps++;
+    renderer.setPixelRatio(perf.pr); composer.setPixelRatio(perf.pr); composer.setSize(innerWidth, innerHeight);
+    if (perf.steps === 2) ao.setQualityMode('Low');
+    if (perf.steps === 3) sky.sun.shadow.mapSize.set(2048, 2048), sky.sun.shadow.map?.dispose(), (sky.sun.shadow.map = null);
+    perf.cool = 1;
+  }
+}
 
 // ---------------- loop
 // tall things between the camera and the player fade out so you never lose sight of yourself
@@ -647,8 +676,17 @@ function clockText() { // 조선의 시각: 열두 시진 (자시 = 밤 11시~1�
   $('#clock').innerHTML = `${SIJIN[i]}시 ${half}<small>동짓달 · ${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}</small>`;
 }
 // ---------------------------------------------------------------- 이야기 목적지 (미니맵 화살표)
+function introGoal() {
+  const step = intro?.st.step, P = [player.tx, player.ty];
+  const nearest = (list) => list.reduce((b, q) => (!b || Math.hypot(q[0] - P[0], q[1] - P[1]) < Math.hypot(b[0] - P[0], b[1] - P[1]) ? q : b), null);
+  if (step === 2) { const q = nearest(items.filter((i) => !i.taken).map((i) => [i.x, i.y])); return q && { x: q[0] + 0.5, y: q[1] + 0.5, label: '갯바위 · 보말' }; }
+  if (step === 4 || step === 5) { const w = []; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (WATER(map.at(x, y)) && !blocked(x, y)) w.push([x, y]); const q = nearest(w); return q && { x: q[0] + 0.5, y: q[1] + 0.5, label: '바다' }; }
+  if (step === 6) { const q = nearest(combat.enemies.filter((e) => !e.dying).map((e) => [e.x - 0.5, e.y - 0.5])); return q && { x: q[0] + 0.5, y: q[1] + 0.5, label: '검은 숨' }; }
+  return null;
+}
 function storyGoal() {
-  if (INTRO || ENDING || TITLE) return null;
+  if (INTRO) return introGoal();
+  if (ENDING || TITLE) return null;
   const done = shrines.save() ?? {}, skills = combat.st.skills, B = saved.bossDone;
   const exitTo = (to, label) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label } : { x: (e.x0 + e.x1) / 2 + 0.5, y: e.y + 0.5, label }; };
   const site = (id, label) => { const s = shrineSites(MAPNAME).find((x) => x.id === id); return s && !done[id] ? { x: s.altar[0] + 0.5, y: s.altar[1] + 0.5, label } : null; };
@@ -685,7 +723,8 @@ function dexWatch(dt) {
   if (map.lookout && near(map.lookout[0], map.lookout[1], 10)) dex.seen('places', 'lookout');
 }
 function loop() {
-  const dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta(), dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(raw, 0.05);
+  adaptQuality(raw);
   t += dt;
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
@@ -697,6 +736,7 @@ function loop() {
   economy.update(dt, t);
   shrines.update(dt, t);
   dexWatch(dt);
+  for (const it of items) if (!it.taken) { const k = 0.5 + 0.5 * Math.sin(t * 3 + it.ph); it.glint.scale.setScalar(0.5 + k * 0.7); it.glint.material.opacity = 0.35 + k * 0.65; it.glint.position.y = 0.45 + k * 0.15; }
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
     dex.found('places', 'lookout');
@@ -760,7 +800,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__intro = () => intro; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),

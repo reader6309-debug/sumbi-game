@@ -3,7 +3,7 @@
 제주의 신화와 해녀 문화를 담은 탑다운 복셀(HD-2D) 액션 어드벤처.
 돌아가신 할망의 숨결 40개를 모으며, 검은 숨에 씐 제주의 신성한 존재들을 정화한다.
 
-**▶ 바로 플레이: https://reader6309-debug.github.io/sumbi-game/** (PC 크롬·엣지 권장, 키보드)
+**▶ 바로 플레이: https://sumbi-phi.vercel.app** (PC 크롬·엣지 권장, 키보드) · 예비 주소: https://reader6309-debug.github.io/sumbi-game/
 
 ## 실행
 
