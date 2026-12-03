@@ -85,3 +85,32 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #closet .list em { font-style: normal; font: 11px 'Galmuri9'; color: #8a9ab0; margin-left: 6px; }
 #closet .list .empty { color: #9aa8b8; font-size: 13px; }
 #closet small { display: block; margin-top: 10px; font: 11px 'Galmuri9'; color: #6a7a90; }
+
+/* ---- 장면 연출 */
+#iris { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+#lb i { position: fixed; left: 0; right: 0; height: 0; background: #05070a; z-index: 15; transition: height .7s cubic-bezier(.2,.8,.2,1); }
+#lb i:first-child { top: 0; } #lb i:last-child { bottom: 0; }
+#lb.on i { height: 11vh; }
+#area { position: fixed; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none; z-index: 16; opacity: 0; color: #fff;
+  text-shadow: 0 2px 0 rgba(10,20,30,.55), 0 0 24px rgba(255,236,200,.55); }
+#area.on { opacity: 1; } #area.off { opacity: 0; transition: opacity 1.4s; }
+#area small { display: block; font: 14px 'Galmuri9'; letter-spacing: .5em; color: #f4ead6; opacity: 0; }
+#area.on small { animation: rise 1.2s .15s forwards; }
+#area h1 { margin: 10px 0 0; font: 700 64px 'Galmuri11'; letter-spacing: .28em; }
+#area h1 span { display: inline-block; opacity: 0; filter: blur(6px); transform: translateY(8px); }
+#area.on h1 span { animation: letter 1.1s forwards; }
+#area em { display: block; margin: 14px auto 0; height: 2px; width: 0; background: linear-gradient(90deg, transparent, #ffe8b8 20%, #fff 50%, #ffe8b8 80%, transparent); }
+#area.on em { animation: line 1.6s .5s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes letter { to { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes line { to { width: min(620px, 70vw); } }
+#get { position: fixed; left: 50%; bottom: 14vh; transform: translateX(-50%); text-align: center; pointer-events: none; z-index: 17; opacity: 0; color: #fff; width: 600px; }
+#get.on { animation: getin .9s cubic-bezier(.2,.8,.2,1) forwards; } #get.off { opacity: 1; animation: getout .7s forwards; }
+#get img { width: 64px; height: 64px; image-rendering: pixelated; filter: drop-shadow(0 0 14px rgba(255,200,120,.9)); }
+#get small { display: block; font: 13px 'Galmuri9'; letter-spacing: .45em; color: #ffe0a8; margin-top: 6px; }
+#get h1 { margin: 4px 0 6px; font: 700 46px 'Galmuri11'; letter-spacing: .2em; text-shadow: 0 0 22px rgba(255,190,110,.8), 0 2px 0 rgba(0,0,0,.5); }
+#get p { margin: 0; font: 14px 'Galmuri9'; color: #f4ead6; text-shadow: 0 1px 0 rgba(0,0,0,.6); }
+#get::before, #get::after { content: ''; display: block; height: 1px; margin: 0 auto; width: 70%; background: linear-gradient(90deg, transparent, rgba(255,224,168,.9), transparent); }
+#get::before { margin-bottom: 12px; } #get::after { margin-top: 14px; }
+@keyframes getin { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); letter-spacing: .1em; } to { opacity: 1; transform: translate(-50%, 0); letter-spacing: normal; } }
+@keyframes getout { to { opacity: 0; transform: translate(-50%, -8px); } }

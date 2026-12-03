@@ -310,8 +310,8 @@ export function createCombat(ctx) {
       ['손바닥에 불씨가 옮겨붙었다. 뜨겁지 않다.', ''],
     ], () => {
       learn('bulssi');
-      for (let i = 0; i < 30; i++) spark(new THREE.Vector3(player.fx + 0.5, surf(player.fx + 0.5, player.fy + 0.5) + 0.6, player.fy + 0.5), { mat: emberMats[i % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 3.5), rnd(-1.5, 1.5)), life: 1.1, size: 0.06 });
-      ctx.toast('신당 능력 · 불씨', 'C로 던지기 · 검은 숨 잡귀를 태운다');
+      ctx.fanfare({ icon: ICONS.bulssi, kicker: '신당 능력', title: '불씨', desc: 'C로 던져 검은 숨을 태운다 · Q로 능력 바꾸기' });
+      let n = 0; const burst = setInterval(() => { for (let i = 0; i < 6; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.2, 0.2), surf(player.fx + 0.5, player.fy + 0.5) + 1.25, player.fy + 0.5), { mat: emberMats[i % 3], v: new THREE.Vector3(rnd(-1.2, 1.2), rnd(0.8, 2.6), rnd(-1.2, 1.2)), life: 1.0, size: 0.05 }); if (++n > 30) clearInterval(burst); }, 120);
     });
     return true;
   }

@@ -14,6 +14,7 @@ import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
 import { createCombat } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
+import { createCinematic } from './cinematic.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -174,21 +175,22 @@ function enemySpots() {
   return out;
 }
 const shakeV = { a: 0 };
+const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
   enemySpots: enemySpots(), fireShrine: map.fireShrine,
+  fanfare: (o, done) => cine.fanfare(o, done),
   busy: () => !!dq || closet.isOpen() || sleeping,
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   onDeath: (revive) => {
-    $('#fade').classList.add('on');
-    setTimeout(() => toast('숨이 다해 쓰러졌다…', '누군가 오름 어귀까지 데려다 놓았다.'), 600);
-    setTimeout(() => {
+    cine.irisClose(() => {
       const [sx, sy] = VILLAGE ? [25, 22] : [26, 2];
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
-      revive(); $('#fade').classList.remove('on');
-    }, 1900);
+      revive(); updateCamera(1);
+      setTimeout(() => { cine.irisOpen(1.4); toast('숨이 다해 쓰러졌다…', '누군가 오름 어귀까지 데려다 놓았다.'); }, 700);
+    }, 1.3);
   },
 });
 const closet = createWardrobe({
@@ -301,12 +303,13 @@ function stepActor(a, dt) {
 }
 let leaving = false;
 function goTo(ex) {
-  leaving = true; $('#fade').classList.add('on');
+  leaving = true;
   sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
-  setTimeout(() => { location.href = location.pathname; }, 900);
+  cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 function updatePlayer(dt) {
   if (combat.gliding()) return;
+  if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
   if (dq || sleeping || combat.st.dead) { player.moving = 0; player.frame(); return; }
   if (!player.moving) {
     const d = heldDir();
@@ -333,7 +336,7 @@ function updateCamera(dt) {
   const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
   if (!params.has('close')) { goal.x = Math.max(12, Math.min(W - 12, goal.x)); goal.z = Math.max(2, Math.min(H - 9, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
-  camera.position.copy(camTarget).add(CAM);
+  camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom); camera.position.y += cine.cam.lift;
   camera.lookAt(camTarget);
   if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.6; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.6; }
 }
@@ -413,6 +416,7 @@ function loop() {
   updatePlayer(dt);
   player.update(dt, t);
   combat.update(dt, t);
+  cine.update(dt, t);
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
@@ -452,7 +456,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat;
+window.__player = player; window.__combat = combat; window.__cine = cine;
 loop();
-setTimeout(() => toast(VILLAGE ? '숨비마을' : '오름 지대', VILLAGE ? '구좌읍 하도리 · 할망이 살던 바닷마을' : '억새 들판 · 제주마 목장 · 본향당 · 오름'), 600);
+if (!STILL) cine.arrive(VILLAGE ? '숨비마을' : '오름 들녘', VILLAGE ? '구좌읍 하도리 · 할망이 살던 바닷마을' : '억새 들판 · 제주마 목장 · 본향당');
 sessionStorage.removeItem('sumbi');
