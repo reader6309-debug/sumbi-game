@@ -198,8 +198,10 @@ export function createShrines(ctx) {
       if (site.kind === 'gates') {
         if (atAltar) {
           if (done[site.id]) { ctx.say(site.name, [['아이덜 무사허게 자라게 해 줍서.', '아이들이 무사히 자라게 해 주세요.']]); return true; }
+          ctx.onClue?.(site.id);
           ctx.say(site.name, [
             ['일뤠당. 아이들이 아프지 않고 자라길 비는 당이다. 돌에 글귀가 새겨져 있다.', ''],
+            ['정낭은 제주 집 대문에 걸친 나무 막대. 몇 개 걸렸는지로 집 사람이 어디 갔는지 알린다.', '0개 집에 있음 · 1개 곧 돌아옴 · 2개 조금 멀리 · 3개 멀리 나감'],
             ['"고씨네 할망은 아침에 밭에 잠깐 나가고,"', ''],
             ['"양씨네는 육지 가서 오래 안 오고,"', ''],
             ['"부씨네는 오일장 갔다 저녁에 온다."', ''],
@@ -265,5 +267,8 @@ export function createShrines(ctx) {
       }
     }
   }
-  return { update, tryAct, tryPush, onEmber, save: () => done };
+  // for the quest card: the 정낭 that are still wrong, in walking order
+  const CLUE = { h5: '할망이 아침에 밭에 잠깐 나감', h7: '육지 가서 오래 안 옴', h8: '오일장 갔다 저녁에 옴' };
+  const wrongGates = () => sites.filter((x) => x.kind === 'gates' && !done[x.id]).flatMap((x) => x.gateObjs.filter((g) => g.o.poles !== g.want).map((g) => ({ x: g.o.x, y: g.o.y, who: g.who, clue: CLUE[g.yard] ?? '' })));
+  return { update, tryAct, tryPush, onEmber, wrongGates, save: () => done };
 }

@@ -273,7 +273,7 @@ const closet = createWardrobe({
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
 const economy = createEconomy({ onFish: (n) => dex.found('fish', n), scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
-const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 
 // ---------------------------------------------------------------- 도감 (B)
 const portrait = (look, eyeZ) => () => { const m = buildCharacter(look); if (eyeZ) { const S = 1 / 16, em = new THREE.MeshBasicMaterial({ color: 0xff6a8a }); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(S, S, S * 0.4), em); e.position.set(s * 1.3 * S - S * 0.2, 4 * S, eyeZ * S); m.userData.rig.headG.add(e); } } return m; };
@@ -698,7 +698,10 @@ function storyGoal() {
   if (VILLAGE) {
     if (!sumTaken) return { x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' };
     return site('haesin', '해신당', '해신당: 먹돌 두 개를 밀어 제단 앞 빈자리에 채우자 · 제단에서 E로 방법 듣기')
-      ?? site('ilwe', '일뤠당', '일뤠당: 세 집의 정낭을 알맞게 걸자 · 제단에서 E로 단서 듣기')
+      ?? (done.ilwe ? null : talked.ilweClue && shrines.wrongGates().length
+        ? (() => { const g = shrines.wrongGates().sort((p, q) => Math.hypot(p.x - player.tx, p.y - player.ty) - Math.hypot(q.x - player.tx, q.y - player.ty))[0];
+          return { x: g.x, y: g.y + 0.5, label: `${g.who} 정낭`, todo: `${g.who} 대문 정낭 옆에서 E로 걸친 나무 수를 바꾸자 · 단서: ${g.clue} (0개 집에 있음 · 1개 곧 옴 · 2개 조금 멀리 · 3개 멀리)` }; })()
+        : site('ilwe', '일뤠당', '일뤠당: 제단 앞에서 E를 눌러 돌에 새긴 단서를 듣자'))
       ?? (!B || !done.bonhyang || !done.deungbul ? exitTo('oreum', '오름 들녘', '마을 남쪽 끝 길로 나가 오름 들녘으로 가자') : null);
   }
   if (CAVE) {
