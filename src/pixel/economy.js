@@ -167,38 +167,46 @@ export function createEconomy(ctx) {
   // 윷: 막대 하나가 등(평평한 면)으로 떨어질 확률 0.6. 도 15% ×5.8 · 개 35% ×2.6 · 걸 35% ×2.6 · 윷 13% ×7 · 모 2.6% ×35
   //   (모든 판의 기대값 약 0.9 — 가끔 크게 따지만 오래 하면 판이 이긴다)
   const BETS = [5, 10, 30, 100];
+  const BROKE = '엽전이 모자라 걸 수 없다 · 낚시·현상금·장터에 물고기를 팔아 벌자';
+  const fit = (bet) => { while (bet > 0 && BETS[bet] > (bag.don ?? 0)) bet--; return bet; }; // never sit on a stake you can't afford
+  const stakes = (bet) => `판돈: ${BETS.map((b, i) => `<span class="${i === bet ? 'on' : ''} ${b > (bag.don ?? 0) ? 'no' : ''}">${b}</span>`).join('')}`;
+  const moveBet = (bet, c) => { const n = (bet + (c === 'ArrowRight' ? 1 : BETS.length - 1)) % BETS.length; return BETS[n] > (bag.don ?? 0) ? (c === 'ArrowRight' ? 0 : fit(BETS.length - 1)) : n; };
   function tujeon() {
-    let bet = 0, card = 1 + Math.floor(Math.random() * 10), msg = '';
+    let bet = fit(1), card = 1 + Math.floor(Math.random() * 10), msg = '';
     const play = (high) => {
-      if (!pay(BETS[bet])) return;
+      if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
+      bag.don -= BETS[bet]; ctx.hud();
       const next = 1 + Math.floor(Math.random() * 10);
       const win = next !== card && (high ? next > card : next < card);
-      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); sfx('pick'); msg = `${card} → ${next}  땄다! +${w}`; }
-      else { sfx('hurt'); msg = `${card} → ${next}  ${next === card ? '같은 패, 판이 먹었다' : '잃었다'}`; }
-      card = next;
+      const pick = high ? '높다' : '낮다';
+      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); sfx('pick'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  땄다! +${w}`; }
+      else { sfx('hurt'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  ${next === card ? '같은 패, 판이 먹었다' : '잃었다'}`; }
+      card = next; bet = fit(bet);
     };
     openPanel({
       title: '주막 투전판', footer: '←→ 판돈 · ↑↓ 고르기 · E 걸기 · Esc 일어나기',
-      top: () => `<div class="cardbox"><i>${card}</i><span>${msg}</span></div>판돈: ${BETS.map((b, i) => `<span class="${i === bet ? 'on' : ''}">${b}</span>`).join('')}`,
-      key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = (bet + (c === 'ArrowRight' ? 1 : BETS.length - 1)) % BETS.length; return true; } return false; },
-      rows: () => [{ label: '다음 패가 더 높다', right: '×1.9', on: () => play(true) }, { label: '다음 패가 더 낮다', right: '×1.9', on: () => play(false) }],
+      top: () => `<div class="cardbox"><i>${card}</i><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '지금 패보다 다음 패가 높을지 낮을지 건다. 같은 패는 판이 먹는다.')}</span></div>${stakes(bet)}`,
+      key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = moveBet(bet, c); return true; } return false; },
+      rows: () => [{ label: '다음 패가 더 높다', right: '×1.9', dim: card === 10, on: () => play(true) }, { label: '다음 패가 더 낮다', right: '×1.9', dim: card === 1, on: () => play(false) }],
     });
   }
   const YUT = [['도', 5.8], ['개', 2.6], ['걸', 2.6], ['윷', 7], ['모', 35]];
   function yut() {
-    let bet = 0, msg = '';
+    let bet = fit(1), msg = '';
     const throwYut = (pickI) => {
-      if (!pay(BETS[bet])) return;
+      if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
+      bag.don -= BETS[bet]; ctx.hud();
       let flat = 0; for (let i = 0; i < 4; i++) if (Math.random() < 0.6) flat++;
       const res = flat === 0 ? 4 : flat - 1; // 0 flat = 모, 1 = 도, 2 = 개, 3 = 걸, 4 = 윷
       const sticks = '▮'.repeat(flat) + '▯'.repeat(4 - flat);
-      if (res === pickI) { const w = Math.round(BETS[bet] * YUT[pickI][1]); bag.don += w; ctx.hud(); sfx(pickI >= 3 ? 'get' : 'pick'); msg = `${sticks} ${YUT[res][0]}! 땄다 +${w}`; }
-      else { sfx('blip'); msg = `${sticks} ${YUT[res][0]}… 잃었다`; }
+      if (res === pickI) { const w = Math.round(BETS[bet] * YUT[pickI][1]); bag.don += w; ctx.hud(); sfx(pickI >= 3 ? 'get' : 'pick'); msg = `「${YUT[pickI][0]}」에 ${BETS[bet]} · ${sticks} ${YUT[res][0]}! 땄다 +${w}`; }
+      else { sfx('blip'); msg = `「${YUT[pickI][0]}」에 ${BETS[bet]} · ${sticks} ${YUT[res][0]}… 잃었다`; }
+      bet = fit(bet);
     };
     openPanel({
       title: '들녘 윷판 · 윷쟁이 영감', footer: '←→ 판돈 · ↑↓ 패 고르기 · E 던지기 · Esc 일어나기',
-      top: () => `<div class="cardbox"><span>${msg || '어느 패가 나올지 걸어 보게.'}</span></div>판돈: ${BETS.map((b, i) => `<span class="${i === bet ? 'on' : ''}">${b}</span>`).join('')}`,
-      key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = (bet + (c === 'ArrowRight' ? 1 : BETS.length - 1)) % BETS.length; return true; } return false; },
+      top: () => `<div class="cardbox"><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '어느 패가 나올지 걸어 보게.')}</span></div>${stakes(bet)}`,
+      key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = moveBet(bet, c); return true; } return false; },
       rows: () => YUT.map(([n, m], i) => ({ label: `${n}가 나온다`, right: `×${m}`, on: () => throwYut(i) })),
     });
   }
