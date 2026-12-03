@@ -211,6 +211,10 @@ export function buildOreumMap() {
   // crater rim lookout
   const top = trail[trail.length - 1];
   const lookout = [top.x, top.y]; // 정상 전망대
+  // 동백 숲 속 이름 없는 돌무더기: a quiet place nobody explains (an easter egg, it changes nothing in the story)
+  const memorial = [50, 39];
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2 + 0.3; objects.push({ kind: 'camellia', x: memorial[0] + 0.5 + Math.cos(a) * 2.3, y: memorial[1] + 0.5 + Math.sin(a) * 1.9 }); }
+  objects.push({ kind: 'cairn', x: memorial[0] + 0.5, y: memorial[1] + 0.5 });
   objects.push({ kind: 'cavemouth', x: 48.5, y: 7.2 }); // 거문오름 분화구 숲: the way down into the lava tubes
 
   // 제주마 pasture (west), stone-walled
@@ -249,7 +253,7 @@ export function buildOreumMap() {
   for (const [x, y] of [[22, 6], [30, 4], [45, 34], [24, 38], [50, 8]]) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
 
   const trailSet = new Set(trail.map((p) => p.key));
-  const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, lookout,
+  const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, lookout, memorial,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' },

@@ -239,7 +239,7 @@ const combat = createCombat({
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
-  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen() || economy.isOpen() || economy.fishing(),
+  busy: () => !!dq || !!choiceCb || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen() || economy.isOpen() || economy.fishing(),
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -342,6 +342,7 @@ addEventListener('keydown', (ev) => {
   if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && growthSel < 0) { settings.open(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
   keys[e.code] = true;
+  if (choiceCb) { e.preventDefault(); if (!e.repeat) choiceKey(e.code); return; }
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
@@ -378,6 +379,30 @@ function dismount() {
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.fx = player.tx; player.fy = player.ty; break; }
   player.place();
 }
+// ---------------- 동백 숲의 돌무더기 (이스터에그)
+const choiceEl = document.createElement('div'); choiceEl.id = 'choice'; choiceEl.className = 'hide'; document.body.appendChild(choiceEl);
+let choiceCb = null, choiceSel = 0, choiceOpts = [];
+function choose(q, opts, cb) { choiceOpts = opts; choiceSel = 0; choiceCb = cb; choiceEl.classList.remove('hide'); drawChoice(q); }
+function drawChoice(q) { choiceEl.innerHTML = `<p>${q ?? choiceEl.dataset.q}</p>` + choiceOpts.map((o, i) => `<div class="${i === choiceSel ? 'on' : ''}">${i === choiceSel ? '▶' : '　'} ${o}</div>`).join(''); if (q) choiceEl.dataset.q = q; }
+function choiceKey(code) {
+  if (code === 'ArrowUp' || code === 'ArrowDown') { choiceSel = (choiceSel + 1) % choiceOpts.length; drawChoice(); return; }
+  if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) { choiceEl.classList.add('hide'); const cb = choiceCb; choiceCb = null; cb(choiceSel); }
+}
+function memorialVisit() {
+  if (talked.memorial) { say('', [['동백꽃이 눈 위에 떨어져 있다. 돌무더기는 여전히 말이 없다.', '']]); return; }
+  say('', [
+    ['눈 덮인 동백 숲 한가운데, 누가 쌓았는지 모를 돌무더기가 있다.', ''],
+    ['새소리도, 바람 소리도 이곳에서만은 잦아든다.', ''],
+    ['어쩐지… 언젠가 이 섬에 아주 큰 슬픔이 내릴 것만 같다.', ''],
+  ], () => choose('고개를 숙일까?', ['추모한다', '그냥 지나간다'], (i) => {
+    if (i !== 0) { toast('발걸음을 돌렸다.', ''); return; }
+    talked.memorial = 1; sfx('chime');
+    const petals = [];
+    for (let k = 0; k < 40; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.08), new THREE.MeshBasicMaterial({ color: k % 5 ? 0xc8182a : 0xf2c33a, side: THREE.DoubleSide })); m.position.set(map.memorial[0] + 0.5 + (Math.random() - 0.5) * 5, 2.5 + Math.random() * 2, map.memorial[1] + 0.5 + (Math.random() - 0.5) * 4); scene.add(m); petals.push(m); }
+    let t0 = 0; const fall = () => { t0 += 0.016; for (const m of petals) { if (m.position.y > 0.03) { m.position.y -= 0.012; m.position.x += Math.sin(t0 * 2 + m.id) * 0.004; m.rotation.x += 0.05; m.rotation.z += 0.03; } else m.rotation.set(-Math.PI / 2, 0, m.rotation.z); } if (t0 < 7) requestAnimationFrame(fall); }; fall();
+    setTimeout(() => say('', [['고개를 숙였다. 동백꽃 한 송이가 목을 떨구듯 눈 위로 떨어졌다.', ''], ['이 자리를 오래 기억하기로 했다.', '']]), 1500);
+  }));
+}
 function act() {
   if (dq) { nextLine(); return; }
   if (economy.fishing()) { economy.reel(); return; }
@@ -403,6 +428,7 @@ function act() {
     say('정낭', [['정주석 구멍에 정낭 세 개가 모두 걸쳐져 있다.', ''], ['하나는 "곧 돌아옴", 둘은 "조금 멀리 감", 셋은 "멀리 떠남"이라는 뜻이다.', ''], ['할망은… 어디까지 가 버린 걸까.', '']]); return;
   }
   const sg = map.objects.find((o) => o.kind === 'sign' && Math.floor(o.x) === fx && Math.floor(o.y) === fy);
+  if (map.memorial && Math.hypot(player.tx - map.memorial[0], player.ty - map.memorial[1]) < 1.6) { memorialVisit(); return; }
   if (sg) { if (sg.title === '현상금 방') economy.bountyBoard(); else say('표지판 · ' + sg.title, sg.lines); return; }
   if (economy.canFish(fx, fy) && !riding) { economy.startFish(fx, fy); return; }
   // horses: mount / dismount
