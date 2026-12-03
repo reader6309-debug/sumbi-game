@@ -354,6 +354,7 @@ export function buildWorld(scene, map, sky) {
   }
   // instanced voxel models
   const tuftG = [1, 2, 3, 4].map((k) => geo(VM.tuft(k), S));
+  const smallGeos = new Set(tuftG);
   tuftSpots.forEach((p, i) => put(tuftG[i % 4], p.x, p.y, i));
   const carrotG = [1, 2, 3].map((k) => geo(VM.carrot(k), S)), radG = [1, 2].map((k) => geo(VM.radish(k), S));
   carrotSpots.forEach((p, i) => put(carrotG[i % 3], p.x, p.y, i));
@@ -361,7 +362,7 @@ export function buildWorld(scene, map, sky) {
   for (const { g, list, mat } of Object.values(inst)) {
     const im = new THREE.InstancedMesh(g, mat, list.length);
     list.forEach((mtx, i) => im.setMatrixAt(i, mtx));
-    im.castShadow = true; im.receiveShadow = true;
+    im.castShadow = mat !== windMat && !smallGeos.has(g); im.receiveShadow = true;
     scene.add(im);
   }
   mats.paper = paperMat;

@@ -50,7 +50,7 @@ export function bakeGround(map) {
     if (t === T.GRASS) {
       // little grass marks: a dark "ʌ" with a light tip, on a jittered 6-px grid
       const cx = Math.floor(px / 6), cy = Math.floor(py / 6);
-      if (hash(cx, cy, 9) < 0.42) {
+      if (hash(cx, cy, 9) < 0.16) {
         const ox = cx * 6 + 1 + Math.floor(hash(cx, cy, 10) * 3), oy = cy * 6 + 2 + Math.floor(hash(cx, cy, 11) * 3);
         if ((px === ox && py === oy) || (Math.abs(px - ox) === 1 && py === oy + 1)) c = p.dark;
         if (px === ox && py === oy - 1) c = p.light;

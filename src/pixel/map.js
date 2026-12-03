@@ -106,7 +106,7 @@ export function buildMap() {
   for (const [x, y] of [[22, 15], [31, 15], [12, 20], [41, 19], [22, 29], [41, 28], [53, 21]]) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`)) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
 
   // grass tufts and flowers scattered on open grass
-  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 13.1 + y * 7.7)) < 0.35) objects.push({ kind: 'tuft', x: x + 0.2 + Math.abs(r(x + y)) * 0.6, y: y + 0.3 + Math.abs(r(x * y + 1)) * 0.5 });
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 13.1 + y * 7.7)) < 0.18) objects.push({ kind: 'tuft', x: x + 0.2 + Math.abs(r(x + y)) * 0.6, y: y + 0.3 + Math.abs(r(x * y + 1)) * 0.5 });
 
   return { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down' }] };
 }
@@ -137,7 +137,11 @@ export function buildOreumMap() {
   rect(8, 12, 20, 2, T.PATH);
   rect(8, 12, 2, 10, T.PATH);
   // spiral trail up the oreum: heights rise gently along it
-  const trail = [];
+  const trail = [], trailPts = [];
+  for (let k = 0; k <= 240; k++) {
+    const a = Math.PI * 0.95 + k / 240 * Math.PI * 1.9, rr = OREUM.r - 0.6 - k / 240 * (OREUM.r - 3.2);
+    trailPts.push({ x: OREUM.cx + Math.cos(a) * rr, y: OREUM.cy + Math.sin(a) * rr, h: 0.25 + (k / 240) * (OREUM.top - 0.8) });
+  }
   for (let k = 0; k <= 60; k++) {
     const a = Math.PI * 0.95 + k / 60 * Math.PI * 1.9, rr = OREUM.r - 0.6 - k / 60 * (OREUM.r - 3.2);
     const x = Math.round(OREUM.cx - 0.5 + Math.cos(a) * rr), y = Math.round(OREUM.cy - 0.5 + Math.sin(a) * rr);
@@ -168,25 +172,28 @@ export function buildOreumMap() {
   rect(sx - 1, sy + 3, 3, 3, T.PATH);
   for (let y = sy + 3; y < 12; y++) set(sx, y, T.PATH);
 
-  // trees around the edges (곰솔 and camellia), 억새 everywhere open
+  // trees around the edges (곰솔 and camellia); 억새 grows in drifts, leaving open meadow between
+  const drift = (x, y) => 0.5 + 0.28 * Math.sin(x * 0.31 + Math.sin(y * 0.17) * 2) + 0.22 * Math.sin(y * 0.27 - x * 0.12 + 1.3);
   const r = (n) => Math.abs((Math.sin(n * 91.7) * 43758.5) % 1);
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
     const edge = x < 2 || x > W - 3 || y > H - 3;
     const free = at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && heights[y * W + x] === 0;
     if (edge && free && r(x * 7 + y) > 0.25 && !(y < 2 && x > 23 && x < 30)) objects.push({ kind: 'pine', x: x + 0.5, y: y + 0.6 });
-    else if (free && !edge && r(x * 13.1 + y * 7.7) < 0.55 && !(x > px0 && x < px0 + pw - 1 && y > py0 && y < py0 + ph - 1)) objects.push({ kind: 'eoksae', x: x + 0.15 + r(x + y) * 0.7, y: y + 0.2 + r(x * y + 1) * 0.6 });
+    else if (free && !edge && drift(x, y) > 0.62 && at(x, y) === T.GRASS && !(x > px0 - 1 && x < px0 + pw && y > py0 - 1 && y < py0 + ph)) {
+      for (let k = 0; k < 2; k++) objects.push({ kind: 'eoksae', x: x + 0.1 + r(x + y + k * 9) * 0.8, y: y + 0.1 + r(x * y + 1 + k * 5) * 0.8 });
+    }
     else if (free && x > px0 && x < px0 + pw - 1 && y > py0 && y < py0 + ph - 1 && r(x * 3 + y) < 0.35) objects.push({ kind: 'tuft', x: x + 0.3, y: y + 0.5 });
   }
-  for (let k = 0; k < 220; k++) { // 억새 on the oreum slopes too
+  for (let k = 0; k < 40; k++) { // a few 억새 on the oreum slopes, kept clear of the trail
     const a = r(k * 1.7) * Math.PI * 2, d = 2.8 + r(k * 2.3) * (OREUM.r - 3.2);
     const x = OREUM.cx - 0.5 + Math.cos(a) * d, y = OREUM.cy - 0.5 + Math.sin(a) * d;
-    if (!trail.some((p) => p.x === Math.floor(x) && p.y === Math.floor(y))) objects.push({ kind: 'eoksae', x, y, onHill: true });
+    if (trailPts.every((p) => Math.hypot(p.x - x - 0.5, p.y - y - 0.5) > 1.8)) objects.push({ kind: 'eoksae', x, y, onHill: true });
   }
   for (const [x, y] of [[22, 6], [30, 4], [45, 34], [24, 38], [50, 8]]) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
   objects.push({ kind: 'sign', x: 28.4, y: 13.6, text: '↑ 숨비마을  ← 본향당 · 목장  → 오름' });
 
   const trailSet = new Set(trail.map((p) => p.key));
-  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, inland: true,
+  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up' }] };
 }

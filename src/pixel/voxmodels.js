@@ -11,7 +11,7 @@ const PINE = [0x173a30, 0x1f4a3a, 0x285a44, 0x336c4c];
 const BARK = [0x4a3426, 0x5e4230, 0x6e4e38, 0x846044];
 const AUTUMN = [0x9a7020, 0xbb8c2a, 0xd6a83a, 0xe8c35a];
 const BASALT = [0x2e3138, 0x3a3e46, 0x464b55, 0x535965, 0x626976];
-const WALLST = [0x3c4049, 0x4c515c, 0x5c626e, 0x6e7582, 0x848b98];
+const WALLST = [0x454a54, 0x515762, 0x5d6470, 0x6a717e, 0x7a8290];
 const STRAW = [0x9a6e32, 0xb4843c, 0xc8994a, 0xd8ad5c, 0xe6c070];
 
 // ---------------------------------------------------------------- trees
@@ -25,7 +25,7 @@ export function camellia(seed) {
     const [x, y, z] = k.split(',').map(Number);
     if (y < 7) continue;
     const exposed = !v.has(x + 1, y, z) || !v.has(x - 1, y, z) || !v.has(x, y + 1, z) || !v.has(x, y, z + 1) || !v.has(x, y, z - 1);
-    if (exposed && hash(x, y, z + seed) < 0.06) { v.set(x, y, z, 0xd8203a); if (!v.has(x, y + 1, z)) v.set(x, y + 1, z, hash(x, y, z) < 0.5 ? 0xff5a6a : 0xf2c33a); }
+    if (exposed && hash(x, y, z + seed) < 0.06) { v.set(x, y, z, 0xd8203a); if (!v.has(x, y + 1, z) && hash(x, z, y) < 0.3) v.set(x, y + 1, z, 0xe83a4e); }
   }
   // two fallen blossoms
   v.set(5, 0, 4, 0xc01830); v.set(-6, 0, -2, 0xc01830);
@@ -134,10 +134,10 @@ export function addWallTile(V, tx, tz, opts = {}) {
   for (let c = 0; c < courses; c++) {
     let x = x0 - ((c % 2) ? 2 : 0) + Math.floor(hash(tx, tz, c) * 2);
     while (x < x0 + 8) {
-      const w = 3 + Math.floor(hash(x, c, tz) * 2), h = 2 + Math.floor(hash(x, c, tx) * 1.5);
-      const cy = base + c * 2.6 + 1.3, cx = x + w / 2, cz = z0 + 4 + (hash(x, tz, c) - 0.5) * 1.2;
-      V.ball(cx, cy, cz, w / 2 - 0.1, h / 2 + 0.1, 1.8, (X, Y, Z) => pick(WALLST, 0.35 + (Y - cy) * 0.25 + (hash(X, Y, Z) - 0.5) * 0.5), (X) => X >= x0 && X < x0 + 8);
-      x += w + (hash(x, c, 5) < 0.25 ? 1 : 0);
+      const w = 4, h = 2.4;
+      const cy = base + c * 2.6 + 1.3, cx = x + w / 2, cz = z0 + 4 + (hash(x, tz, c) - 0.5) * 0.5;
+      V.ball(cx, cy, cz, w / 2 - 0.1, h / 2 + 0.1, 1.8, (X, Y, Z) => pick(WALLST, 0.45 + (Y - cy) * 0.22 + (hash(Math.floor(X / 4), c, Z) - 0.5) * 0.5), (X) => X >= x0 && X < x0 + 8);
+      x += w;
     }
   }
 }
@@ -295,29 +295,54 @@ const SCORIA = [0x5e2a1e, 0x74352a, 0x8a4232, 0x9e5240]; // 송이: red volcanic
 const DRYGRASS = [0x8a8a3e, 0x9e9a48, 0xb2a85a, 0xc6b870];
 const COIR = [0x7a5a36, 0x8c6a42, 0x9e7a4e];
 
-// the oreum as voxel columns: dry grass on top, red scoria showing on the steps,
-// the trail paved with coir mats (야자매트) like real oreum paths
+// the oreum as voxel columns at 1/8 m: a smooth cone (one voxel per step, not stair-blocks),
+// the trail cut in as a flat coir-matted shelf with rope-fence posts along its edge
 export function hillVox(map, W, H) {
   const V = new Vox();
-  for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
-    const h = map.height(tx, ty);
-    if (h <= 0) continue;
-    const top = Math.round(h * 8);
-    const nmin = Math.min(map.height(tx - 1, ty), map.height(tx + 1, ty), map.height(tx, ty - 1), map.height(tx, ty + 1));
-    const low = Math.max(0, Math.round(nmin * 8) - 1);
-    const onTrail = map.trail.has(`${tx},${ty}`);
-    for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) {
-      const edge = x === 0 || z === 0 || x === 7 || z === 7;
-      const X = tx * 8 + x, Z = ty * 8 + z;
-      for (let y = edge ? low : top - 1; y < top; y++) {
-        const depth = top - 1 - y;
-        let c;
-        if (depth === 0) c = onTrail ? (z % 3 === 0 ? COIR[0] : pick(COIR, 0.4 + hash(X, y, Z) * 0.6)) : pick(DRYGRASS, hash(X, y, Z) * 0.9 + 0.05);
-        else if (depth === 1 && !onTrail) c = pick(DRYGRASS, 0.1 + hash(X, y, Z) * 0.3);
-        else c = pick(SCORIA, 0.2 + hash(X >> 1, y, Z >> 1) * 0.8);
-        V.set(X, y, Z, c);
-      }
+  const P = map.trailPts;
+  const cone = (x, y) => { // tile units, continuous
+    const d = Math.hypot(x - 36, y - 20); // OREUM centre
+    if (d >= 10) return 0;
+    let h = 6 * Math.pow(1 - d / 10, 0.85);
+    if (d < 2.6) h -= (2.6 - d) * 0.9;
+    return h;
+  };
+  const nearTrail = (x, y) => { let best = 1e9, bh = 0, bi = 0; for (let i = 0; i < P.length; i += 2) { const d = Math.hypot(P[i].x - x, P[i].y - y); if (d < best) { best = d; bh = P[i].h; bi = i; } } return [best, bh, bi]; };
+  const X0 = 25 * 8, X1 = 47 * 8, Z0 = 9 * 8, Z1 = 31 * 8;
+  const hmap = new Int16Array((X1 - X0) * (Z1 - Z0));
+  const trailMask = new Uint8Array((X1 - X0) * (Z1 - Z0));
+  for (let Z = Z0; Z < Z1; Z++) for (let X = X0; X < X1; X++) {
+    const x = (X + 0.5) / 8, y = (Z + 0.5) / 8;
+    let h = cone(x, y);
+    const [d, th] = nearTrail(x, y);
+    let onT = 0;
+    if (h > 0 && d < 0.55) { h = th; onT = 1; }
+    else if (h > 0 && d < 1.5) { const t = (d - 0.55) / 0.95; h = th + (h - th) * t * t * (3 - 2 * t); }
+    const i = (Z - Z0) * (X1 - X0) + (X - X0);
+    hmap[i] = Math.round(h * 8); trailMask[i] = onT;
+  }
+  const H8 = (X, Z) => (X < X0 || Z < Z0 || X >= X1 || Z >= Z1) ? 0 : hmap[(Z - Z0) * (X1 - X0) + (X - X0)];
+  for (let Z = Z0; Z < Z1; Z++) for (let X = X0; X < X1; X++) {
+    const top = H8(X, Z); if (top <= 0) continue;
+    const low = Math.max(0, Math.min(H8(X - 1, Z), H8(X + 1, Z), H8(X, Z - 1), H8(X, Z + 1)) - 1);
+    const onT = trailMask[(Z - Z0) * (X1 - X0) + (X - X0)];
+    for (let y = Math.min(low, top - 1); y < top; y++) {
+      const depth = top - 1 - y;
+      let c;
+      if (depth === 0) c = onT ? ((Z + X) % 4 === 0 ? COIR[0] : pick(COIR, 0.5 + hash(X, y, Z) * 0.5)) : pick(DRYGRASS, 0.2 + hash(X >> 1, y, Z >> 1) * 0.75);
+      else if (depth < 3) c = onT ? 0x5a4630 : pick(DRYGRASS, 0.05 + hash(X, y, Z) * 0.25);
+      else c = hash(X >> 1, y >> 1, Z >> 1) < 0.25 ? pick(SCORIA, 0.4 + hash(X, y, Z) * 0.5) : (hash(X, y, Z) < 0.5 ? 0x5e4a32 : 0x6e5638);
+      V.set(X, y, Z, c);
     }
+  }
+  // rope-fence posts along the outer edge of the trail
+  for (let i = 0; i < P.length; i += 10) {
+    const p = P[i], q = P[Math.min(P.length - 1, i + 1)];
+    const dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+    const ox = p.x + (-dy / l) * 0.65, oy = p.y + (dx / l) * 0.65;
+    const X = Math.round(ox * 8), Z = Math.round(oy * 8), base = H8(X, Z);
+    for (let y = base; y < base + 5; y++) V.set(X, y, Z, 0x6a4a2e);
+    V.set(X, base + 5, Z, 0x8a6a44);
   }
   return V;
 }
@@ -327,8 +352,8 @@ export function eoksae(seed) {
   const v = new Vox(), r = rng(seed);
   for (let k = 0; k < 9; k++) {
     const bx = Math.floor(r() * 6) - 3, bz = Math.floor(r() * 6) - 3, h = 10 + Math.floor(r() * 8), lean = (r() - 0.5) * 0.35;
-    for (let y = 0; y < h; y++) v.set(bx + Math.round(lean * y), y, bz, y < h - 4 ? (y < 3 ? 0x6a7a3a : 0x9a9a5a) : 0xe8e0cc);
-    for (let y = h - 5; y < h; y++) { v.set(bx + Math.round(lean * y) + 1, y, bz, 0xd8ccb0); if (r() < 0.5) v.set(bx + Math.round(lean * y), y, bz + 1, 0xf0e8d8); }
+    for (let y = 0; y < h; y++) v.set(bx + Math.round(lean * y), y, bz, y < h - 5 ? (y < 3 ? 0x7a7a40 : 0xa89c5c) : 0xe2d2ac);
+    for (let y = h - 5; y < h; y++) { v.set(bx + Math.round(lean * y) + 1, y, bz, 0xd2c09a); if (r() < 0.5) v.set(bx + Math.round(lean * y), y, bz + 1, 0xeee2c4); }
     // leaves arching out at the base
     for (let i = 0; i < 4; i++) v.set(bx + (k % 2 ? i : -i), Math.round(2 + i * 0.8 - i * i * 0.25), bz + (k % 3 === 0 ? 1 : 0), 0x7a8a42);
   }
