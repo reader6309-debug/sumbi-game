@@ -20,7 +20,11 @@ function icon() {
 const ICON = icon();
 
 export function shrineSites(mapName) {
-  if (mapName === 'village') return [{ id: 'haesin', kind: 'stones', name: '해신당', altar: [30, 10], targets: [[29, 11], [31, 11]], stones: [[29, 13], [30, 14]], clear: [28, 9, 32, 16] }];
+  if (mapName === 'village') return [
+    { id: 'haesin', kind: 'stones', name: '해신당', altar: [30, 10], targets: [[29, 11], [31, 11]], stones: [[29, 13], [30, 14]], clear: [28, 9, 32, 16] },
+    // 일뤠당 riddle: set each house's 정낭 to say how far its people went (고·양·부, the three founding clans)
+    { id: 'ilwe', kind: 'gates', name: '일뤠당', altar: [23, 27], gates: [{ yard: 'h5', who: '고씨네', want: 1 }, { yard: 'h7', who: '양씨네', want: 3 }, { yard: 'h8', who: '부씨네', want: 2 }], clear: [22, 26, 24, 28] },
+  ];
   return [
     { id: 'bonhyang', kind: 'cloth', name: '본향당', altar: [9, 8], posts: [[6, 6], [12, 6], [6, 9], [12, 9]], colors: [0xd8303a, 0xf4d040, 0x3a7ad8, 0xf4f0e6] },
     { id: 'deungbul', kind: 'lamps', name: '등불 당', altar: [47, 29], lamps: [[44, 26], [50, 26], [44, 32], [50, 32]], clear: [43, 25, 51, 33] },
@@ -44,7 +48,7 @@ export function createShrines(ctx) {
   function reward(site) {
     done[site.id] = true;
     ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
-    ctx.fanfare({ icon: ICON, kicker: `${site.name} · 본향당 ${ctx.bag.dang}곳`, title: `숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳을 돌았다 · 체력이나 숨을 키울 수 있다' : `본향당 ${4 - (ctx.bag.dang % 4)}곳을 더 돌면 체력이나 숨이 자란다` });
+    ctx.fanfare({ icon: ICON, kicker: `${site.name} · 본향당 ${ctx.bag.dang}곳`, title: `숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳을 돌았다 · 체력이나 숨을 키울 수 있다' : `본향당 ${4 - (ctx.bag.dang % 4)}곳을 더 돌면 체력이나 숨이 자란다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
   }
 
   // ---------------------------------------------------------------- 해신당: 먹돌 밀기
@@ -100,6 +104,23 @@ export function createShrines(ctx) {
       });
     }
   }
+
+  // ---------------------------------------------------------------- 일뤠당: 정낭 수수께끼
+  const E8 = 1 / 8;
+  function setPoles(o, n) {
+    o.poles = n;
+    const poles = o.mesh.children.slice(2);
+    poles.forEach((c, k) => {
+      if (k < n) { c.position.set(0, (2 + k * 2) * E8, 0); c.rotation.set(0, 0, 0); }
+      else { c.position.set(1.3, 0.05 + k * 0.08, 0.3 + k * 0.15); c.rotation.set(0, 1.2, 0.1); }
+    });
+    for (const dx of [-1, 0]) { const k = `${Math.floor(o.x + dx)},${Math.floor(o.y)}`; if (n === 3) world.solids.add(k); else world.solids.delete(k); }
+  }
+  for (const site of sites) if (site.kind === 'gates') {
+    site.gateObjs = site.gates.map((g) => ({ ...g, o: map.objects.find((o) => o.kind === 'jeongnang' && o.yard === g.yard) }));
+    if (done[site.id]) site.gateObjs.forEach((g) => setPoles(g.o, g.want));
+  }
+  function gatesSolved(site) { return site.gateObjs.every((g) => g.o.poles === g.want); }
 
   // push a stone: returns true when the player's step pushes one
   function tryPush(x, y, dx, dy) {
@@ -165,6 +186,28 @@ export function createShrines(ctx) {
             site.state.i++;
             if (site.state.i >= site.seq.length) { site.state.mode = 'done'; setTimeout(() => ctx.say(site.name, [['바람이 멎고, 신목이 크게 한 번 흔들렸다.', ''], ['"잊어불지 말라." 할망 목소리 같은 바람이다.', '"잊어버리지 마라."']], () => reward(site)), 400); }
           } else { site.state = { mode: 'show', i: 0, t: -0.9 }; ctx.toast('바람이 다시 분다.', '순서를 다시 보자.'); }
+          return true;
+        }
+      }
+      if (site.kind === 'gates') {
+        if (atAltar) {
+          if (done[site.id]) { ctx.say(site.name, [['아이덜 무사허게 자라게 해 줍서.', '아이들이 무사히 자라게 해 주세요.']]); return true; }
+          ctx.say(site.name, [
+            ['일뤠당. 아이들 아픈 데 없이 크라고 비는 당이다. 돌에 글이 새겨져 있다.', ''],
+            ['"고씨네 할망은 아침에 밭에 잠깐 나가고,"', ''],
+            ['"양씨네는 육지 가서 오래 안 오고,"', ''],
+            ['"부씨네는 오일장 갔다 저녁에 온다."', ''],
+            ['"집집 정낭이 바르게 말하믄, 당이 웃으리라."', '집집마다 정낭이 바르게 말하면, 당이 웃으리라.'],
+          ]);
+          return true;
+        }
+        const g = site.gateObjs.find((q) => Math.abs(q.o.x - 0.5 - fx) <= 1 && Math.floor(q.o.y) === fy);
+        if (g) {
+          if (done[site.id]) { ctx.toast(`${g.who} 정낭`, ['비어 있음', '곧 돌아옴', '조금 멀리', '멀리 나감'][g.o.poles]); return true; }
+          if ((g.o.poles + 1) % 4 === 3 && player.ty === Math.floor(g.o.y) && Math.abs(player.tx + 0.5 - g.o.x) < 1.1) { ctx.toast('정낭 한가운데 서 있다.', '한 걸음 물러서서 걸자.'); return true; }
+          setPoles(g.o, (g.o.poles + 1) % 4);
+          ctx.toast(`${g.who} 정낭 · 나무 ${g.o.poles}개`, ['집에 사람이 있음', '곧 돌아옴', '조금 멀리 나감', '멀리 나감'][g.o.poles]);
+          if (gatesSolved(site)) setTimeout(() => ctx.say(site.name, [['어디선가 아이 웃음소리 같은 바람이 지나간다.', ''], ['세 집 정낭이 바르게 말하고 있다.', '']], () => { done[site.id] = true; reward(site); }), 400);
           return true;
         }
       }

@@ -69,7 +69,7 @@ export function buildMap() {
     // house at the back of the yard, facing the gap
     const hy = yd.side === 'n' ? yd.y + 1 : yd.y + h - 4;
     objects.push({ kind: 'house', x: yd.x + 2, y: hy, w: 5, d: 3, face: yd.side === 'n' ? 's' : 'n', id: yd.id });
-    objects.push({ kind: 'jeongnang', x: gx + 1, y: gy + 0.5, poles: yd.id === 'sundeok' ? 3 : yd.id === 'okja' ? 1 : 0 });
+    objects.push({ kind: 'jeongnang', yard: yd.id, x: gx + 1, y: gy + 0.5, poles: yd.id === 'sundeok' ? 3 : yd.id === 'okja' ? 1 : 0 });
     const jx = yd.x + 7, jy = yd.side === 'n' ? yd.y + 5 : yd.y + 1.6;
     if (yd.id === 'h3') { // 갈옷 옷방: persimmon-dyed cloth drying on a line, a shop sign by the gate
       objects.push({ kind: 'clothesline', x: yd.x + 5.6, y: yd.y + 4.4 });
@@ -137,6 +137,9 @@ export function buildMap() {
     { x: 24, y: 30, title: '구좌 당근밭', lines: [['검은 흙 밭에 밭담을 둘렀수다.', '검은 흙 밭에 밭담을 둘렀어요.'], ['바람이 돌 틈으로 빠져나가 담이 안 무너져마씸.', '바람이 돌 틈으로 빠져나가서 담이 무너지지 않아요.']] },
     { x: 2, y: 22, onPath: true, title: '← 종달리', lines: [['← 종달리 · 지미봉', ''], ['(아직 갈 수 없는 길)', '']] },
     { x: 53, y: 22, onPath: true, title: '하도 해변 →', lines: [['하도 해변 · 철새도래지 →', ''], ['(아직 갈 수 없는 길)', '']] },
+    { x: 6, y: 23, title: '고씨네', lines: [['고씨네 집', ''], ['정낭을 만지면 나무를 걸거나 내릴 수 있다.', '']] },
+    { x: 36, y: 23, title: '양씨네', lines: [['양씨네 집', '']] },
+    { x: 46, y: 23, title: '부씨네', lines: [['부씨네 집', '']] },
     { x: 28, y: 41, title: '↓ 오름 들녘', lines: [['↓ 오름 들녘', '억새 들판 · 제주마 목장 · 본향당']] },
   ]);
   return M;

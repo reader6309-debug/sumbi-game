@@ -61,7 +61,7 @@ export function createCombat(ctx) {
   const st = {
     hpMax: saved.hpMax ?? 6, // half-shells: 6 = 전복 껍데기 3칸
     hp: saved.hp ?? saved.hpMax ?? 6,
-    breathMax: 100, breath: 100, breathWait: 0,
+    breathMax: saved.breathMax ?? 100, breath: saved.breathMax ?? 100, breathWait: 0,
     skills: ctx.params.get('skills') === 'all' ? [...ORDER] : (saved.skills ?? []),
     sel: 0, inv: 0, dead: false,
   };
@@ -421,6 +421,7 @@ export function createCombat(ctx) {
     if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '물 밖으로 나가자.'); } }
     const bar = vital.querySelector('#breath i');
     bar.style.width = `${(st.breath / st.breathMax) * 100}%`;
+    bar.parentElement.style.width = `${150 * st.breathMax / 100}px`;
     bar.parentElement.classList.toggle('low', st.breath < 30);
     vital.querySelector('#breath').style.opacity = st.breath >= st.breathMax - 0.5 && !water ? 0.35 : 1;
     drawHp();
@@ -613,6 +614,7 @@ export function createCombat(ctx) {
   return {
     st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
-    save: () => ({ hp: st.hp, hpMax: st.hpMax, skills: st.skills, skillSel: st.sel }),
+    save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, skills: st.skills, skillSel: st.sel }),
+    grow: (kind) => { if (kind === 'hp') { st.hpMax += 2; st.hp = st.hpMax; } else { st.breathMax += 25; st.breath = st.breathMax; } lastHp = -1; drawHp(); },
   };
 }

@@ -187,7 +187,7 @@ const combat = createCombat({
   enemySpots: enemySpots(), fireShrine: map.fireShrine, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
-  busy: () => !!dq || closet.isOpen() || sleeping,
+  busy: () => !!dq || closet.isOpen() || sleeping || growthSel >= 0,
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
@@ -206,7 +206,22 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
-const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, growth: () => openGrowth(), blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+// 본향당 네 곳마다: 전복 껍데기 한 칸 or 숨 늘리기
+let growthSel = -1;
+const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
+function drawGrowth() {
+  growthEl.innerHTML = `<b>본향당 네 곳의 가호</b><p>무엇을 키울까?</p><div class="opts">` +
+    [['전복 껍데기 한 칸', '체력이 늘어난다'], ['숨 한 마디', '더 오래 달리고 잠수한다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
+}
+function openGrowth() { growthSel = 0; growthEl.classList.remove('hide'); drawGrowth(); }
+function growthKey(code) {
+  if (code === 'ArrowLeft' || code === 'ArrowRight') { growthSel = 1 - growthSel; drawGrowth(); }
+  if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) {
+    combat.grow(growthSel === 0 ? 'hp' : 'breath'); growthEl.classList.add('hide');
+    toast(growthSel === 0 ? '전복 껍데기가 한 칸 늘었다.' : '숨이 한 마디 길어졌다.', '본향당의 가호'); growthSel = -1;
+  }
+}
 const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
@@ -226,6 +241,7 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
+  if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
   if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
@@ -483,7 +499,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine;
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map;
 loop();
 if (!STILL) cine.arrive(...AREA);
 sessionStorage.removeItem('sumbi');
