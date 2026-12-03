@@ -693,24 +693,61 @@ function storyGoal() {
   if (INTRO) return introGoal();
   if (ENDING || TITLE) return null;
   const done = shrines.save() ?? {}, skills = combat.st.skills, B = saved.bossDone;
-  const exitTo = (to, label) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label } : { x: (e.x0 + e.x1) / 2 + 0.5, y: e.y + 0.5, label }; };
-  const site = (id, label) => { const s = shrineSites(MAPNAME).find((x) => x.id === id); return s && !done[id] ? { x: s.altar[0] + 0.5, y: s.altar[1] + 0.5, label } : null; };
+  const exitTo = (to, label, todo) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label, todo } : { x: (e.x0 + e.x1) / 2 + 0.5, y: e.y + 0.5, label, todo }; };
+  const site = (id, label, todo) => { const s = shrineSites(MAPNAME).find((x) => x.id === id); return s && !done[id] ? { x: s.altar[0] + 0.5, y: s.altar[1] + 0.5, label, todo } : null; };
   if (VILLAGE) {
-    if (!sumTaken) return { x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결' };
-    return site('haesin', '해신당') ?? site('ilwe', '일뤠당') ?? (!B || !done.bonhyang || !done.deungbul ? exitTo('oreum', '오름 들녘으로') : null);
+    if (!sumTaken) return { x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' };
+    return site('haesin', '해신당', '해신당: 먹돌 두 개를 밀어 제단 앞 빈자리에 채우자 · 제단에서 E로 방법 듣기')
+      ?? site('ilwe', '일뤠당', '일뤠당: 세 집의 정낭을 알맞게 걸자 · 제단에서 E로 단서 듣기')
+      ?? (!B || !done.bonhyang || !done.deungbul ? exitTo('oreum', '오름 들녘', '마을 남쪽 끝 길로 나가 오름 들녘으로 가자') : null);
   }
   if (CAVE) {
     const z = map.zones;
-    if (!skills.includes('bulssi')) return { x: z.column.x + 0.5, y: z.column.y + 0.5, label: '불의 신당' };
-    if (!B) return { x: z.boss.x, y: z.boss.y, label: '큰 뱀' };
-    return saved.endingSeen ? exitTo('oreum', '오름으로') : exitTo('village', '바닷가로');
+    if (!skills.includes('bulssi')) return { x: z.column.x + 0.5, y: z.column.y + 0.5, label: '불의 신당', todo: '굴 안 용암석주 발치의 불씨를 얻자 (E)' };
+    if (!B) return { x: z.boss.x, y: z.boss.y, label: '큰 뱀', todo: '굴 안쪽 큰 뱀에게 가자 · 불씨(C)로 검은 탈을 태우고 빗창(X)으로 친다' };
+    return saved.endingSeen ? exitTo('oreum', '오름', '굴 입구로 나가 오름으로 돌아가자') : exitTo('village', '바닷가', '호수 너머 바닷가로 나가자');
   }
-  // 오름 들녘
-  if (!done.bonhyang) return site('bonhyang', '본향당');
-  if (!B) return exitTo('cave', '굴 입구 · 불의 신당');
-  if (!done.deungbul) return site('deungbul', '등불당');
-  if (map.lookout && !mapui.isFull()) return { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상' };
+  if (!done.bonhyang) return site('bonhyang', '본향당', '본향당: 신목 둘레에 물색 천을 걸자 · 제단에서 E로 방법 듣기');
+  if (!B) return exitTo('cave', '굴 입구', '북동쪽 굴 입구로 들어가 불의 신당을 찾자');
+  if (!done.deungbul) return site('deungbul', '등불당', '등불당: 네 돌등 앞에서 E를 눌러 불을 모두 밝히자');
+  if (map.lookout && !mapui.isFull()) return { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상', todo: '오름 정상에 올라 들녘을 내려다보자' };
   return null;
+}
+
+// 다음 할 일 카드 + 목적지 위 빛기둥 (world beacon)
+const questEl = document.createElement('div'); questEl.id = 'quest'; questEl.className = 'hide'; document.body.appendChild(questEl);
+const beacon = new THREE.Group();
+{
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 9, 16, 1, true), beamMat); beam.position.y = 4.5; beacon.add(beam);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd070).multiplyScalar(2.2) })); gem.position.y = 1.9; gem.scale.y = 1.5; beacon.add(gem);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd070, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); ring.position.y = 0.04; beacon.add(ring);
+  beacon.userData = { beam, gem, ring }; beacon.visible = false; scene.add(beacon);
+}
+let questKey = '';
+function updateQuest(t) {
+  const g = storyGoal();
+  const hideCard = !g || INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen();
+  questEl.classList.toggle('hide', hideCard);
+  beacon.visible = !!g;
+  if (!g) return;
+  const d = Math.round(Math.hypot(g.x - (player.fx + 0.5), g.y - (player.fy + 0.5)));
+  const ang = Math.atan2(g.y - (player.fy + 0.5), g.x - (player.fx + 0.5));
+  const arrow = d < 2 ? '●' : '→↘↓↙←↖↑↗'[(Math.round(ang / (Math.PI / 4)) + 8) % 8];
+  const key = `${g.label}|${g.todo}|${d}|${arrow}`;
+  if (key !== questKey) {
+    const fresh = !questKey.startsWith(`${g.label}|`);
+    questKey = key;
+    questEl.innerHTML = `<small>다음 할 일</small><b>${g.todo ?? g.label}</b><span><i>${arrow}</i>${g.label} · ${d < 2 ? '바로 여기' : `${d}걸음`}</span>`;
+    if (fresh) { questEl.classList.remove('pop'); void questEl.offsetWidth; questEl.classList.add('pop'); }
+  }
+  const { beam, gem, ring } = beacon.userData;
+  const h = map.surface ? map.surface(g.x, g.y) : 0;
+  beacon.position.set(g.x, h, g.y);
+  const near = Math.min(1, d / 6); // fade the beam out as you arrive so it doesn't cover the puzzle
+  beam.material.opacity = (0.32 + 0.16 * Math.sin(t * 3)) * near; beam.visible = near > 0.05;
+  gem.position.y = 1.9 + Math.sin(t * 2.4) * 0.15; gem.rotation.y = t * 1.8;
+  ring.scale.setScalar(1 + ((t * 0.8) % 1) * 1.4); ring.material.opacity = 0.8 * (1 - ((t * 0.8) % 1));
 }
 
 // 도감: things come into view → a black silhouette; arriving somewhere → the place is filled in
@@ -741,6 +778,7 @@ function loop() {
   economy.update(dt, t);
   shrines.update(dt, t);
   dexWatch(dt);
+  updateQuest(t);
   for (const it of items) if (!it.taken) { const k = 0.5 + 0.5 * Math.sin(t * 3 + it.ph); it.glint.scale.setScalar(0.5 + k * 0.7); it.glint.material.opacity = 0.35 + k * 0.65; it.glint.position.y = 0.45 + k * 0.15; }
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {

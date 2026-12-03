@@ -293,3 +293,15 @@ body.titling #weather, body.cinema #weather { display: none; }
 #goal .gold { display: inline; font: inherit; color: #ffd27a; margin: 0; }
 
 #panel .top span.no { opacity: .35; text-decoration: line-through; }
+
+/* 다음 할 일 */
+#quest { position: fixed; right: 18px; top: 348px; width: 250px; z-index: 12; padding: 9px 12px 10px; font: 13px/1.45 'Galmuri11';
+  color: #3a2410; background: linear-gradient(#fff6df, #fbe7bd); border: 3px solid #b8742a; border-radius: 10px; box-shadow: 0 0 0 2px #fff6df inset, 0 5px 0 rgba(0,0,0,.22), 0 0 18px rgba(255,176,46,.35); }
+#quest.hide { display: none; }
+#quest small { display: block; font: 10px 'Galmuri9'; letter-spacing: .2em; color: #b8742a; }
+#quest b { display: block; margin: 2px 0 5px; font: 700 13px/1.45 'Galmuri11'; }
+#quest span { display: flex; align-items: center; gap: 6px; font: 12px 'Galmuri9'; color: #7a4a18; }
+#quest i { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #e07018; color: #fff; font: 700 14px 'Galmuri11'; animation: qpulse 1.4s infinite; }
+@keyframes qpulse { 50% { box-shadow: 0 0 0 5px rgba(224,112,24,.25); } }
+#quest.pop { animation: qpop .6s cubic-bezier(.2,1.4,.4,1); } @keyframes qpop { from { transform: scale(.85); opacity: 0; } }
+body.titling #quest, body.cinema #quest { display: none; }

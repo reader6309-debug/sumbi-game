@@ -167,17 +167,27 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   function drawGoal(g, R, s, cx, cy) {
     const gl = goal(); if (!gl) return;
     const dx = (gl.x - cx) * s, dy = (gl.y - cy) * s, d = Math.hypot(dx, dy), t = performance.now() / 1000;
-    if (d < R - 16) star(g, R + dx, R + dy - Math.abs(Math.sin(t * 4)) * 3, 7);
-    else {
-      const a = Math.atan2(dy, dx), rr = R - 13 + Math.sin(t * 5) * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 5);
+    g.save(); g.beginPath(); g.arc(R, R, R - 4, 0, 6.3); g.clip();
+    // dashed guide line from you toward the goal
+    g.setLineDash([5, 5]); g.lineDashOffset = -t * 20; g.strokeStyle = 'rgba(224,112,24,.85)'; g.lineWidth = 2.5;
+    const L = Math.min(d, R - 14); g.beginPath(); g.moveTo(R, R); g.lineTo(R + (dx / (d || 1)) * L, R + (dy / (d || 1)) * L); g.stroke(); g.setLineDash([]);
+    g.restore();
+    if (d < R - 16) {
+      g.fillStyle = `rgba(255,176,46,${0.25 + 0.35 * pulse})`; g.beginPath(); g.arc(R + dx, R + dy, 10 + 6 * pulse, 0, 6.3); g.fill();
+      star(g, R + dx, R + dy - Math.abs(Math.sin(t * 4)) * 3, 10);
+    } else {
+      const a = Math.atan2(dy, dx), rr = R - 15 + pulse * 3;
       g.save(); g.translate(R + Math.cos(a) * rr, R + Math.sin(a) * rr); g.rotate(a);
-      g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-2, 0); g.lineTo(-6, 7); g.closePath();
-      g.fillStyle = '#ffb02e'; g.strokeStyle = '#8a3a10'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
+      g.shadowColor = 'rgba(255,160,40,.95)'; g.shadowBlur = 10 + 8 * pulse;
+      g.beginPath(); g.moveTo(14, 0); g.lineTo(-9, -11); g.lineTo(-3, 0); g.lineTo(-9, 11); g.closePath();
+      g.fillStyle = '#ffb02e'; g.strokeStyle = '#7a2e08'; g.lineWidth = 2.5; g.fill(); g.stroke(); g.restore();
     }
-    g.font = '11px Galmuri9'; g.textAlign = 'center'; const w = g.measureText(gl.label).width + 12;
-    g.fillStyle = 'rgba(42,74,88,.88)'; g.beginPath(); g.roundRect(R - w / 2, 2 * R - 30, w, 17, 8); g.fill();
-    g.fillStyle = '#ffe2a8'; g.fillText(gl.label, R, 2 * R - 18);
+    g.font = '12px Galmuri11'; g.textAlign = 'center'; const label = `★ ${gl.label}`, w = g.measureText(label).width + 14;
+    g.fillStyle = 'rgba(122,46,8,.92)'; g.beginPath(); g.roundRect(R - w / 2, 2 * R - 32, w, 19, 9); g.fill();
+    g.fillStyle = '#ffe2a8'; g.fillText(label, R, 2 * R - 18);
   }
+
   function drawMini() {
     const s = 5, R = mini.width / 2, cx = player.fx + 0.5, cy = player.fy + 0.5;
     mg.clearRect(0, 0, mini.width, mini.height);
