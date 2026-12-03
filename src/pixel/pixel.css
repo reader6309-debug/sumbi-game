@@ -173,7 +173,7 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 body.titling #bag, body.titling #vital, body.titling #skill, body.titling #minimap, body.titling #help, body.titling #clock,
 body.cinema #bag, body.cinema #vital, body.cinema #skill, body.cinema #minimap, body.cinema #help, body.cinema #clock { display: none !important; }
 #title { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-  background: radial-gradient(ellipse at 50% 38%, rgba(5,10,16,0) 0%, rgba(5,10,16,.35) 55%, rgba(4,8,12,.85) 100%), linear-gradient(rgba(10,30,40,.15), rgba(4,8,12,.7));
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,170,90,.10) 0%, rgba(40,22,30,.12) 50%, rgba(18,12,20,.62) 100%), linear-gradient(rgba(255,190,120,.08), rgba(20,14,22,.45));
   transition: opacity .6s; color: #f4ead6; }
 #title.out { opacity: 0; }
 #title .logo { text-align: center; animation: logoin 2.2s cubic-bezier(.2,.8,.2,1) both; }

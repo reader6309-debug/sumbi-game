@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 export const WEATHER = {
   // mods: breath recovery, running cost, damage dealt, damage taken (×)
-  village: { name: '북서풍 · 눈발', feel: '쌀쌀함', icon: '🌬', snow: 0.45, wind: new THREE.Vector2(2.6, 1.6), cover: 0.3, gust: 1.0,
+  village: { name: '북서풍 · 눈발', feel: '쌀쌀함', icon: '🌬', snow: 0.45, wind: new THREE.Vector2(2.6, 1.6), cover: 0.46, gust: 1.0,
     mods: { regen: 0.85, run: 1.15, atk: 1.0, def: 1.0, ember: 0.8 }, note: '바닷바람 · 숨 회복 조금 느림 · 불씨가 바람에 짧게 날아감' },
   oreum: { name: '함박눈', feel: '추움', icon: '❄', snow: 1.0, wind: new THREE.Vector2(0.8, 0.5), cover: 0.68, gust: 0.4,
     mods: { regen: 0.7, run: 1.35, atk: 0.9, def: 1.25, ember: 1.0 }, note: '추위 · 숨 회복 느림 · 달리면 숨이 빨리 참 · 손이 곱아 공격 약해짐 · 더 아프게 맞음' },

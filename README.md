@@ -23,6 +23,7 @@ npx vite          # http://localhost:5173
 | C | 신당 능력 쓰기 |
 | Q | 신당 능력 바꾸기 |
 | V | 옷장 |
+| B | 섬 도감 (못 만남 ? · 봄 그림자 · 잡음 제 빛깔) |
 | M · Tab · 미니맵 클릭 | 지도 |
 | N | 소리 끄기/켜기 |
 
@@ -53,6 +54,7 @@ npx vite          # http://localhost:5173
 | `combat.js` · `boss.js` | 전투, 신당 능력, 함정, 큰 뱀 |
 | `shrines.js` | 본향당 퍼즐 |
 | `wardrobe.js` | 옷방·옷장 |
+| `dex.js`, `thumbs.js` | 섬 도감 · 도감 초상 |
 | `mapui.js` | 한지 미니맵·큰 지도 |
 | `cinematic.js` · `intro.js` | 장면 전환, 획득 연출, 콜드 오픈 |
 | `audio.js` · `settings.js` | 소리, 키 설정 |

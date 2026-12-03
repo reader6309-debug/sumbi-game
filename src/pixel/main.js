@@ -340,7 +340,7 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = TITLE ? 16.9 : ENDING ? 17.4 : INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
+let hours = TITLE ? 16.1 : ENDING ? 17.4 : INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
 function blocked(x, y) {
@@ -697,7 +697,7 @@ function loop() {
   }
   if (intro) intro.update(dt, t);
   if (ending) ending.update(dt, t);
-  if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 12; player.place(); } // slow drift along the shore behind the start page
+  if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; player.place(); } // slow drift along the shore behind the start page
   ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt, weather.W.gust + weather.W.wind.length() * 0.2);
   weather.update(dt, t, camTarget);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
