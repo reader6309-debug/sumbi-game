@@ -33,3 +33,11 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #toast small { display: block; font: 13px 'Galmuri9'; color: #bff3ea; margin-top: 4px; }
 #fade { position: fixed; inset: 0; background: #05070a; opacity: 0; transition: opacity 1.2s; pointer-events: none; }
 #fade.on { opacity: 1; }
+
+#wardrobe { position: fixed; right: 18px; top: 90px; width: 220px; padding: 14px 16px; font: 16px 'Galmuri11';
+  background: #fbf8ef; border: 4px solid #4a5a78; border-radius: 10px; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #b8c6d8, 0 6px 0 rgba(0,0,0,.25); }
+#wardrobe.hide { display: none; }
+#wardrobe b { display: block; margin-bottom: 8px; color: #3f7d8c; }
+#wardrobe div { padding: 3px 0; } #wardrobe div.on { color: #d0503a; }
+#wardrobe small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #6a7a90; }
+#help { position: fixed; left: 18px; bottom: 14px; font: 12px 'Galmuri9'; color: #fff; text-shadow: 1px 1px 0 #1c2838; opacity: .8; }

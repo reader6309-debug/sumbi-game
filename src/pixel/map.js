@@ -91,6 +91,10 @@ export function buildMap() {
   for (let a = 0; a <= 10; a++) { const t = a / 10 * Math.PI; wall(Math.round(43 + Math.cos(t) * 5), Math.round(shoreRow(43) - 1 - Math.sin(t) * 2.5)); }
   for (const [x, dy] of [[12, 0], [15, 1], [24, 0], [29, 1], [5, 1], [18, 2]]) objects.push({ kind: 'rock', x: x + 0.5, y: shoreRow(x) + dy + 0.5 });
   objects.push({ kind: 'sign', x: 25.4, y: 24.6, text: '숨비마을 · 하도리' });
+  // 돌하르방 pair guarding the road into the village, 방사탑 at the village edges
+  objects.push({ kind: 'harubang', x: 2.5, y: 20.5, ry: Math.PI / 2 }, { kind: 'harubang', x: 2.5, y: 23.5, ry: Math.PI / 2 });
+  objects.push({ kind: 'harubang', x: 53.5, y: 20.5, ry: -Math.PI / 2 }, { kind: 'harubang', x: 53.5, y: 23.5, ry: -Math.PI / 2 });
+  objects.push({ kind: 'bangsatap', x: 11.5, y: 11.5 }, { kind: 'bangsatap', x: 41.5, y: 29.5 });
 
   // ---- trees: coastal pines, a border of pines around the edges, camellias here and there
   const r = (n) => (Math.sin(n * 91.7) * 43758.5) % 1;

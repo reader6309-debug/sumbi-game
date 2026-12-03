@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, H, T, WATER } from './map.js';
 import { bakeGround } from './ground.js';
 import * as A from './pixelart.js';
+import { Vox, meshVox, voxMat, voxMesh } from './voxel.js';
+import * as VM from './voxmodels.js';
 
 export const SPRITE_TILT = -0.42; // cards lean back toward the camera so they aren't squashed
 
@@ -129,32 +131,15 @@ function buildWater(ground, sky) {
   return m;
 }
 
-// ---------------------------------------------------------------- walls
+// ---------------------------------------------------------------- walls (voxel, 1/8 m)
 function buildWalls(map) {
-  const wt = tex(A.wallTexture(3, true));
-  wt.wrapS = wt.wrapT = THREE.RepeatWrapping;
-  const parts = [];
+  const V = new Vox();
   for (const k of map.walls) {
     const [x, y] = k.split(',').map(Number);
     const inSea = WATER(map.at(x, y));
-    const h = inSea ? 1.0 : 1.05, base = inSea ? -0.45 : 0;
-    const g = new THREE.BoxGeometry(1, h, 0.78);
-    // UVs: 1 tile = half the 32-px texture; offset per tile so stones don't repeat visibly
-    const uv = g.attributes.uv, pos = g.attributes.position, nrm = g.attributes.normal;
-    for (let i = 0; i < uv.count; i++) {
-      const px = pos.getX(i) + x, py = pos.getY(i), pz = pos.getZ(i) + y, ny = Math.abs(nrm.getY(i)), nx = Math.abs(nrm.getX(i));
-      const u = ny > 0.5 ? px : nx > 0.5 ? pz : px, v = ny > 0.5 ? pz : py;
-      uv.setXY(i, u * 0.5, v * 0.5);
-    }
-    g.translate(x + 0.5, base + h / 2, y + 0.5);
-    parts.push(g);
+    VM.addWallTile(V, x, y, { base: inSea ? -3 : 0, courses: inSea ? 4 : 3 });
   }
-  const geo = mergeGeometries(parts);
-  const mat = new THREE.MeshStandardMaterial({ map: wt, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.85 });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.customDepthMaterial = depthFor(wt);
-  mesh.castShadow = true; mesh.receiveShadow = true;
-  return mesh;
+  return voxMesh(V, 1 / 8, [0, 0, 0]);
 }
 
 // ---------------------------------------------------------------- 초가
@@ -233,99 +218,115 @@ export function buildWorld(scene, map, sky) {
 
   const solids = new Set(); // extra blocked tiles
   const block = (x, y) => solids.add(`${Math.floor(x)},${Math.floor(y)}`);
-  const lights = [];
-  const anims = [];
+  const lights = [], anims = [];
+  const E = 1 / 8, S = 1 / 16;
+  // shared geometries for repeated voxel models
+  const geo = (v, size) => meshVox(v, size, [0, 0, 0]);
+  const camG = [1, 2, 3].map((k) => geo(VM.camellia(k), E));
+  const pineG = [11, 12, 13].map((k) => geo(VM.pine(k), E));
+  const rockG = [21, 22, 23].map((k) => geo(VM.rock(k, 5), E));
+  const jarBig = geo(VM.jar(1, true), S), jarSmall = geo(VM.jar(2, false), S);
+  const paperMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0xffb060, emissiveIntensity: 0 });
+  const inst = {}; // geometry -> list of matrices
+  const put = (g, x, z, ry = 0, sc = 1) => { (inst[g.uuid] ??= { g, list: [] }).list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sc, sc, sc))); };
   const tuftSpots = [], carrotSpots = [], radishSpots = [];
-  const camImgs = [1, 2, 3].map((s) => A.camellia(s, false)), camBig = [4, 5].map((s) => A.camellia(s, true));
-  const pineImgs = [11, 12, 13].map(A.pine), rockImgs = [21, 22, 23].map((s) => A.rock(s, 18, 13));
   let ci = 0;
   for (const o of map.objects) {
     let m = null;
     switch (o.kind) {
-      case 'house': { m = buildHouse(o, mats); for (let x = o.x; x < o.x + o.w; x++) for (let y = o.y; y < o.y + o.d; y++) block(x, y); break; }
-      case 'poknang': { m = card(A.poknang()); block(o.x, o.y); block(o.x - 1, o.y); break; }
-      case 'pine': { m = card(pineImgs[ci++ % 3]); block(o.x, o.y); break; }
-      case 'camellia': { m = card(o.big ? camBig[ci++ % 2] : camImgs[ci++ % 3]); block(o.x, o.y); break; }
-      case 'rock': { m = card(rockImgs[ci++ % 3]); block(o.x, o.y); break; }
-      case 'jars': {
+      case 'house': {
+        const { V, P } = VM.choga(o.w, o.d, ci++);
         m = new THREE.Group();
-        [[0, 0, true], [-0.55, 0.15, false], [0.5, 0.2, false], [0.05, 0.45, false]].forEach(([dx, dz, big], i) => { const c = card(A.jar(i + 1, big)); c.position.set(dx, 0, dz); m.add(c); });
+        m.add(voxMesh(V, E, [0, 0, 0]));
+        const paper = new THREE.Mesh(meshVox(P, E, [0, 0, 0]), paperMat); m.add(paper);
+        const pool = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.6, 1.8), mats.pool);
+        pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, o.d / 2 + 1.1); m.add(pool);
+        m.position.set(o.x + o.w / 2, 0, o.y + o.d / 2);
+        if (o.face === 'n') m.rotation.y = Math.PI;
+        for (let x = o.x; x < o.x + o.w; x++) for (let y = o.y; y < o.y + o.d; y++) block(x, y);
+        break;
+      }
+      case 'poknang': { m = voxMesh(VM.poknang(), E, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
+      case 'pine': put(pineG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, 0.9 + (ci % 3) * 0.1); block(o.x, o.y); break;
+      case 'camellia': put(camG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, o.big ? 1.15 : 0.8); block(o.x, o.y); break;
+      case 'rock': put(rockG[ci++ % 3], o.x, o.y, ci); block(o.x, o.y); break;
+      case 'bench': put(rockG[ci++ % 3], o.x, o.y, ci, 0.7); block(o.x, o.y); break;
+      case 'jars': {
+        [[0, 0, jarBig], [-0.5, 0.2, jarSmall], [0.45, 0.25, jarSmall], [0.05, 0.5, jarSmall]].forEach(([dx, dz, g]) => put(g, o.x + dx, o.y + dz));
         block(o.x, o.y); break;
       }
-      case 'heobeok': m = card(A.heobeok()); break;
-      case 'bench': m = card(A.rock(31, 16, 9)); block(o.x, o.y); break;
-      case 'sign': m = card(A.sign()); block(o.x, o.y); break;
+      case 'heobeok': put(jarSmall, o.x, o.y, 0, 0.9); break;
+      case 'sign': { m = voxMesh(VM.signVox(), E, [0, 0, 0]); block(o.x, o.y); break; }
+      case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
+      case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'tuft': tuftSpots.push(o); break;
       case 'carrot': for (let k = 0; k < 3; k++) carrotSpots.push({ x: o.x - 0.3 + k * 0.3, y: o.y }); break;
       case 'radish': for (let k = 0; k < 2; k++) radishSpots.push({ x: o.x - 0.2 + k * 0.4, y: o.y }); break;
       case 'jeongnang': {
         // two stone posts with three wooden poles; all three across = "gone far away"
         m = new THREE.Group();
-        const post = new THREE.BoxGeometry(0.28, 0.95, 0.28);
-        for (const s of [-1, 1]) { const p = new THREE.Mesh(post, mats.houseStone); p.position.set(s * 1.05, 0.47, 0); p.castShadow = true; m.add(p); }
-        const pole = new THREE.MeshStandardMaterial({ map: tex(A.plankTexture()), roughness: 0.9 });
+        const postG = geo(VM.jeongnangPost(), E), poleG = geo(VM.pole(), E);
+        for (const sx of [-1.05, 1.05]) { const p = new THREE.Mesh(postG, voxMat); p.position.x = sx; p.castShadow = p.receiveShadow = true; m.add(p); }
         for (let k = 0; k < 3; k++) {
-          const across = k < o.poles;
-          const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), pole);
-          c.rotation.z = Math.PI / 2; c.castShadow = true;
-          if (across) c.position.set(0, 0.3 + k * 0.25, 0);
-          else { c.position.set(1.0, 0.25 + k * 0.05, 0.25 + k * 0.12); c.rotation.y = 1.3; c.rotation.z = Math.PI / 2 + 0.2; }
+          const c = new THREE.Mesh(poleG, voxMat); c.castShadow = true;
+          if (k < o.poles) c.position.set(0, (2 + k * 2) * E, 0);
+          else { c.position.set(1.3, 0.05 + k * 0.08, 0.3 + k * 0.15); c.rotation.y = 1.2; c.rotation.z = 0.1; }
           m.add(c);
         }
         if (o.poles === 3) for (let dx = -1; dx <= 0; dx++) block(o.x + dx, o.y);
         break;
       }
       case 'bulteok': {
-        // ring of stacked stone blocks open to the land, a fire in the middle
         m = new THREE.Group();
-        const ringT = tex(A.wallTexture(9, false)); ringT.wrapS = ringT.wrapT = THREE.RepeatWrapping;
-        const rm = new THREE.MeshStandardMaterial({ map: ringT, roughness: 0.9 });
-        for (let a = 0.7; a < Math.PI * 2 - 0.7; a += 0.38) {
-          const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.95, 0.45), rm);
-          b.position.set(Math.sin(a) * 1.7, 0.47, -Math.cos(a) * 1.5); b.rotation.y = -a; b.castShadow = b.receiveShadow = true; m.add(b);
-          block(o.x + Math.sin(a) * 1.7, o.y - Math.cos(a) * 1.5);
+        const V = new Vox();
+        for (let a = 0.75; a < Math.PI * 2 - 0.75; a += 0.16) {
+          const cx = Math.sin(a) * 14, cz = -Math.cos(a) * 12;
+          for (let c = 0; c < 3; c++) V.ball(cx, c * 2.6 + 1.3, cz, 2.2, 1.5, 2, (X, Y, Z) => [0x2e3138, 0x3a3e46, 0x464b55, 0x535965][Math.floor(A.hash(X, Y, Z) * 4)], (X, Y, Z) => A.hash(X, Y, Z, 5) > 0.06);
+          block(o.x + Math.sin(a) * 1.75, o.y - Math.cos(a) * 1.5);
         }
-        const fire = card(A.sumgyeol(0)); // placeholder replaced below
-        m.remove(fire);
-        const logs = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.7, 5), new THREE.MeshStandardMaterial({ color: 0x3a2618 }));
-        logs.rotation.z = Math.PI / 2; logs.position.y = 0.06; m.add(logs);
-        const flame = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff9a3a }));
-        flame.position.y = 0.14; flame.scale.y = 1.4; m.add(flame);
+        for (let a = 0; a < 6.28; a += 0.8) V.ball(Math.cos(a) * 3, 0.6, Math.sin(a) * 3, 1.1, 0.8, 1.1, 0x3a3e46);
+        V.box(-2, 0, -1, 2, 0, 0, 0x2a1a10);
+        m.add(voxMesh(V, E, [0, 0, 0]));
+        const flame = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, 0.18), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
+        flame.position.y = 0.2; m.add(flame);
         const light = new THREE.PointLight(0xff9a4a, 4, 7, 1.6); light.position.y = 0.6; m.add(light);
-        lights.push({ light, kind: 'fire', base: 4 }); anims.push((t) => { flame.scale.set(1 + Math.sin(t * 13) * 0.15, 1.4 + Math.sin(t * 9) * 0.3, 1); });
-        for (const [dx, dz] of [[-1.1, -0.6], [1.0, -0.8]]) { const tw = card(A.tewak()); tw.position.set(dx, 0, dz); m.add(tw); }
+        lights.push({ light, kind: 'fire', base: 4 });
+        anims.push((t) => { flame.scale.set(1, 0.8 + Math.abs(Math.sin(t * 9)) * 0.6, 1); flame.rotation.y = t * 3; });
+        const tw = geo(VM.tewak(), S);
+        for (const [dx, dz] of [[-1.1, -0.7], [1.0, -0.9], [-0.6, -1.2]]) { const tm = new THREE.Mesh(tw, voxMat); tm.position.set(dx, 0.1, dz); tm.castShadow = true; m.add(tm); }
         break;
       }
       case 'dodaebul': {
-        // 도대불: tapered stone lantern-tower of the old port
         m = new THREE.Group();
-        const tt = tex(A.wallTexture(5, false)); tt.wrapS = tt.wrapT = THREE.RepeatWrapping;
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, 2.2, 10, 1), new THREE.MeshStandardMaterial({ map: tt, roughness: 0.9 }));
-        tower.position.y = 1.1; tower.castShadow = tower.receiveShadow = true; m.add(tower);
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffb050, emissiveIntensity: 0 }));
-        lamp.position.y = 2.4; m.add(lamp);
-        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.3, 4), new THREE.MeshStandardMaterial({ color: 0x3a3430 }));
-        cap.position.y = 2.75; cap.rotation.y = Math.PI / 4; cap.castShadow = true; m.add(cap);
-        const light = new THREE.PointLight(0xffb45a, 0, 14, 1.4); light.position.y = 2.4; m.add(light);
+        const { v, L } = VM.dodaebul();
+        m.add(voxMesh(v, E, [0, 0, 0]));
+        const lampMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffb050, emissiveIntensity: 0 });
+        const lamp = new THREE.Mesh(meshVox(L, E, [0, 0, 0]), lampMat); m.add(lamp);
+        const light = new THREE.PointLight(0xffb45a, 0, 14, 1.4); light.position.y = 2.6; m.add(light);
         lights.push({ light, kind: 'lamp', base: 18, mesh: lamp });
         block(o.x, o.y);
         break;
       }
       case 'teu': {
-        m = new THREE.Group();
-        const lm = new THREE.MeshStandardMaterial({ map: tex(A.plankTexture()), roughness: 0.9 });
-        for (let k = 0; k < 7; k++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 2.6, 7), lm); l.rotation.x = Math.PI / 2; l.position.set((k - 3) * 0.2, 0.06, 0); l.castShadow = true; m.add(l); }
-        anims.push((t) => { m.position.y = Math.sin(t * 1.3) * 0.04; m.rotation.z = Math.sin(t * 1.1) * 0.03; });
+        m = voxMesh(VM.teu(), E, [0, 0, 0]);
+        const mm = m; anims.push((t) => { mm.position.y = Math.sin(t * 1.3) * 0.04 - 0.1; mm.rotation.z = Math.sin(t * 1.1) * 0.03; });
         break;
       }
     }
-    if (m) { m.position.x = o.kind === 'house' ? m.position.x : o.x; m.position.z = o.kind === 'house' ? m.position.z : o.y; scene.add(m); o.mesh = m; }
+    if (m) { if (o.kind !== 'house') m.position.set(o.x, m.position.y, o.y); scene.add(m); o.mesh = m; }
   }
-  // crops and tufts as instanced cards; tufts get two frames for wind
-  const tuftImgs = [1, 2, 3].map((s) => A.tuft(s, 0));
-  scene.add(cardField(tuftImgs, tuftSpots));
-  scene.add(cardField([1, 2, 3, 4].map(A.carrot), carrotSpots));
-  scene.add(cardField([5, 6].map((s) => A.carrot(s + 10)), radishSpots, 1.3));
-
+  // instanced voxel models
+  const tuftG = [1, 2, 3, 4].map((k) => geo(VM.tuft(k), S));
+  tuftSpots.forEach((p, i) => put(tuftG[i % 4], p.x, p.y, i));
+  const carrotG = [1, 2, 3].map((k) => geo(VM.carrot(k), S)), radG = [1, 2].map((k) => geo(VM.radish(k), S));
+  carrotSpots.forEach((p, i) => put(carrotG[i % 3], p.x, p.y, i));
+  radishSpots.forEach((p, i) => put(radG[i % 2], p.x, p.y, i));
+  for (const { g, list } of Object.values(inst)) {
+    const im = new THREE.InstancedMesh(g, voxMat, list.length);
+    list.forEach((mtx, i) => im.setMatrixAt(i, mtx));
+    im.castShadow = true; im.receiveShadow = true;
+    scene.add(im);
+  }
+  mats.paper = paperMat;
   return { ground, water, solids, lights, anims, mats };
 }

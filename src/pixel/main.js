@@ -11,6 +11,7 @@ import { createSky } from '../game/sky.js';
 import { buildMap, W, H, T, WATER, shoreRow } from './map.js';
 import { buildWorld, card, tex, SPRITE_TILT } from './world3d.js';
 import * as A from './pixelart.js';
+import { buildCharacter, animateVox } from './voxmodels.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -40,38 +41,43 @@ const world = buildWorld(scene, map, sky);
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
 const LOOKS = {
-  player: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0x2c3f66, bottom: 0x4a5a78, shoe: 0xf0ece0, accent: 0xe0aa3a, head: 'hair' },
-  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x9a3542, head: 'hood' },
-  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0x22304a, bottom: 0x22304a, shoe: 0x22304a, accent: 0xe8742c, head: 'hood' },
-  old: { skin: 0xb98262, hair: 0xf1ece0, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xb98262, accent: 0xf1ece0, head: 'scarf' },
-  samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0x2a2420, accent: 0x3c4a5d, head: 'cap' },
+  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x9a3542, head: 'hood', acc: ['tewak'] },
+  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0x22304a, bottom: 0x22304a, shoe: 0x22304a, accent: 0xe8742c, head: 'hood', acc: ['tewak', 'bitchang'] },
+  old: { skin: 0xb98262, hair: 0xf1ece0, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xb98262, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] },
+  samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0x2a2420, accent: 0x3c4a5d, head: 'cap', acc: ['carrot'] },
 };
+// the player's wardrobe (옷 바꾸기)
+const OUTFITS = [
+  { name: '육지 패딩', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0x2c3f66, bottom: 0x4a5a78, shoe: 0xf0ece0, accent: 0xe0aa3a, head: 'hair', acc: ['pack'] } },
+  { name: '갈옷', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0xb06a32, bottom: 0x8c5428, shoe: 0x3a2e26, accent: 0x7a4720, head: 'hair', acc: [] } },
+  { name: '해녀 고무옷', look: { skin: 0xf0c8a6, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x2f8a8a, head: 'hood', acc: ['tewak'] } },
+  { name: '감귤 후드', look: { skin: 0xf0c8a6, hair: 0x3a2a22, top: 0xf28a1a, bottom: 0x3c4a63, shoe: 0xf0ece0, accent: 0xffd27a, head: 'hair', acc: ['gyul', 'pack'] } },
+  { name: '무명 물옷', look: { skin: 0xf0c8a6, hair: 0xf4f0e6, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xf0c8a6, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] } },
+];
+let outfit = params.has('outfit') ? +params.get('outfit') : 0;
 class Actor {
   constructor(look, tx, ty, dir = 'down') {
-    const sheet = A.characterSheet(look);
-    this.map = tex(sheet);
-    this.map.repeat.set(1 / 3, 1 / 4);
-    const geo = new THREE.PlaneGeometry(1, 1.5); geo.translate(0, 0.75, 0);
-    this.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: this.map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
-    this.mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.map, alphaTest: 0.5 });
-    this.mesh.castShadow = true; this.mesh.receiveShadow = true;
-    this.mesh.rotation.x = SPRITE_TILT;
-    // soft contact shadow blob under the feet
-    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.32, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
-    blob.position.y = 0.015; blob.scale.z = 0.6;
-    this.group = new THREE.Group(); this.group.add(this.mesh, blob);
+    this.group = new THREE.Group();
+    const blob = new THREE.Mesh(new THREE.CircleGeometry(0.3, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false }));
+    blob.position.y = 0.015; this.group.add(blob);
+    this.setLook(look);
     scene.add(this.group);
-    this.tx = tx; this.ty = ty; this.fx = tx; this.fy = ty; this.dir = dir; this.moving = 0; this.anim = 0;
+    this.tx = tx; this.ty = ty; this.fx = tx; this.fy = ty; this.dir = dir; this.moving = 0; this.yaw = DIRYAW[dir];
     this.place();
   }
-  place() { this.group.position.set(this.fx + 0.5, 0, this.fy + 0.55); this.frame(); }
-  frame() {
-    const row = { down: 0, up: 1, left: 2, right: 3 }[this.dir];
-    const f = this.moving ? [1, 0, 2, 0][Math.floor(this.anim) % 4] : 0;
-    this.map.offset.set(f / 3, 1 - (row + 1) / 4);
+  setLook(look) { if (this.model) this.group.remove(this.model); this.model = buildCharacter(look); this.model.scale.setScalar(1.3); this.group.add(this.model); }
+  place() { this.group.position.set(this.fx + 0.5, 0, this.fy + 0.5); }
+  frame() {}
+  update(dt, t, talk = 0) {
+    const want = DIRYAW[this.dir];
+    let d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    this.yaw += d * Math.min(1, dt * 16);
+    this.model.rotation.y = this.yaw;
+    animateVox(this.model.userData.rig, dt, t, !!this.moving, !!this.run, talk);
   }
 }
-const player = new Actor(LOOKS.player, ...(params.get('spawn')?.split(',').map(Number) ?? [25, 22]), params.get('dir') ?? 'down');
+const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
+const player = new Actor(OUTFITS[outfit].look, ...(params.get('spawn')?.split(',').map(Number) ?? [25, 22]), params.get('dir') ?? 'down');
 const bs = shoreRow(20);
 const npcs = [
   { id: 'okja', name: '옥자 삼촌 · 해녀', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
@@ -132,7 +138,7 @@ const SCRIPT = {
     ['겨울엔 당근이영 무 캐느라 바빠. 구좌 당근 먹어 봐시냐?', '겨울엔 당근이랑 무 캐느라 바빠. 구좌 당근 먹어 봤니?']]),
 };
 const $ = (s) => document.querySelector(s);
-let dq = null, di = 0, dEnd = null;
+let dq = null, di = 0, dEnd = null, talkingTo = null;
 function say(who, lines, end) { dq = lines; di = 0; dEnd = end; $('#dlg').classList.remove('hide'); showLine(who); }
 function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who; $('#dlg .who').style.display = $('#dlg .who').textContent ? '' : 'none'; $('#dlg .jeju').textContent = dq[di][0]; $('#dlg .gloss').textContent = dq[di][1] ? dq[di][1] : ''; }
 function nextLine() { if (!dq) return; di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
@@ -156,11 +162,26 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
+  if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); if (wardrobeOpen) closeWardrobe(true); else act(); }
+  if (e.code === 'KeyC' && !dq) { wardrobeOpen ? closeWardrobe(false) : openWardrobe(); }
+  if (wardrobeOpen && (e.code === 'ArrowDown' || e.code === 'KeyS')) { wsel = (wsel + 1) % OUTFITS.length; drawWardrobe(); }
+  if (wardrobeOpen && (e.code === 'ArrowUp' || e.code === 'KeyW')) { wsel = (wsel + OUTFITS.length - 1) % OUTFITS.length; drawWardrobe(); }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 $('#dlg').addEventListener('click', nextLine);
+let wardrobeOpen = false, wsel = 0;
+function drawWardrobe() {
+  $('#wardrobe').innerHTML = '<b>옷 바꾸기</b>' + OUTFITS.map((o, i) => `<div class="${i === wsel ? 'on' : ''}">${i === wsel ? '▶ ' : '　'}${o.name}${i === outfit ? ' ·입는 중' : ''}</div>`).join('') + '<small>↑↓ 고르기 · E 입기 · C 닫기</small>';
+  player.setLook(OUTFITS[wsel].look); // preview on the character
+}
+function openWardrobe() { wardrobeOpen = true; wsel = outfit; $('#wardrobe').classList.remove('hide'); drawWardrobe(); }
+function closeWardrobe(confirm) {
+  wardrobeOpen = false; $('#wardrobe').classList.add('hide');
+  if (confirm) { outfit = wsel; toast(`${OUTFITS[outfit].name}(으)로 갈아입었다.`); }
+  player.setLook(OUTFITS[outfit].look);
+}
 function heldDir() {
+  if (wardrobeOpen) return null;
   if (keys.ArrowUp || keys.KeyW) return 'up'; if (keys.ArrowDown || keys.KeyS) return 'down';
   if (keys.ArrowLeft || keys.KeyA) return 'left'; if (keys.ArrowRight || keys.KeyD) return 'right';
   return null;
@@ -174,7 +195,8 @@ function act() {
   if (npc) {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; npc.actor.frame(); });
+    talkingTo = npc;
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; });
     return;
   }
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
@@ -221,11 +243,11 @@ function updatePlayer(dt) {
 }
 
 // ---------------- camera
-const CAM = new THREE.Vector3(0, 15.5, 13.5);
+const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 15.5, 13.5);
 const camTarget = new THREE.Vector3();
 function updateCamera(dt) {
-  const goal = new THREE.Vector3(player.fx + 0.5, 0.4, player.fy + 0.5);
-  goal.x = Math.max(12, Math.min(W - 12, goal.x)); goal.z = Math.max(2, Math.min(H - 9, goal.z));
+  const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
+  if (!params.has('close')) { goal.x = Math.max(12, Math.min(W - 12, goal.x)); goal.z = Math.max(2, Math.min(H - 9, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
   camera.position.copy(camTarget).add(CAM);
   camera.lookAt(camTarget);
@@ -235,7 +257,7 @@ function updateCamera(dt) {
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.setQualityMode('Medium');
-Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
+Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 1.4, color: new THREE.Color(0x24344a), gammaCorrection: false });
 composer.addPass(ao);
 const tilt = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },
@@ -245,7 +267,7 @@ const tilt = new ShaderPass({
       vec4 c = texture2D(tDiffuse, vUv);
       if (any(isnan(c))) c = vec4(0.0);
       // miniature look: the top and bottom of the frame soften
-      float b = smoothstep(0.26, 0.52, abs(vUv.y - 0.47)) * 2.2;
+      float b = smoothstep(0.34, 0.55, abs(vUv.y - 0.47)) * 1.8;
       if (b > 0.05) {
         vec3 acc = c.rgb; float n = 1.0;
         for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) / uRes * b * 1.6; acc += texture2D(tDiffuse, vUv + o).rgb; n += 1.0; }
@@ -295,13 +317,15 @@ function loop() {
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
   updatePlayer(dt);
+  player.update(dt, t);
+  for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
   world.water.userData.update(t);
   for (const f of world.anims) f(t);
   scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3);
   const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
-  world.mats.front.emissiveIntensity = lampOn * 2.2;
+  world.mats.paper.emissiveIntensity = lampOn * 2.4;
   world.mats.pool.opacity = lampOn * 0.7;
   for (const l of world.lights) {
     if (l.kind === 'lamp') { l.light.intensity = l.base * lampOn; l.mesh.material.emissiveIntensity = lampOn * 3; }
@@ -311,7 +335,8 @@ function loop() {
   for (const it of items) if (!it.taken) it.mesh.position.y = 0.01;
   grade.uniforms.uNight.value = st.night;
   grade.uniforms.uWarm.value = Math.max(0, 1 - Math.abs(st.sunEl - 6) / 14) * (1 - st.night);
-  renderer.toneMappingExposure = 1.05 + st.night * 0.7;
+  renderer.toneMappingExposure = 1.2 + st.night * 0.7;
+  sky.hemi.intensity *= 1.6;
   clockText();
   composer.render();
   frames++;

@@ -385,6 +385,24 @@ const HEAD = {
   },
 };
 
+// Jeju decorations worn by characters: [x, y, colour(hex or palette key), 'back' if behind the body]
+const O = 0x2a2026, OR = [0xa83c10, 0xd85a1a, 0xf27c2c, 0xffa95c];
+function disc(cx, cy, r, cols, layer) { const out = []; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (d <= r + 0.3) out.push([cx + x, cy + y, d > r - 0.7 ? O : cols[Math.min(cols.length - 1, Math.max(0, Math.round((1 - (x + y) / (2 * r)) * (cols.length - 1) * 0.5 + (r - d) / r)))], layer]); } return out; }
+const ACC = {
+  // 테왁 carried on the back, net lines over the orange float
+  tewak: { down: disc(13, 13, 2, OR, 'back'), up: [...disc(8, 16, 3, OR, 'front'), [6, 16, 0x3a2a20], [8, 14, 0x3a2a20], [8, 18, 0x3a2a20], [10, 16, 0x3a2a20]], side: disc(12, 15, 3, OR, 'back') },
+  // 빗창: the iron bar for prying abalone, hung at the hip
+  bitchang: { down: [[12, 19, 0xc8ccd4], [12, 20, 0x9aa0aa], [12, 21, 0x7a808a], [12, 18, 0x5a4030]], side: [[7, 19, 0xc8ccd4], [7, 20, 0x9aa0aa], [7, 21, 0x7a808a]], up: [[3, 19, 0x9aa0aa], [3, 20, 0x7a808a]] },
+  // 동백꽃 pinned on the head cloth
+  camellia: { down: [[3, 5, 0xd8203a], [4, 5, 0xd8203a], [3, 6, 0x8a1024], [4, 6, 0xd8203a], [4, 4, 0xff6a7a], [5, 5, 0xf2c33a], [2, 5, 0x2f6b3c]], up: [[11, 5, 0xd8203a], [12, 5, 0xd8203a], [11, 6, 0x8a1024], [12, 6, 0xd8203a]], side: [[10, 4, 0xd8203a], [11, 4, 0xd8203a], [10, 5, 0x8a1024], [11, 5, 0xd8203a], [12, 4, 0x2f6b3c]] },
+  // 구좌 당근 bunch in hand
+  carrot: { down: [[2, 17, 0x46a03e], [1, 16, 0x7cd060], [3, 16, 0x46a03e], [2, 18, 0xf08a2a], [2, 19, 0xe06a1a], [2, 20, 0xe06a1a], [1, 18, 0xf08a2a], [1, 19, 0xe06a1a]], side: [[3, 15, 0x46a03e], [2, 14, 0x7cd060], [3, 16, 0xf08a2a], [3, 17, 0xe06a1a], [2, 17, 0xf08a2a], [3, 18, 0xe06a1a]], up: [] },
+  // 감귤 (tangerine) badge / tangerine charm on a bag
+  gyul: { down: [[12, 16, 0xf28a1a], [13, 16, 0xf8a83a], [12, 17, 0xd86a10], [13, 17, 0xf28a1a], [13, 15, 0x3f8a3a]], side: [[6, 16, 0xf28a1a], [7, 16, 0xf8a83a], [6, 17, 0xd86a10], [7, 15, 0x3f8a3a]], up: [[7, 16, 0xf28a1a], [8, 16, 0xf8a83a], [7, 17, 0xd86a10], [8, 17, 0xf28a1a]] },
+  // backpack strap & pack for the traveller
+  pack: { up: [...[5, 6, 7, 8, 9, 10].flatMap((x) => [14, 15, 16, 17, 18].map((y) => [x, y, (x === 5 || x === 10 || y === 14 || y === 18) ? O : y === 15 ? 0xb05a40 : 0x8a3c2c]))], down: [[4, 15, 0x5a2a20], [11, 15, 0x5a2a20], [4, 16, 0x5a2a20], [11, 16, 0x5a2a20]], side: [10, 11, 12].flatMap((x) => [14, 15, 16, 17, 18].map((y) => [x, y, x === 12 || y === 14 || y === 18 ? O : 0x8a3c2c, 'back'])) },
+};
+
 export function characterSheet(look) {
   // look: { skin, hair, top, bottom, shoe, accent, eye, head: 'hair'|'hood'|'cap'|'scarf', glowEyes }
   const shade = (c, k) => c.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
@@ -410,9 +428,38 @@ export function characterSheet(look) {
         sheet.set(fr * 16 + x, row * 24 + yy, c);
         if (d === 'side') sheet.set(fr * 16 + 15 - x, 3 * 24 + yy, c);
       };
+      const back = [], front = [];
+      for (const acc of look.acc ?? []) (ACC[acc]?.[d] ?? []).forEach((p) => (p[3] === 'back' ? back : front).push(p));
+      for (const [x, y, c] of back) { const yy = y + (y < 19 ? bob : 0); const col = typeof c === 'string' ? pal[c] : hex(c); sheet.set(fr * 16 + x, row * 24 + yy, col); if (d === 'side') sheet.set(fr * 16 + 15 - x, 3 * 24 + yy, col); }
       rows.forEach((r, y) => [...r].forEach((ch, x) => draw(x, y, ch)));
       if (hd?.[`${d}_extra`]) for (const [x, y, ch] of hd[`${d}_extra`]) draw(x, y, ch);
+      for (const [x, y, c] of front) { const yy = y + (y < 19 ? bob : 0); const col = typeof c === 'string' ? pal[c] : hex(c); sheet.set(fr * 16 + x, row * 24 + yy, col); if (d === 'side') sheet.set(fr * 16 + 15 - x, 3 * 24 + yy, col); }
     }
   });
   return sheet;
+}
+
+// 돌하르방: the stone grandfather guardian at the village entrance
+export function harubang() {
+  const img = new Img(16, 30);
+  const body = (x, y) => ((x + 0.5 - 8) / 6.2) ** 2 + ((y + 0.5 - 20) / 9.5) ** 2 <= 1 || ((x + 0.5 - 8) / 5.6) ** 2 + ((y + 0.5 - 10) / 5.5) ** 2 <= 1;
+  const hat = (x, y) => ((x + 0.5 - 8) / 5.2) ** 2 + ((y + 0.5 - 4.5) / 3.6) ** 2 <= 1 && y < 6;
+  shadeBlob(img, (x, y) => body(x, y) || hat(x, y), P.basalt, P.basaltOut, { seed: 4, round: 3, noise: 0.5 });
+  const d = P.basaltOut;
+  for (const [x, y] of [[4, 6], [5, 6], [6, 6], [7, 6], [8, 6], [9, 6], [10, 6], [11, 6]]) img.set(x, y, d);               // hat brim
+  for (const [x, y] of [[5, 9], [6, 9], [10, 9], [11, 9], [5, 10], [11, 10]]) img.set(x, y, d);                            // big round eyes
+  img.set(6, 10, P.basalt[4]); img.set(10, 10, P.basalt[4]);
+  for (const [x, y] of [[8, 11], [7, 12], [8, 12], [9, 12]]) img.set(x, y, P.basalt[0]);                                    // nose
+  for (const [x, y] of [[6, 14], [7, 14], [8, 14], [9, 14], [10, 14]]) img.set(x, y, d);                                    // mouth
+  for (let x = 3; x < 13; x++) img.set(x, 20, d); for (let x = 4; x < 12; x++) img.set(x, 23, d);                          // hands on the belly
+  for (let y = 20; y < 24; y++) { img.set(8, y, d); }
+  return img;
+}
+// 방사탑: a cone of stacked stones raised to ward off bad luck
+export function bangsatap() {
+  const img = new Img(20, 30);
+  shadeBlob(img, (x, y) => y > 6 && Math.abs(x + 0.5 - 10) < 2 + (y - 6) * 0.33, P.basalt, P.basaltOut, { seed: 8, round: 2, noise: 0.6, bands: (x, y) => ((y % 4) === 0 ? -0.6 : 0) });
+  // a bird-shaped stone on top
+  shadeBlob(img, (x, y) => ((x + 0.5 - 10) / 3) ** 2 + ((y + 0.5 - 5) / 2) ** 2 <= 1 || (x === 13 && y === 4), P.basalt, P.basaltOut, { seed: 9, round: 1 });
+  return img;
 }

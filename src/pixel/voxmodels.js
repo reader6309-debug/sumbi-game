@@ -1,0 +1,291 @@
+// The voxel cast and set of 숨비마을. Environment voxels are 1/8 m, small props and
+// people 1/16 m. Colours are picked per voxel from small palettes with noise, the way a
+// voxel artist would paint them, and every model sits with its base at y = 0.
+import * as THREE from 'three';
+import { Vox, voxMesh, meshVox, voxMat } from './voxel.js';
+import { hash, rng } from './pixelart.js';
+
+const pick = (pal, t) => pal[Math.max(0, Math.min(pal.length - 1, Math.floor(t * pal.length)))];
+const LEAF = [0x1f4a34, 0x2b6440, 0x35764a, 0x438a52, 0x5aa25e];
+const PINE = [0x173a30, 0x1f4a3a, 0x285a44, 0x336c4c];
+const BARK = [0x4a3426, 0x5e4230, 0x6e4e38, 0x846044];
+const AUTUMN = [0x9a7020, 0xbb8c2a, 0xd6a83a, 0xe8c35a];
+const BASALT = [0x2e3138, 0x3a3e46, 0x464b55, 0x535965, 0x626976];
+const WALLST = [0x3c4049, 0x4c515c, 0x5c626e, 0x6e7582, 0x848b98];
+const STRAW = [0x9a6e32, 0xb4843c, 0xc8994a, 0xd8ad5c, 0xe6c070];
+
+// ---------------------------------------------------------------- trees
+export function camellia(seed) {
+  const v = new Vox(), r = rng(seed);
+  v.box(-1, 0, -1, 0, 7, 0, (x, y, z) => pick(BARK, hash(x, y, z)));
+  const blobs = [[0, 13, 0, 7.5], [-4, 10, 2, 5], [4, 11, -1, 5], [1, 17, 1, 4.5], [-2, 12, -4, 4.5]];
+  for (const [x, y, z, rr] of blobs) v.ball(x + r() - 0.5, y, z, rr, rr * 0.9, rr, (X, Y, Z, d) => pick(LEAF, 0.15 + (Y - 6) / 16 + (hash(X, Y, Z) - 0.5) * 0.5 - d * 0.2));
+  // blossoms on the outer surface
+  for (const [k] of [...v.m]) {
+    const [x, y, z] = k.split(',').map(Number);
+    if (y < 7) continue;
+    const exposed = !v.has(x + 1, y, z) || !v.has(x - 1, y, z) || !v.has(x, y + 1, z) || !v.has(x, y, z + 1) || !v.has(x, y, z - 1);
+    if (exposed && hash(x, y, z + seed) < 0.06) { v.set(x, y, z, 0xd8203a); if (!v.has(x, y + 1, z)) v.set(x, y + 1, z, hash(x, y, z) < 0.5 ? 0xff5a6a : 0xf2c33a); }
+  }
+  // two fallen blossoms
+  v.set(5, 0, 4, 0xc01830); v.set(-6, 0, -2, 0xc01830);
+  return v;
+}
+
+export function pine(seed) {
+  const v = new Vox(), r = rng(seed);
+  const lean = (r() - 0.5) * 0.25;
+  for (let y = 0; y < 24; y++) v.box(Math.round(lean * y) - 1, y, -1, Math.round(lean * y), y, 0, (x, Y, z) => pick(BARK, hash(x, Y, z)));
+  const tiers = [[9, 8.5], [14, 7.5], [19, 6], [24, 4.2], [28, 2.5]];
+  for (const [y, rr] of tiers) v.ball(lean * y + (r() - 0.5) * 2, y, (r() - 0.5) * 2, rr, 2.6, rr, (X, Y, Z, d) => pick(PINE, (Y - y + 2.6) / 5.2 * 0.8 + (hash(X, Y, Z) - 0.5) * 0.45), (X, Y, Z) => hash(X, Y, Z, seed) > 0.08);
+  return v;
+}
+
+export function poknang() {
+  // 팽나무: wide, low-spreading, and in December down to its last yellow leaves
+  const v = new Vox(), r = rng(7);
+  const bark = (x, y, z) => pick(BARK, hash(x, y, z) * 0.9 + 0.1);
+  v.ball(0, 2, 0, 5, 4, 5, bark);
+  v.line(0, 2, 0, 0, 14, 0, 3.2, bark);
+  const limbs = [[0, 14, 0, -12, 24, 3], [0, 14, 0, 12, 23, -2], [0, 15, 0, 2, 28, 8], [0, 15, 0, -3, 27, -9], [0, 13, 0, 9, 20, 10]];
+  const tips = [];
+  for (const [x0, y0, z0, x1, y1, z1] of limbs) {
+    v.line(x0, y0, z0, x1, y1, z1, 1.6, bark);
+    for (let k = 0; k < 3; k++) { const tx = x1 + (r() - 0.5) * 10, ty = y1 + 3 + r() * 5, tz = z1 + (r() - 0.5) * 10; v.line(x1, y1, z1, tx, ty, tz, 0.7, bark); tips.push([tx, ty, tz]); }
+  }
+  for (const [x, y, z] of tips) v.ball(x, y, z, 4.5, 3, 4.5, (X, Y, Z) => pick(AUTUMN, hash(X, Y, Z) * 0.9 + (Y - y) / 8), (X, Y, Z) => hash(X, Y, Z, 2) > 0.45);
+  return v;
+}
+
+export function tuft(seed) {
+  const v = new Vox(), r = rng(seed);
+  const G = [0x4a7f36, 0x5e9a42, 0x7ab456, 0x9ccc6a];
+  for (let b = 0; b < 6; b++) {
+    const x = Math.floor(r() * 5) - 2, z = Math.floor(r() * 5) - 2, h = 2 + Math.floor(r() * 4);
+    for (let y = 0; y < h; y++) v.set(x + (y > 2 && r() < 0.4 ? (r() < 0.5 ? -1 : 1) : 0), y, z, G[Math.min(3, Math.floor(y / h * 4))]);
+  }
+  return v;
+}
+
+export function carrot(seed) {
+  const v = new Vox(), r = rng(seed);
+  v.set(0, 0, 0, 0xf08a2a);
+  for (let k = 0; k < 5; k++) { const dx = Math.round((r() - 0.5) * 3), dz = Math.round((r() - 0.5) * 3); for (let y = 1; y < 4 + r() * 2; y++) v.set(Math.round(dx * y / 4), y, Math.round(dz * y / 4), y > 3 ? 0x7cd060 : 0x46a03e); }
+  return v;
+}
+export function radish(seed) {
+  const v = new Vox(), r = rng(seed);
+  v.box(-1, 0, -1, 0, 1, 0, 0xeeeadc);
+  for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2 + r(); for (let i = 1; i < 5; i++) v.set(Math.round(Math.cos(a) * i * 0.9), 1 + Math.round(Math.sin(i / 4 * Math.PI) * 2), Math.round(Math.sin(a) * i * 0.9), i > 2 ? 0x5aa850 : 0x3f8a3a); }
+  return v;
+}
+
+// ---------------------------------------------------------------- stone
+export function rock(seed, rr = 5) {
+  const v = new Vox(), r = rng(seed);
+  v.ball(0, rr * 0.55, 0, rr * (1 + r() * 0.3), rr * 0.7, rr, (x, y, z) => pick(BASALT, 0.25 + (y / rr) * 0.4 + (hash(x, y, z) - 0.5) * 0.6), (x, y, z) => hash(x, y, z, seed) > 0.05);
+  return v;
+}
+
+export function harubang() {
+  // 돌하르방: hat, bulging eyes, broad nose, hands on the belly (1/16 m voxels)
+  const v = new Vox();
+  const st = (x, y, z) => pick(BASALT, 0.35 + (hash(x, y, z) - 0.5) * 0.7 + y / 80);
+  v.ball(0, 9, 0, 6, 9, 5, st);                 // body
+  v.ball(0, 21, 0, 5.5, 6, 5, st);              // head
+  v.ball(0, 27, 0, 5, 3, 4.6, st);              // hat crown
+  v.box(-6, 25, -5, 5, 25, 4, st);              // hat brim
+  for (const s of [-1, 1]) { v.box(s > 0 ? 1 : -3, 21, -5, s > 0 ? 2 : -2, 22, -5, 0x1c1e23); v.set(s > 0 ? 1 : -2, 22, -6, 0x828a96); } // eyes
+  v.box(-1, 18, -6, 0, 20, -5, 0x535965);       // nose
+  v.box(-2, 16, -5, 1, 16, -5, 0x1c1e23);       // mouth
+  v.box(-5, 10, -5, 4, 11, -5, 0x2e3138);       // forearms across the belly
+  v.box(-6, 0, -4, 5, 1, 3, 0x3a3e46);          // plinth
+  return v;
+}
+
+export function bangsatap() {
+  const v = new Vox();
+  for (let y = 0; y < 18; y++) { const rr = 7 - y * 0.32; v.ball(0, y + 0.5, 0, rr, 0.6, rr, (x, Y, z) => pick(BASALT, 0.2 + hash(x, Y, z) * 0.7), (x, Y, z) => hash(x >> 1, Y, z >> 1, 3) > 0.08); }
+  v.box(-1, 18, -1, 1, 19, 0, 0x464b55); v.set(2, 19, 0, 0x464b55); // the "bird" stone on top
+  return v;
+}
+
+export function jar(seed, big = true) {
+  const v = new Vox(), R = big ? 4.2 : 3;
+  const CL = [0x4a2418, 0x6e3622, 0x8e4a2e, 0xa65e3a];
+  v.ball(0, R, 0, R, R, R, (x, y, z) => pick(CL, 0.3 + (y / (2 * R)) * 0.5 + (x < 0 ? 0.15 : 0)));
+  v.box(-1, Math.round(R * 2) - 1, -1, 1, Math.round(R * 2), 1, CL[1]);
+  v.set(-2, Math.round(R * 1.3), -Math.round(R) , 0xd8a080);
+  return v;
+}
+
+export function tewak() {
+  const v = new Vox(), OR = [0xa83c10, 0xd85a1a, 0xf27c2c, 0xffa95c];
+  v.ball(0, 4, 0, 4, 3.6, 4, (x, y, z) => (x % 3 === 0 || y % 3 === 0) ? 0x3a2a20 : pick(OR, 0.3 + y / 10));
+  for (let y = 0; y < 3; y++) v.box(-2 + y, -3 + y, -2 + y, 1 - y, -3 + y, 1 - y, 0x2f6a5a);
+  return v;
+}
+
+// ---------------------------------------------------------------- dry-stone walls (global grid, 1/8 m)
+// stones are little rounded lumps stacked in courses with real gaps between them
+export function addWallTile(V, tx, tz, opts = {}) {
+  const base = opts.base ?? 0, courses = opts.courses ?? 3;
+  const x0 = tx * 8, z0 = tz * 8;
+  for (let c = 0; c < courses; c++) {
+    let x = x0 - ((c % 2) ? 2 : 0) + Math.floor(hash(tx, tz, c) * 2);
+    while (x < x0 + 8) {
+      const w = 3 + Math.floor(hash(x, c, tz) * 2), h = 2 + Math.floor(hash(x, c, tx) * 1.5);
+      const cy = base + c * 2.6 + 1.3, cx = x + w / 2, cz = z0 + 4 + (hash(x, tz, c) - 0.5) * 1.2;
+      V.ball(cx, cy, cz, w / 2 - 0.1, h / 2 + 0.1, 1.8, (X, Y, Z) => pick(WALLST, 0.35 + (Y - cy) * 0.25 + (hash(X, Y, Z) - 0.5) * 0.5), (X) => X >= x0 && X < x0 + 8);
+      x += w + (hash(x, c, 5) < 0.25 ? 1 : 0);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- 초가 (house), 1/8 m
+// returns { vox (walls+roof), paper (glowing panels) } in house-local voxel coordinates,
+// front facing +z, centred on x/z
+export function choga(w = 5, d = 3, seed = 1) {
+  const V = new Vox(), P = new Vox();
+  const W = w * 8, D = d * 8, hx = W / 2, hz = D / 2, wallH = 10;
+  // basalt walls with mud mortar
+  const stone = (x, y, z) => { const sx = Math.floor((x + (Math.floor(y / 3) % 2) * 2) / 4), sy = Math.floor(y / 3); return hash(sx, sy, z + seed) < 0.12 ? 0x4a4440 : pick(BASALT, 0.3 + hash(sx, sy, 7) * 0.6 + ((y % 3) === 0 ? -0.25 : 0)); };
+  V.box(-hx + 1, 0, -hz + 1, hx - 2, wallH - 1, hz - 2, stone);
+  // hollow it out (only shells are meshed anyway)
+  // wooden front (상방) between stone corners: planks, posts and 창호지 doors
+  const fz = hz - 1;
+  for (let x = -hx + 9; x <= hx - 10; x++) for (let y = 0; y < wallH; y++) {
+    V.del(x, y, fz); V.del(x, y, fz - 1);
+    const post = (x - (-hx + 9)) % 7 === 0;
+    V.set(x, y, fz - 1, post ? 0x4a2e1c : (y % 3 === 0 ? 0x5e3a24 : 0x7a4c30));
+    const inDoor = !post && y >= 1 && y <= 8 && ((x - (-hx + 9)) % 7) >= 1 && ((x - (-hx + 9)) % 7) <= 5;
+    if (inDoor) { if (y === 5) V.set(x, y, fz, 0x6a4228); else P.set(x, y, fz, 0xf6eedc); }
+  }
+  // porch (툇마루) and step stone
+  V.box(-hx + 8, 0, hz, hx - 9, 2, hz + 3, (x, y, z) => (x % 3 === 0 ? 0x5e3a24 : 0x8a5a36));
+  V.box(-3, 0, hz + 4, 2, 1, hz + 6, 0x535965);
+  // roof: a stepped thatch loaf, overhanging; rope lattice stands proud of the straw
+  const ax = hx + 4, az = hz + 4, top = 9;
+  for (let x = -ax; x < ax; x++) for (let z = -az; z < az; z++) {
+    const sx = Math.abs((x + 0.5) / ax), sz = Math.abs((z + 0.5) / az);
+    const s = Math.pow(Math.pow(sx, 5) + Math.pow(sz, 5), 1 / 5);
+    if (s >= 1) continue;
+    const h = Math.round(top * Math.pow(1 - Math.pow(s, 2.2), 0.55));
+    const rope = (((x + 64) % 6) === 0) || (((z + 64) % 6) === 0);
+    for (let y = 0; y <= h; y++) {
+      const shade = 0.35 + (y / top) * 0.5 + (hash(x, y, z) - 0.5) * 0.45 - (s > 0.9 ? 0.25 : 0);
+      V.set(x, wallH + y, z, pick(STRAW, shade));
+    }
+    if (rope) V.set(x, wallH + h + 1, z, ((x + z) & 1) ? 0x6a4a28 : 0x8a6436);
+    // eave fringe hangs one voxel lower at the edge
+    if (s > 0.88) V.set(x, wallH - 1, z, pick(STRAW, 0.15 + hash(x, z, 4) * 0.3));
+  }
+  return { V, P };
+}
+
+// ---------------------------------------------------------------- props (1/8 m)
+export function jeongnangPost() { const v = new Vox(); v.box(-1, 0, -1, 1, 7, 1, (x, y, z) => pick(BASALT, 0.3 + hash(x, y, z) * 0.6)); for (const y of [2, 4, 6]) v.del(0, y, -1); return v; }
+export function pole() { const v = new Vox(); v.box(-9, 0, 0, 9, 0, 0, (x) => (x % 4 === 0 ? 0x6a4a2e : 0x8a6644)); return v; }
+export function signVox() {
+  const v = new Vox();
+  v.box(0, 0, 0, 0, 5, 0, 0x6a4228);
+  v.box(-4, 5, 0, 4, 9, 0, (x, y) => (y === 9 || y === 5 || Math.abs(x) === 4) ? 0x4a2e1c : 0xa8744a);
+  return v;
+}
+export function dodaebul() {
+  const v = new Vox(), L = new Vox();
+  for (let y = 0; y < 18; y++) { const rr = 6 - y * 0.18; v.ball(0, y + 0.5, 0, rr, 0.55, rr, (x, Y, z) => pick(BASALT, 0.25 + hash(x >> 1, Y, z >> 1) * 0.6 - ((Y % 3) === 0 ? 0.2 : 0))); }
+  v.box(-4, 18, -4, 4, 18, 4, 0x3a3e46);
+  for (const [x, z] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) v.box(x, 19, z, x, 22, z, 0x2e3138);
+  v.box(-4, 23, -4, 4, 23, 4, 0x2e3138); v.box(-2, 24, -2, 2, 24, 2, 0x2e3138);
+  L.box(-2, 19, -2, 2, 22, 2, 0xfff0c8);
+  return { v, L };
+}
+export function teu() {
+  const v = new Vox();
+  for (let k = 0; k < 7; k++) v.box(k * 2 - 7, 0, -12, k * 2 - 6, 1, 12, (x, y, z) => (z % 5 === 0 ? 0x5a4630 : (y ? 0x9a7a54 : 0x7a6046)));
+  for (const z of [-8, 0, 8]) v.box(-8, 2, z, 7, 2, z, 0x4a3a28);
+  return v;
+}
+
+// ---------------------------------------------------------------- characters (1/16 m), separate parts
+// One body for everyone. look = { skin, hair, top, bottom, shoe, accent, head, acc:[] }
+export function characterParts(look) {
+  const C = (h) => h, dark = (h, k = 0.75) => { const c = new THREE.Color(h).multiplyScalar(k); return c.getHex(); };
+  const parts = {};
+  // head: 10 wide, 9 tall, 9 deep; face on -z? No: characters face +z (toward the camera)
+  const head = new Vox();
+  head.box(-5, 0, -4, 4, 8, 4, look.skin);
+  // hair / headgear
+  const hairC = look.head === 'hood' ? look.top : look.head === 'scarf' ? 0xf4f0e6 : look.hair;
+  if (look.head !== 'bald') {
+    head.box(-5, 6, -4, 4, 9, 4, hairC);             // crown
+    head.box(-5, 0, -4, 4, 8, -3, hairC);             // back
+    head.box(-6, 1, -4, -5, 8, 3, hairC); head.box(4, 1, -4, 5, 8, 3, hairC); // sides
+    if (look.head === 'hair') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.set(-3, 5, 5, hairC); head.set(1, 5, 5, hairC); head.set(2, 10, 0, hairC); head.set(3, 11, 1, hairC); }
+    if (look.head === 'hood') { head.box(-5, 0, 4, -4, 8, 5, hairC); head.box(3, 0, 4, 4, 8, 5, hairC); head.box(-5, 7, 4, 4, 8, 5, hairC); head.box(-3, 7, 6, -1, 8, 6, 0x9fd6e6); head.box(1, 7, 6, 3, 8, 6, 0x9fd6e6); head.box(-3, 8, 6, 3, 8, 6, 0x2a2a2e); }
+    if (look.head === 'cap') { head.box(-6, 6, -5, 5, 7, 5, look.accent); head.box(-5, 8, -4, 4, 10, 4, look.accent); }
+    if (look.head === 'scarf') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.box(-1, 3, -6, 0, 5, -5, 0xe6dfd0); }
+  }
+  // face (z = 5 plane in front of the skin)
+  const eye = look.glowEyes ?? 0x1c1418;
+  for (const s of [-3, 1]) { head.box(s, 2, 5, s + 1, 4, 5, eye); head.set(s + 1, 4, 5, 0xffffff); }
+  head.set(-5, 1, 5, 0xf0907a); head.set(-4, 1, 5, 0xf0907a); head.set(3, 1, 5, 0xf0907a); head.set(4, 1, 5, 0xf0907a);
+  head.set(-1, 0, 5, 0x9a3a3a); head.set(0, 0, 5, 0x9a3a3a);
+  parts.head = head;
+  // body
+  const body = new Vox();
+  body.box(-4, 0, -2, 3, 6, 2, look.top);
+  body.box(-4, 0, -2, 3, 0, 2, dark(look.top, 0.8));
+  body.box(-3, 6, -2, 2, 6, 2, look.accent ?? look.top); // collar / scarf
+  parts.body = body;
+  const arm = new Vox(); arm.box(-1, -5, -1, 1, 0, 1, look.top); arm.box(-1, -6, -1, 1, -6, 1, look.skin); parts.arm = arm;
+  const leg = new Vox(); leg.box(-1, -4, -1, 1, 0, 1, look.bottom); leg.box(-1, -5, -1, 1, -5, 2, look.shoe); parts.leg = leg;
+  // Jeju decorations
+  const acc = new Vox();
+  for (const a of look.acc ?? []) {
+    if (a === 'tewak') { acc.ball(0, 4, -5, 3.2, 3.2, 3.2, (x, y, z) => ((x + y) % 3 === 0 ? 0x3a2a20 : 0xf27c2c)); }
+    if (a === 'bitchang') { acc.box(4, 0, 1, 4, 3, 1, 0xb8bcc4); acc.set(4, 4, 1, 0x5a4030); }
+    if (a === 'pack') { acc.box(-3, 1, -5, 2, 6, -3, 0x8a3c2c); acc.box(-3, 5, -5, 2, 6, -5, 0xb05a40); }
+    if (a === 'gyul') { acc.box(2, 3, 3, 3, 4, 3, 0xf28a1a); acc.set(3, 5, 3, 0x3f8a3a); }
+  }
+  parts.acc = acc;
+  const headAcc = new Vox();
+  for (const a of look.acc ?? []) if (a === 'camellia') { headAcc.box(-6, 6, 2, -5, 7, 3, 0xd8203a); headAcc.set(-6, 8, 2, 0xff6a7a); headAcc.set(-7, 6, 3, 0x2f6b3c); }
+  parts.headAcc = headAcc;
+  const handAcc = new Vox();
+  for (const a of look.acc ?? []) if (a === 'carrot') { handAcc.box(0, -9, 1, 0, -7, 2, 0xf08a2a); handAcc.set(0, -6, 2, 0x46a03e); handAcc.set(1, -5, 2, 0x7cd060); handAcc.set(-1, -5, 1, 0x46a03e); }
+  parts.handAcc = handAcc;
+  return parts;
+}
+
+export function buildCharacter(look) {
+  const S = 1 / 16, P = characterParts(look);
+  const root = new THREE.Group(), pivot = new THREE.Group(); root.add(pivot);
+  const mk = (v) => { const m = voxMesh(v, S, [0, 0, 0], { jitter: 0.03 }); return m; };
+  const hips = new THREE.Group(); hips.position.y = 6 * S; pivot.add(hips);
+  const body = mk(P.body); hips.add(body);
+  const acc = mk(P.acc); hips.add(acc);
+  const headG = new THREE.Group(); headG.position.y = 7 * S; hips.add(headG);
+  headG.add(mk(P.head)); headG.add(mk(P.headAcc));
+  const legs = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s * 2 * S - S * 0.5 + S * 0.5, 0, 0); g.add(mk(P.leg)); hips.add(g); return g; });
+  legs[0].position.x = -2 * S; legs[1].position.x = 2 * S - S;
+  const arms = [-1, 1].map((s) => { const g = new THREE.Group(); g.position.set(s > 0 ? 4.5 * S : -5.5 * S, 6 * S, 0); g.add(mk(P.arm)); hips.add(g); return g; });
+  arms[0].add(mk(P.handAcc));
+  // the voxel meshes are built from voxel corners; centre the 1-voxel-wide limbs
+  for (const g of [...legs, ...arms]) g.children.forEach((m) => { m.position.x = 0; });
+  root.userData.rig = { pivot, hips, headG, legs, arms, phase: 0, walk: 0 };
+  return root;
+}
+
+export function animateVox(rig, dt, t, moving, run, talk = 0) {
+  rig.walk += ((moving ? 1 : 0) - rig.walk) * Math.min(1, dt * 12);
+  rig.phase += dt * (run ? 16 : 11) * (moving ? 1 : 0);
+  const s = Math.sin(rig.phase) * rig.walk, amp = run ? 0.9 : 0.6;
+  rig.legs[0].rotation.x = s * amp; rig.legs[1].rotation.x = -s * amp;
+  rig.arms[0].rotation.x = -s * amp * 0.9; rig.arms[1].rotation.x = s * amp * 0.9 - talk * (1.2 + 0.3 * Math.sin(t * 6));
+  rig.hips.position.y = 6 / 16 + Math.abs(Math.cos(rig.phase)) * 0.04 * rig.walk + Math.sin(t * 2.2) * 0.006 * (1 - rig.walk);
+  rig.headG.rotation.z = talk * Math.sin(t * 3) * 0.08;
+  rig.headG.rotation.x = talk * Math.sin(t * 5) * 0.05;
+  rig.pivot.rotation.x = run ? 0.12 * rig.walk : 0.04 * rig.walk;
+}
