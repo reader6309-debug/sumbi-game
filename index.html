@@ -7,6 +7,12 @@
   <link rel="stylesheet" href="/src/pixel/pixel.css" />
 </head>
 <body>
+  <div id="crash" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(10,14,20,.92);color:#f4ead6;font:15px/1.6 'Galmuri11',sans-serif;display:none;align-items:center;justify-content:center;text-align:center">
+    <div><b style="font-size:20px">앗, 게임이 멈췄어요</b><p>저장은 지역을 옮길 때마다 자동으로 되어 있어요.<br>아래 버튼으로 다시 시작해 주세요.</p>
+    <p style="font-size:11px;opacity:.6" id="crash-msg"></p>
+    <button onclick="location.reload()" style="font:15px 'Galmuri11';padding:8px 18px;margin:4px;border-radius:8px;border:2px solid #8cf0e0;background:#1e3a44;color:#fff;cursor:pointer">다시 불러오기</button>
+    <button onclick="sessionStorage.clear();location.href=location.pathname" style="font:15px 'Galmuri11';padding:8px 18px;margin:4px;border-radius:8px;border:2px solid #888;background:#2a2a30;color:#fff;cursor:pointer">시작 화면으로</button></div></div>
+  <script>addEventListener('error',function(e){var c=document.getElementById('crash');if(!c||(e.filename&&e.filename.indexOf(location.origin)<0))return;document.getElementById('crash-msg').textContent=String(e.message||e.error||'');c.style.display='flex';});</script>
   <div id="clock"></div>
   <div id="bag"></div>
   <div id="toast"></div>

@@ -345,7 +345,7 @@ if (CAVE) {
   });
 }
 const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
-const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => storyGoal() });
+const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } } });
 hud();
 
 // ---------------- time
@@ -713,7 +713,7 @@ function storyGoal() {
   if (!done.bonhyang) return site('bonhyang', '본향당', '본향당: 신목 둘레에 물색 천을 걸자 · 제단에서 E로 방법 듣기');
   if (!B) return exitTo('cave', '굴 입구', '북동쪽 굴 입구로 들어가 불의 신당을 찾자');
   if (!done.deungbul) return site('deungbul', '등불당', '등불당: 네 돌등 앞에서 E를 눌러 불을 모두 밝히자');
-  if (map.lookout && !mapui.isFull()) return { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상', todo: '오름 정상에 올라 들녘을 내려다보자' };
+  if (map.lookout && typeof mapui !== 'undefined' && mapui && !mapui.isFull()) return { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상', todo: '오름 정상에 올라 들녘을 내려다보자' };
   return null;
 }
 
@@ -729,7 +729,7 @@ const beacon = new THREE.Group();
 }
 let questKey = '';
 function updateQuest(t) {
-  const g = storyGoal();
+  let g = null; try { g = storyGoal(); } catch (e) { console.error(e); }
   const hideCard = !g || INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen();
   questEl.classList.toggle('hide', hideCard);
   beacon.visible = !!g;
