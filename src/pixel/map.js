@@ -122,6 +122,26 @@ export function oreumHeight(x, y) {
   if (d < 2.6) h -= (2.6 - d) * 0.9; // 굼부리: the crater bowl on top
   return Math.round(h * 4) / 4;
 }
+let TRAIL_PTS = null;
+function coneH(x, y) {
+  const d = Math.hypot(x - OREUM.cx, y - OREUM.cy);
+  if (d >= OREUM.r) return 0;
+  let h = OREUM.top * Math.pow(1 - d / OREUM.r, 0.85);
+  if (d < 2.6) h -= (2.6 - d) * 0.9;
+  return h;
+}
+// height of the oreum surface at a continuous point (tile units), the trail cut in flat
+export function oreumSurface(x, y) {
+  let h = coneH(x, y);
+  if (h <= 0 || !TRAIL_PTS) return Math.max(0, h);
+  let best = 1e9, th = 0;
+  for (let i = 0; i < TRAIL_PTS.length; i += 2) { const p = TRAIL_PTS[i], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < best) { best = d; th = p.h; } }
+  const d = Math.sqrt(best);
+  if (d < 0.6) return th;
+  if (d < 1.6) { const t = (d - 0.6); return th + (h - th) * t * t * (3 - 2 * t); }
+  return h;
+}
+export function trailDist(x, y) { let best = 1e9; if (!TRAIL_PTS) return best; for (let i = 0; i < TRAIL_PTS.length; i++) { const p = TRAIL_PTS[i], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < best) best = d; } return Math.sqrt(best); }
 export function buildOreumMap() {
   const g = new Uint8Array(W * H).fill(T.GRASS);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
@@ -148,7 +168,8 @@ export function buildOreumMap() {
     const key = `${x},${y}`;
     if (!trail.length || trail[trail.length - 1].key !== key) trail.push({ x, y, key });
   }
-  trail.forEach((p, i) => { heights[p.y * W + p.x] = Math.round((0.25 + (i / (trail.length - 1)) * (OREUM.top - 0.8)) * 4) / 4; });
+  TRAIL_PTS = trailPts;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) heights[y * W + x] = oreumSurface(x + 0.5, y + 0.5);
   // join the trail foot to the lane
   for (let x = 27; x <= trail[0].x; x++) set(x, trail[0].y, T.PATH);
   for (let y = Math.min(trail[0].y, 12); y <= Math.max(trail[0].y, 12); y++) set(27, y, T.PATH);
@@ -195,5 +216,6 @@ export function buildOreumMap() {
   const trailSet = new Set(trail.map((p) => p.key));
   return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
+    surface: oreumSurface,
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up' }] };
 }

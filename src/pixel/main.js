@@ -74,7 +74,7 @@ class Actor {
   place() {
     const x0 = Math.floor(this.fx), y0 = Math.floor(this.fy), x1 = Math.ceil(this.fx), y1 = Math.ceil(this.fy);
     const tt = Math.max(this.fx - x0, this.fy - y0);
-    const h = map.height(x0, y0) * (1 - tt) + map.height(x1, y1) * tt;
+    const h = map.surface ? map.surface(this.fx + 0.5, this.fy + 0.5) : 0;
     this.group.position.set(this.fx + 0.5, h, this.fy + 0.5);
   }
   frame() {}
@@ -307,7 +307,7 @@ function updateCamera(dt) {
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.setQualityMode('Medium');
-Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 1.4, color: new THREE.Color(0x24344a), gammaCorrection: false });
+Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
 composer.addPass(ao);
 const tilt = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },

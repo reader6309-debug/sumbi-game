@@ -3,7 +3,7 @@
 // houses are pixel-textured 3D blocks; trees, props and people are upright pixel cards.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { W, H, T, WATER } from './map.js';
+import { W, H, T, WATER, trailDist } from './map.js';
 import { bakeGround } from './ground.js';
 import * as A from './pixelart.js';
 import { Vox, meshVox, voxMat, voxMesh } from './voxel.js';
@@ -205,7 +205,29 @@ export function buildWorld(scene, map, sky) {
   out.position.set(W / 2, -0.6, H / 2 + 100); scene.add(out);
   const water = buildWater(ground, sky); if (!map.inland) scene.add(water);
   if (map.inland) out.material.color.set(0x7a8a4a);
-  if (map.trail) { const hill = voxMesh(VM.hillVox(map, W, H), 1 / 8, [0, 0, 0]); scene.add(hill); }
+  if (map.surface) {
+    // the oreum: a smooth slope wearing the same pixel-art ground texture (no stair-steps)
+    const x0 = 25, x1 = 47, z0 = 9, z1 = 31, step = 1 / 8, nx = (x1 - x0) / step, nz = (z1 - z0) / step;
+    const hg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); hg.rotateX(-Math.PI / 2);
+    const p = hg.attributes.position, uv = hg.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) + (x0 + x1) / 2, z = p.getZ(i) + (z0 + z1) / 2;
+      p.setXYZ(i, x, map.surface(x, z) + 0.004, z);
+      uv.setXY(i, x / W, 1 - z / H);
+    }
+    hg.computeVertexNormals();
+    const hill = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ map: gt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    hill.receiveShadow = true; hill.castShadow = true; scene.add(hill);
+    // rope-fence posts along the outer edge of the trail
+    const postG = new THREE.BoxGeometry(0.09, 0.5, 0.09); postG.translate(0, 0.25, 0);
+    const postM = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.9 });
+    const P = map.trailPts;
+    for (let i = 0; i < P.length - 1; i += 8) {
+      const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+      const ox = a.x + (-dy / l) * 0.72, oy = a.y + (dx / l) * 0.72;
+      const post = new THREE.Mesh(postG, postM); post.position.set(ox, map.surface(ox, oy), oy); post.castShadow = true; scene.add(post);
+    }
+  }
   scene.add(buildWalls(map));
 
   const st = tex(A.wallTexture(7, false)); st.wrapS = st.wrapT = THREE.RepeatWrapping;
@@ -225,8 +247,8 @@ export function buildWorld(scene, map, sky) {
   const E = 1 / 8, S = 1 / 16;
   // shared geometries for repeated voxel models
   const geo = (v, size) => meshVox(v, size, [0, 0, 0]);
-  const camG = [1, 2, 3].map((k) => geo(VM.camellia(k), E));
-  const pineG = [11, 12, 13].map((k) => geo(VM.pine(k), E));
+  const camG = [1, 2, 3].map((k) => geo(VM.camellia(k), S));
+  const pineG = [11, 12, 13].map((k) => geo(VM.pine(k), S));
   const rockG = [21, 22, 23].map((k) => geo(VM.rock(k, 5), E));
   const jarBig = geo(VM.jar(1, true), S), jarSmall = geo(VM.jar(2, false), S);
   const paperMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0xffb060, emissiveIntensity: 0 });
@@ -257,8 +279,8 @@ export function buildWorld(scene, map, sky) {
       case 'house': {
         const { V, P } = VM.choga(o.w, o.d, ci++);
         m = new THREE.Group();
-        m.add(voxMesh(V, E, [0, 0, 0]));
-        const paper = new THREE.Mesh(meshVox(P, E, [0, 0, 0]), paperMat); m.add(paper);
+        m.add(voxMesh(V, S, [0, 0, 0]));
+        const paper = new THREE.Mesh(meshVox(P, S, [0, 0, 0]), paperMat); m.add(paper);
         const pool = new THREE.Mesh(new THREE.PlaneGeometry(o.w - 0.6, 1.8), mats.pool);
         pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.02, o.d / 2 + 1.1); m.add(pool);
         m.position.set(o.x + o.w / 2, 0, o.y + o.d / 2);
@@ -266,7 +288,7 @@ export function buildWorld(scene, map, sky) {
         for (let x = o.x; x < o.x + o.w; x++) for (let y = o.y; y < o.y + o.d; y++) block(x, y);
         break;
       }
-      case 'poknang': { m = voxMesh(VM.poknang(), E, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
+      case 'poknang': { m = voxMesh(VM.poknang(), S, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
       case 'pine': put(pineG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, 0.9 + (ci % 3) * 0.1); block(o.x, o.y); break;
       case 'camellia': put(camG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, o.big ? 1.15 : 0.8); block(o.x, o.y); break;
       case 'rock': put(rockG[ci++ % 3], o.x, o.y, ci); block(o.x, o.y); break;
@@ -280,9 +302,9 @@ export function buildWorld(scene, map, sky) {
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'tuft': tuftSpots.push(o); break;
-      case 'eoksae': { const eg = (eoksaeG ??= [1, 2, 3, 4].map((k) => geo(VM.eoksae(k), S))); put(eg[ci++ % 4], o.x, o.y, ci, 1.15 + (ci % 5) * 0.08, o.onHill ? map.height(Math.floor(o.x), Math.floor(o.y)) : 0, windMat); break; }
-      case 'cairn': { m = voxMesh(VM.cairn(), E, [0, 0, 0]); m.position.y = map.height(Math.floor(o.x), Math.floor(o.y)); break; }
-      case 'sintree': { m = voxMesh(VM.sintree(), E, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
+      case 'eoksae': { const eg = (eoksaeG ??= [1, 2, 3, 4].map((k) => geo(VM.eoksae(k), S))); put(eg[ci++ % 4], o.x, o.y, ci, 1.15 + (ci % 5) * 0.08, o.onHill && map.surface ? map.surface(o.x, o.y) : 0, windMat); break; }
+      case 'cairn': { m = voxMesh(VM.cairn(), E, [0, 0, 0]); m.userData.y = map.surface(o.x, o.y); break; }
+      case 'sintree': { m = voxMesh(VM.sintree(), S, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
       case 'altar': { m = voxMesh(VM.altar(), S, [0, 0, 0]); block(o.x, o.y); break; }
       case 'horse': {
         const { body, head } = VM.horse(o.coat);
@@ -350,7 +372,7 @@ export function buildWorld(scene, map, sky) {
         break;
       }
     }
-    if (m) { if (o.kind !== 'house') m.position.set(o.x, m.position.y, o.y); scene.add(m); o.mesh = m; }
+    if (m) { if (o.kind !== 'house') m.position.set(o.x, m.userData.y ?? m.position.y, o.y); scene.add(m); o.mesh = m; }
   }
   // instanced voxel models
   const tuftG = [1, 2, 3, 4].map((k) => geo(VM.tuft(k), S));
@@ -362,7 +384,7 @@ export function buildWorld(scene, map, sky) {
   for (const { g, list, mat } of Object.values(inst)) {
     const im = new THREE.InstancedMesh(g, mat, list.length);
     list.forEach((mtx, i) => im.setMatrixAt(i, mtx));
-    im.castShadow = mat !== windMat && !smallGeos.has(g); im.receiveShadow = true;
+    im.castShadow = true; im.receiveShadow = true;
     scene.add(im);
   }
   mats.paper = paperMat;

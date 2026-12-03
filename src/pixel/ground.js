@@ -3,7 +3,7 @@
 // the higher layer gets a dark rim, the lower one a 1-px cast shade — the classic
 // Pokémon-era tile edge.
 import { Img, hex, hash } from './pixelart.js';
-import { W, H, T, WATER } from './map.js';
+import { W, H, T, WATER, trailDist, OREUM } from './map.js';
 
 const C = (h) => hex(h);
 const PAL = {
@@ -84,6 +84,17 @@ export function bakeGround(map) {
     else if (upper || (T_(px, py - 2) !== t && RANK[T_(px, py - 2)] > RANK[t])) c = p.dark; // shade cast under a higher edge
     // wet band on the shore
     if (!WATER(t) && [T_(px, py - 2), T_(px, py - 3), T_(px - 2, py), T_(px + 2, py)].some(WATER)) c = c.map((v) => v * 0.78);
+    // oreum: coir-matted trail and a slightly darker, drier grass on the slopes
+    if (map.surface) {
+      const x = (px + 0.5) / 16, y = (py + 0.5) / 16;
+      const dc = Math.hypot(x - OREUM.cx, y - OREUM.cy);
+      if (dc < OREUM.r + 0.3) {
+        const td = trailDist(x, y);
+        if (td < 0.5) c = ((px + py) % 5 === 0 || (px - py) % 5 === 0) ? C(0x6e5030) : C(hash(px >> 2, py >> 2, 4) < 0.5 ? 0x8c6a42 : 0x96744a);
+        else if (td < 0.62) c = C(0x5e4a30);
+        else if (dc < 2.6) c = C(0x8a8a4a); // crater floor
+      }
+    }
     img.set(px, py, c);
   }
   return { img, typ, PW, PH };

@@ -5,6 +5,13 @@ import * as THREE from 'three';
 import { Vox, voxMesh, meshVox, voxMat } from './voxel.js';
 import { hash, rng } from './pixelart.js';
 
+function vn3(x, y, z, s = 0) {
+  const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+  const u = (t) => t * t * (3 - 2 * t), a = u(fx), b = u(fy), c = u(fz);
+  const L = (p, q, t) => p + (q - p) * t;
+  const h = (i, j, k) => hash(ix + i, iy + j * 57 + (iz + k) * 131, s);
+  return L(L(L(h(0, 0, 0), h(1, 0, 0), a), L(h(0, 1, 0), h(1, 1, 0), a), b), L(L(h(0, 0, 1), h(1, 0, 1), a), L(h(0, 1, 1), h(1, 1, 1), a), b), c);
+}
 const pick = (pal, t) => pal[Math.max(0, Math.min(pal.length - 1, Math.floor(t * pal.length)))];
 const LEAF = [0x1f4a34, 0x2b6440, 0x35764a, 0x438a52, 0x5aa25e];
 const PINE = [0x173a30, 0x1f4a3a, 0x285a44, 0x336c4c];
@@ -15,45 +22,72 @@ const WALLST = [0x454a54, 0x515762, 0x5d6470, 0x6a717e, 0x7a8290];
 const STRAW = [0x9a6e32, 0xb4843c, 0xc8994a, 0xd8ad5c, 0xe6c070];
 
 // ---------------------------------------------------------------- trees
-export function camellia(seed) {
+export function camellia(seed, k = 2) {
+  // 동백: a short trunk splitting into stems, a lumpy dome of glossy leaves, red blossoms
   const v = new Vox(), r = rng(seed);
-  v.box(-1, 0, -1, 0, 7, 0, (x, y, z) => pick(BARK, hash(x, y, z)));
-  const blobs = [[0, 13, 0, 7.5], [-4, 10, 2, 5], [4, 11, -1, 5], [1, 17, 1, 4.5], [-2, 12, -4, 4.5]];
-  for (const [x, y, z, rr] of blobs) v.ball(x + r() - 0.5, y, z, rr, rr * 0.9, rr, (X, Y, Z, d) => pick(LEAF, 0.15 + (Y - 6) / 16 + (hash(X, Y, Z) - 0.5) * 0.5 - d * 0.2));
-  // blossoms on the outer surface
-  for (const [k] of [...v.m]) {
-    const [x, y, z] = k.split(',').map(Number);
-    if (y < 7) continue;
-    const exposed = !v.has(x + 1, y, z) || !v.has(x - 1, y, z) || !v.has(x, y + 1, z) || !v.has(x, y, z + 1) || !v.has(x, y, z - 1);
-    if (exposed && hash(x, y, z + seed) < 0.06) { v.set(x, y, z, 0xd8203a); if (!v.has(x, y + 1, z) && hash(x, z, y) < 0.3) v.set(x, y + 1, z, 0xe83a4e); }
+  const bark = (x, y, z) => pick(BARK, 0.35 + vn3(x / 3, y / 3, z / 3) * 0.5);
+  v.line(0, 0, 0, 0, 4 * k, 0, 1.0 * k, bark);
+  v.line(0, 4 * k, 0, -2 * k, 8 * k, 1 * k, 0.7 * k, bark);
+  v.line(0, 4 * k, 0, 2 * k, 8 * k, -1 * k, 0.7 * k, bark);
+  const leaf = (X, Y, Z) => pick(LEAF, 0.05 + (Y / k - 6) / 12 + (X - Z) / (k * 50) + (vn3(X / (2 * k), Y / (2 * k), Z / (2 * k), seed) - 0.5) * 0.3);
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + r() * 0.5, ring = i === 0 ? 0 : 4.2 + r() * 1.5;
+    const y = i === 0 ? 14 : 10 + r() * 4;
+    const rr = i === 0 ? 5.2 : 3.6 + r() * 1.4;
+    v.ball(Math.cos(a) * ring * k, y * k, Math.sin(a) * ring * k, rr * k, rr * 0.85 * k, rr * k, leaf);
   }
-  // two fallen blossoms
-  v.set(5, 0, 4, 0xc01830); v.set(-6, 0, -2, 0xc01830);
+  for (const [key] of [...v.m]) {
+    const [x, y, z] = key.split(',').map(Number);
+    if (y < 8 * k) continue;
+    const exposed = !v.has(x, y + 1, z) || !v.has(x + 1, y, z) || !v.has(x - 1, y, z) || !v.has(x, y, z + 1) || !v.has(x, y, z - 1);
+    if (exposed && hash(Math.floor(x / 2), Math.floor(y / 2), Math.floor(z / 2) + seed) < 0.04) v.set(x, y, z, (x + y) & 1 ? 0xd8203a : 0xe83a4e);
+  }
   return v;
 }
 
-export function pine(seed) {
+export function pine(seed, k = 2) {
+  // 곰솔 (Jeju black pine): a crooked trunk, branches reaching sideways, flat foliage pads
+  // on top of each branch, the crown swept inland by the sea wind
   const v = new Vox(), r = rng(seed);
-  const lean = (r() - 0.5) * 0.25;
-  for (let y = 0; y < 24; y++) v.box(Math.round(lean * y) - 1, y, -1, Math.round(lean * y), y, 0, (x, Y, z) => pick(BARK, hash(x, Y, z)));
-  const tiers = [[9, 8.5], [14, 7.5], [19, 6], [24, 4.2], [28, 2.5]];
-  for (const [y, rr] of tiers) v.ball(lean * y + (r() - 0.5) * 2, y, (r() - 0.5) * 2, rr, 2.6, rr, (X, Y, Z, d) => pick(PINE, (Y - y + 2.6) / 5.2 * 0.8 + (hash(X, Y, Z) - 0.5) * 0.45), (X, Y, Z) => hash(X, Y, Z, seed) > 0.08);
+  const bark = (x, y, z) => pick(BARK, 0.25 + vn3(x / 3, y / 3, z / 3, 2) * 0.6);
+  const lean = 0.18 + r() * 0.12;
+  let px = 0, py = 0, pz = 0;
+  const trunk = [];
+  for (let i = 1; i <= 5; i++) {
+    const nx = px + (r() - 0.5) * 2.2, ny = py + 4.4, nz = pz + lean * 4.4 + (r() - 0.5);
+    v.line(px * k, py * k, pz * k, nx * k, ny * k, nz * k, (1.5 - i * 0.16) * k, bark);
+    trunk.push([nx, ny, nz]); px = nx; py = ny; pz = nz;
+  }
+  const pads = [];
+  for (let i = 1; i < trunk.length; i++) {
+    const [tx, ty, tz] = trunk[i];
+    const a = r() * Math.PI * 2, len = i === trunk.length - 1 ? 0 : 3 + r() * 3.5;
+    const bx = tx + Math.cos(a) * len, by = ty + 0.8 + r() * 1.2, bz = tz + Math.sin(a) * len + 1;
+    if (len) v.line(tx * k, ty * k, tz * k, bx * k, by * k, bz * k, 0.45 * k, bark);
+    pads.push([bx, by, bz, i === trunk.length - 1 ? 5.5 : 3.8 + r() * 1.6]);
+  }
+  for (const [x, y, z, rr] of pads) {
+    v.ball(x * k, (y + 0.8) * k, z * k, rr * k, 1.9 * k, rr * 0.8 * k,
+      (X, Y, Z) => pick(PINE, 0.1 + (Y / k - y + 0.8) / 3.8 * 0.85 + (vn3(X / (1.6 * k), Y / (1.6 * k), Z / (1.6 * k), seed) - 0.5) * 0.25),
+      (X, Y, Z) => Y >= (y - 0.4) * k);
+  }
   return v;
 }
 
-export function poknang() {
+export function poknang(k = 2) {
   // 팽나무: wide, low-spreading, and in December down to its last yellow leaves
   const v = new Vox(), r = rng(7);
-  const bark = (x, y, z) => pick(BARK, hash(x, y, z) * 0.9 + 0.1);
-  v.ball(0, 2, 0, 5, 4, 5, bark);
-  v.line(0, 2, 0, 0, 14, 0, 3.2, bark);
+  const bark = (x, y, z) => pick(BARK, 0.25 + vn3(x / 4, y / 4, z / 4, 3) * 0.7);
+  v.ball(0, 2 * k, 0, 5 * k, 4 * k, 5 * k, bark);
+  v.line(0, 2 * k, 0, 0, 14 * k, 0, 3.2 * k, bark);
   const limbs = [[0, 14, 0, -12, 24, 3], [0, 14, 0, 12, 23, -2], [0, 15, 0, 2, 28, 8], [0, 15, 0, -3, 27, -9], [0, 13, 0, 9, 20, 10]];
   const tips = [];
   for (const [x0, y0, z0, x1, y1, z1] of limbs) {
-    v.line(x0, y0, z0, x1, y1, z1, 1.6, bark);
-    for (let k = 0; k < 3; k++) { const tx = x1 + (r() - 0.5) * 10, ty = y1 + 3 + r() * 5, tz = z1 + (r() - 0.5) * 10; v.line(x1, y1, z1, tx, ty, tz, 0.7, bark); tips.push([tx, ty, tz]); }
+    v.line(x0 * k, y0 * k, z0 * k, x1 * k, y1 * k, z1 * k, 1.6 * k, bark);
+    for (let j = 0; j < 3; j++) { const tx = x1 + (r() - 0.5) * 10, ty = y1 + 3 + r() * 5, tz = z1 + (r() - 0.5) * 10; v.line(x1 * k, y1 * k, z1 * k, tx * k, ty * k, tz * k, 0.7 * k, bark); tips.push([tx * k, ty * k, tz * k]); }
   }
-  for (const [x, y, z] of tips) v.ball(x, y, z, 4.5, 3, 4.5, (X, Y, Z) => pick(AUTUMN, hash(X, Y, Z) * 0.9 + (Y - y) / 8), (X, Y, Z) => hash(X, Y, Z, 2) > 0.45);
+  for (const [x, y, z] of tips) v.ball(x, y, z, 4.5 * k, 3 * k, 4.5 * k, (X, Y, Z) => pick(AUTUMN, 0.25 + (Y - y) / (8 * k) + (vn3(X / (2 * k), Y / (2 * k), Z / (2 * k), 5) - 0.5) * 0.4), (X, Y, Z) => vn3(X / (1.5 * k), Y / (1.5 * k), Z / (1.5 * k), 2) > 0.42);
   return v;
 }
 
@@ -132,11 +166,12 @@ export function addWallTile(V, tx, tz, opts = {}) {
   const base = opts.base ?? 0, courses = opts.courses ?? 3;
   const x0 = tx * 8, z0 = tz * 8;
   for (let c = 0; c < courses; c++) {
-    let x = x0 - ((c % 2) ? 2 : 0) + Math.floor(hash(tx, tz, c) * 2);
+    let x = x0 - ((c % 2) ? 2 : 0) - Math.floor(hash(tx, tz, c) * 2);
     while (x < x0 + 8) {
-      const w = 4, h = 2.4;
-      const cy = base + c * 2.6 + 1.3, cx = x + w / 2, cz = z0 + 4 + (hash(x, tz, c) - 0.5) * 0.5;
-      V.ball(cx, cy, cz, w / 2 - 0.1, h / 2 + 0.1, 1.8, (X, Y, Z) => pick(WALLST, 0.45 + (Y - cy) * 0.22 + (hash(Math.floor(X / 4), c, Z) - 0.5) * 0.5), (X) => X >= x0 && X < x0 + 8);
+      const w = 3 + Math.floor(hash(x, c, tz * 3 + 1) * 3), h = 2.3 + hash(x, c, 9) * 0.6;
+      const cy = base + c * 2.5 + 1.3, cx = x + w / 2, cz = z0 + 4 + (hash(x, tz, c) - 0.5) * 0.6;
+      const tone = 0.25 + hash(Math.floor(cx), c, tz * 7 + tx) * 0.55; // one shade per stone keeps it calm
+      V.ball(cx, cy, cz, w / 2 + 0.35, h / 2 + 0.2, 1.95, (X, Y) => pick(WALLST, tone + (Y > cy + 0.4 ? 0.2 : 0)), (X) => X >= x0 && X < x0 + 8);
       x += w;
     }
   }
@@ -145,40 +180,40 @@ export function addWallTile(V, tx, tz, opts = {}) {
 // ---------------------------------------------------------------- 초가 (house), 1/8 m
 // returns { vox (walls+roof), paper (glowing panels) } in house-local voxel coordinates,
 // front facing +z, centred on x/z
-export function choga(w = 5, d = 3, seed = 1) {
+export function choga(w = 5, d = 3, seed = 1, k = 2) {
   const V = new Vox(), P = new Vox();
-  const W = w * 8, D = d * 8, hx = W / 2, hz = D / 2, wallH = 10;
+  const W = w * 8 * k, D = d * 8 * k, hx = W / 2, hz = D / 2, wallH = 10 * k;
   // basalt walls with mud mortar
-  const stone = (x, y, z) => { const sx = Math.floor((x + (Math.floor(y / 3) % 2) * 2) / 4), sy = Math.floor(y / 3); return hash(sx, sy, z + seed) < 0.12 ? 0x4a4440 : pick(BASALT, 0.3 + hash(sx, sy, 7) * 0.6 + ((y % 3) === 0 ? -0.25 : 0)); };
-  V.box(-hx + 1, 0, -hz + 1, hx - 2, wallH - 1, hz - 2, stone);
+  const stone = (x, y, z) => { const sy = Math.floor(y / (3 * k)), sx = Math.floor((x + (sy % 2) * 3 * k) / (5 * k)); return ((y % (3 * k)) === 0 || ((x + (sy % 2) * 3 * k) % (5 * k)) === 0) ? 0x3a3632 : pick(WALLST, 0.3 + hash(sx, sy, 7 + seed) * 0.5); };
+  V.box(-hx + k, 0, -hz + k, hx - 2 * k, wallH - 1, hz - 2 * k, stone);
   // hollow it out (only shells are meshed anyway)
   // wooden front (상방) between stone corners: planks, posts and 창호지 doors
-  const fz = hz - 1;
-  for (let x = -hx + 9; x <= hx - 10; x++) for (let y = 0; y < wallH; y++) {
+  const fz = hz - 2 * k + 1, fx0 = -hx + 9 * k, fx1 = hx - 10 * k, bay = 7 * k;
+  for (let x = fx0; x <= fx1; x++) for (let y = 0; y < wallH; y++) {
     V.del(x, y, fz); V.del(x, y, fz - 1);
-    const post = (x - (-hx + 9)) % 7 === 0;
-    V.set(x, y, fz - 1, post ? 0x4a2e1c : (y % 3 === 0 ? 0x5e3a24 : 0x7a4c30));
-    const inDoor = !post && y >= 1 && y <= 8 && ((x - (-hx + 9)) % 7) >= 1 && ((x - (-hx + 9)) % 7) <= 5;
-    if (inDoor) { if (y === 5) V.set(x, y, fz, 0x6a4228); else P.set(x, y, fz, 0xf6eedc); }
+    const post = (x - fx0) % bay < 2;
+    V.set(x, y, fz - 1, post ? 0x4a2e1c : ((y % (3 * k)) === 0 ? 0x5e3a24 : 0x7a4c30));
+    const inDoor = !post && y >= 2 && y <= wallH - 3;
+    if (inDoor) { if (y === Math.round(wallH / 2) || (x - fx0) % bay === Math.round(bay / 2)) V.set(x, y, fz, 0x6a4228); else P.set(x, y, fz, 0xf6eedc); }
   }
   // porch (툇마루) and step stone
-  V.box(-hx + 8, 0, hz, hx - 9, 2, hz + 3, (x, y, z) => (x % 3 === 0 ? 0x5e3a24 : 0x8a5a36));
-  V.box(-3, 0, hz + 4, 2, 1, hz + 6, 0x535965);
+  V.box(fx0 - k, 0, hz - k, fx1 + k, 2 * k, hz + 3 * k, (x, y, z) => (x % (3 * k) === 0 ? 0x5e3a24 : (y === 2 * k ? 0x9a6a42 : 0x8a5a36)));
+  V.box(-3 * k, 0, hz + 4 * k, 2 * k, k, hz + 6 * k, 0x5d6470);
   // roof: a stepped thatch loaf, overhanging; rope lattice stands proud of the straw
-  const ax = hx + 4, az = hz + 4, top = 9;
+  const ax = hx + 4 * k, az = hz + 4 * k, top = 9 * k, ropeGap = 7 * k;
   for (let x = -ax; x < ax; x++) for (let z = -az; z < az; z++) {
     const sx = Math.abs((x + 0.5) / ax), sz = Math.abs((z + 0.5) / az);
     const s = Math.pow(Math.pow(sx, 5) + Math.pow(sz, 5), 1 / 5);
     if (s >= 1) continue;
     const h = Math.round(top * Math.pow(1 - Math.pow(s, 2.2), 0.55));
-    const rope = (((x + 64) % 6) === 0) || (((z + 64) % 6) === 0);
-    for (let y = 0; y <= h; y++) {
-      const shade = 0.35 + (y / top) * 0.5 + (hash(x, y, z) - 0.5) * 0.45 - (s > 0.9 ? 0.25 : 0);
+    const rope = (((x + 640) % ropeGap) === 0) || (((z + 640) % ropeGap) === 0);
+    const low = Math.max(0, h - 2 * k);
+    for (let y = low; y <= h; y++) {
+      const shade = 0.3 + (h / top) * 0.45 + (vn3(x / (3 * k), y / (2 * k), z / (3 * k), seed) - 0.5) * 0.35 - (s > 0.9 ? 0.2 : 0);
       V.set(x, wallH + y, z, pick(STRAW, shade));
     }
-    if (rope) V.set(x, wallH + h + 1, z, ((x + z) & 1) ? 0x6a4a28 : 0x8a6436);
-    // eave fringe hangs one voxel lower at the edge
-    if (s > 0.88) V.set(x, wallH - 1, z, pick(STRAW, 0.15 + hash(x, z, 4) * 0.3));
+    if (rope) V.set(x, wallH + h + 1, z, 0x7a5630);
+    if (s > 0.9) for (let y = 1; y <= k; y++) V.set(x, wallH - y, z, pick(STRAW, 0.15 + (vn3(x / 3, 0, z / 3, 4)) * 0.3));
   }
   return { V, P };
 }
@@ -384,12 +419,12 @@ export function sintree() {
   let k = 0;
   for (const [key] of [...v.m]) {
     const [x, y, z] = key.split(',').map(Number);
-    if (y > 16 && y < 26 && !v.has(x, y - 1, z) && hash(x, y, z, 31) < 0.08) {
-      const c = cols[k++ % cols.length], len = 3 + Math.floor(hash(x, z, 2) * 4);
+    if (y > 32 && y < 52 && !v.has(x, y - 1, z) && hash(x, y, z, 31) < 0.03) {
+      const c = cols[k++ % cols.length], len = 6 + Math.floor(hash(x, z, 2) * 8);
       for (let i = 1; i <= len; i++) v.set(x, y - i, z, c);
     }
   }
-  for (let a = 0; a < Math.PI * 2; a += 0.2) { const x = Math.round(Math.cos(a) * 4), z = Math.round(Math.sin(a) * 4); v.set(x, 6, z, 0xc8a860); if (Math.round(a * 5) % 3 === 0) v.set(x, 5, z, 0xffffff); }
+  for (let a = 0; a < Math.PI * 2; a += 0.1) { const x = Math.round(Math.cos(a) * 8), z = Math.round(Math.sin(a) * 8); v.set(x, 12, z, 0xc8a860); if (Math.round(a * 10) % 3 === 0) { v.set(x, 11, z, 0xffffff); v.set(x, 10, z, 0xffffff); } }
   return v;
 }
 export function altar() {

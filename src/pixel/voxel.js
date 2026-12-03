@@ -61,7 +61,7 @@ export function meshVox(vox, size = 1 / 8, origin = [0, 0, 0], opts = {}) {
         nor.push(nx, ny, nz);
         _c.set(c);
         // faint per-voxel variation keeps big surfaces from looking flat-filled
-        const jitter = opts.jitter ?? 0.06;
+        const jitter = opts.jitter ?? 0.0;
         const j = 1 + (hash(x, y * 7 + z, 3) - 0.5) * jitter;
         const shade = (0.55 + 0.15 * a) * j * (ny > 0 ? 1.0 : ny < 0 ? 0.8 : 0.92);
         col.push(_c.r * shade, _c.g * shade, _c.b * shade);
