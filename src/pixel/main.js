@@ -335,7 +335,7 @@ if (CAVE) {
   });
 }
 const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
-const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
+const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => storyGoal() });
 hud();
 
 // ---------------- time
@@ -361,6 +361,7 @@ addEventListener('keydown', (ev) => {
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
   if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && !dex.isOpen() && growthSel < 0) { settings.open(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
+  if (ev.metaKey || ev.ctrlKey) return; // shortcuts (⌘-Shift-4 …) are not game input
   keys[e.code] = true;
   if (choiceCb) { e.preventDefault(); if (!e.repeat) choiceKey(e.code); return; }
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
@@ -380,7 +381,15 @@ addEventListener('keydown', (ev) => {
     if (e.code === 'KeyQ') combat.cycleSkill();
   }
 });
-addEventListener('keyup', (ev) => { keys[settings.remap(ev.code)] = false; keys[ev.code] = false; });
+addEventListener('keyup', (ev) => {
+  keys[settings.remap(ev.code)] = false; keys[ev.code] = false;
+  // macOS swallows the key-up of any key pressed while ⌘ is held: let go of everything when ⌘ is released
+  if (ev.key === 'Meta' || ev.code.startsWith('Meta')) releaseKeys();
+});
+// a key held while the window loses focus (⌘-Tab, a screenshot, another tab) never sends its key-up
+function releaseKeys() { for (const k in keys) keys[k] = false; }
+addEventListener('blur', releaseKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
 $('#dlg').addEventListener('click', nextLine);
 function heldDir() {
   if (closet.isOpen() || economy.isOpen()) return null;
@@ -471,7 +480,19 @@ function stepActor(a, dt) {
   a.anim += dt * (a.run ? 10 : 7);
   const [dx, dy] = DIRS[a.dir];
   a.fx += dx * spd * dt; a.fy += dy * spd * dt;
-  if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) { a.fx = a.tx; a.fy = a.ty; a.moving = 0; if (a === player) sfx(WATER(map.at(a.tx, a.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE }); }
+  if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) {
+    const over = Math.min(0.9, Math.abs(dx ? a.fx - a.tx : a.fy - a.ty)); // distance already travelled past the tile
+    a.fx = a.tx; a.fy = a.ty; a.moving = 0;
+    if (a === player) {
+      sfx(WATER(map.at(a.tx, a.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE });
+      // still holding the same way and the road is open: glide straight on without a stop-start hitch
+      if (heldDir() === a.dir && !cine.busy() && !dq && !map.exits?.some((e) => e.tiles ? e.tiles.some(([x, y]) => x === a.tx && y === a.ty) : a.ty === e.y && a.tx >= e.x0 && a.tx <= e.x1)
+        && (() => { const p = shrines.tryPush(a.tx + dx, a.ty + dy, dx, dy); return p === true || (p !== 'blocked' && !blocked(a.tx + dx, a.ty + dy)); })()) {
+        a.tx += dx; a.ty += dy; a.moving = 1; a.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1;
+        a.fx += dx * over; a.fy += dy * over;
+      }
+    }
+  }
   a.place();
 }
 let leaving = false;
@@ -502,7 +523,7 @@ function updatePlayer(dt) {
   if (!player.moving) {
     const d = heldDir();
     if (d) {
-      if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = 0.08; player.frame(); }
+      if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = t - (player.lastStep ?? -9) < 0.15 ? 0.0001 : 0.07; player.frame(); }
       const [dx, dy] = DIRS[d];
       if (player.turnT > 0) player.turnT -= dt;
       else if ((push = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy)) === 'blocked') player.frame();
@@ -511,6 +532,7 @@ function updatePlayer(dt) {
     } else player.turnT = 0;
   }
   stepActor(player, dt);
+  if (player.moving) player.lastStep = t;
   if (!player.moving) {
     player.anim = 0; player.frame();
     const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
@@ -618,6 +640,30 @@ function clockText() { // 조선의 시각: 열두 시진 (자시 = 밤 11시~1�
   const h = Math.floor(hours), m = Math.floor((hours - h) * 60);
   $('#clock').innerHTML = `${SIJIN[i]}시 ${half}<small>동짓달 · ${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}</small>`;
 }
+// ---------------------------------------------------------------- 이야기 목적지 (미니맵 화살표)
+function storyGoal() {
+  if (INTRO || ENDING || TITLE) return null;
+  const done = shrines.save() ?? {}, skills = combat.st.skills, B = saved.bossDone;
+  const exitTo = (to, label) => { const e = map.exits?.find((x) => x.to === to); if (!e) return null; return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label } : { x: (e.x0 + e.x1) / 2 + 0.5, y: e.y + 0.5, label }; };
+  const site = (id, label) => { const s = shrineSites(MAPNAME).find((x) => x.id === id); return s && !done[id] ? { x: s.altar[0] + 0.5, y: s.altar[1] + 0.5, label } : null; };
+  if (VILLAGE) {
+    if (!sumTaken) return { x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결' };
+    return site('haesin', '해신당') ?? site('ilwe', '일뤠당') ?? (!B || !done.bonhyang || !done.deungbul ? exitTo('oreum', '오름 들녘으로') : null);
+  }
+  if (CAVE) {
+    const z = map.zones;
+    if (!skills.includes('bulssi')) return { x: z.column.x + 0.5, y: z.column.y + 0.5, label: '불의 신당' };
+    if (!B) return { x: z.boss.x, y: z.boss.y, label: '큰 뱀' };
+    return saved.endingSeen ? exitTo('oreum', '오름으로') : exitTo('village', '바닷가로');
+  }
+  // 오름 들녘
+  if (!done.bonhyang) return site('bonhyang', '본향당');
+  if (!B) return exitTo('cave', '굴 입구 · 불의 신당');
+  if (!done.deungbul) return site('deungbul', '등불당');
+  if (map.lookout && !mapui.isFull()) return { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상' };
+  return null;
+}
+
 // 도감: things come into view → a black silhouette; arriving somewhere → the place is filled in
 let dexT = 0;
 const SHRINE_SPOTS = shrineSites(MAPNAME).map((s) => [s.id, s.altar]);

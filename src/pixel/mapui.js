@@ -10,7 +10,7 @@ const INK = {
 };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs = [], getEnemies = () => [] }) {
+export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs = [], getEnemies = () => [], goal = () => null }) {
   // ---------------------------------------------------------------- base drawing (hanji + ink)
   const base = document.createElement('canvas'); base.width = W * PX; base.height = H * PX;
   const g = base.getContext('2d');
@@ -154,7 +154,29 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     for (let y = 0; y <= H; y += 4) { bg.beginPath(); bg.moveTo(0, y * PX); bg.lineTo(bc.width, y * PX); bg.stroke(); }
     drawIcons(bg, 0, 0, PX);
     for (const e of getEnemies()) if (seen[Math.floor(e.y) * W + Math.floor(e.x)]) { bg.fillStyle = 'rgba(60,20,80,.8)'; bg.beginPath(); bg.arc(e.x * PX, e.y * PX, 3, 0, 6.3); bg.fill(); }
+    const gl = goal();
+    if (gl) { const X = gl.x * PX, Y = gl.y * PX, b = Math.sin(performance.now() / 250) * 2; star(bg, X, Y - b, 9); bg.fillStyle = '#8a2a1a'; bg.font = '12px Galmuri9'; bg.textAlign = 'center'; bg.fillText(gl.label, X, Y - 16 - b); }
     drawPlayer(bg, (player.fx + 0.5) * PX, (player.fy + 0.5) * PX, 7);
+  }
+  function star(g, X, Y, r) {
+    g.save(); g.translate(X, Y); g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    g.closePath(); g.fillStyle = '#ffb02e'; g.strokeStyle = '#8a3a10'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
+  }
+  // 이야기 목적지: inside the circle a bobbing star, outside it an arrow on the rim pointing the way
+  function drawGoal(g, R, s, cx, cy) {
+    const gl = goal(); if (!gl) return;
+    const dx = (gl.x - cx) * s, dy = (gl.y - cy) * s, d = Math.hypot(dx, dy), t = performance.now() / 1000;
+    if (d < R - 16) star(g, R + dx, R + dy - Math.abs(Math.sin(t * 4)) * 3, 7);
+    else {
+      const a = Math.atan2(dy, dx), rr = R - 13 + Math.sin(t * 5) * 2;
+      g.save(); g.translate(R + Math.cos(a) * rr, R + Math.sin(a) * rr); g.rotate(a);
+      g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -7); g.lineTo(-2, 0); g.lineTo(-6, 7); g.closePath();
+      g.fillStyle = '#ffb02e'; g.strokeStyle = '#8a3a10'; g.lineWidth = 2; g.fill(); g.stroke(); g.restore();
+    }
+    g.font = '11px Galmuri9'; g.textAlign = 'center'; const w = g.measureText(gl.label).width + 12;
+    g.fillStyle = 'rgba(42,74,88,.88)'; g.beginPath(); g.roundRect(R - w / 2, 2 * R - 30, w, 17, 8); g.fill();
+    g.fillStyle = '#ffe2a8'; g.fillText(gl.label, R, 2 * R - 18);
   }
   function drawMini() {
     const s = 5, R = mini.width / 2, cx = player.fx + 0.5, cy = player.fy + 0.5;
@@ -169,6 +191,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     for (const e of getEnemies()) { const X = R + (e.x - cx) * s, Y = R + (e.y - cy) * s; mg.fillStyle = 'rgba(70,20,90,.85)'; mg.beginPath(); mg.arc(X, Y, 3, 0, 6.3); mg.fill(); }
     drawPlayer(mg, R, R, 7);
     mg.restore();
+    drawGoal(mg, R, s, cx, cy);
     // rim: teal water-light ring
     mg.strokeStyle = '#2a4a58'; mg.lineWidth = 4; mg.beginPath(); mg.arc(R, R, R - 4, 0, 6.3); mg.stroke();
     mg.strokeStyle = 'rgba(140,240,224,.9)'; mg.lineWidth = 1.5; mg.beginPath(); mg.arc(R, R, R - 7, 0, 6.3); mg.stroke();
