@@ -20,6 +20,7 @@ import { createShrines, shrineSites } from './shrines.js';
 import { buildCaveMap, buildCaveWorld } from './cave.js';
 import { createBoss } from './boss.js';
 import { createIntro, HALMANG } from './intro.js';
+import { sfx, unlock, toggleMute, ambience, music } from './audio.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -171,10 +172,10 @@ const SCRIPT = {
 };
 const $ = (s) => document.querySelector(s);
 let dq = null, di = 0, dEnd = null, talkingTo = null;
-function say(who, lines, end) { dq = lines; di = 0; dEnd = end; $('#dlg').classList.remove('hide'); showLine(who); }
+function say(who, lines, end) { sfx('blip'); dq = lines; di = 0; dEnd = end; $('#dlg').classList.remove('hide'); showLine(who); }
 function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who; $('#dlg .who').style.display = $('#dlg .who').textContent ? '' : 'none'; $('#dlg .jeju').textContent = dq[di][0]; $('#dlg .gloss').textContent = dq[di][1] ? dq[di][1] : ''; }
-function nextLine() { if (!dq) return; di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
-function toast(t, s = '') { const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
+function nextLine() { if (!dq) return; sfx('talk'); di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
+function toast(t, s = '') { sfx('blip'); const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 function hud() {
   $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0], ['돌전', bag.don ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
 }
@@ -294,7 +295,10 @@ function blocked(x, y) {
   return npcs.some((n) => n.actor.tx === x && n.actor.ty === y);
 }
 const keys = {};
+addEventListener('pointerdown', () => unlock());
 addEventListener('keydown', (e) => {
+  unlock();
+  if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
   keys[e.code] = true;
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
@@ -370,7 +374,7 @@ function stepActor(a, dt) {
   a.anim += dt * (a.run ? 10 : 7);
   const [dx, dy] = DIRS[a.dir];
   a.fx += dx * spd * dt; a.fy += dy * spd * dt;
-  if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) { a.fx = a.tx; a.fy = a.ty; a.moving = 0; }
+  if ((dx && (a.fx - a.tx) * dx >= 0) || (dy && (a.fy - a.ty) * dy >= 0)) { a.fx = a.tx; a.fy = a.ty; a.moving = 0; if (a === player) sfx(WATER(map.at(a.tx, a.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE }); }
   a.place();
 }
 let leaving = false;
@@ -560,6 +564,8 @@ function loop() {
     for (const sl of seals) if (sl.on) sl.grp.children.forEach((m, i) => { if (m.material.opacity < 1) m.material.opacity = 0.7 + Math.sin(t * 3 + i) * 0.08; });
   }
   if (intro) intro.update(dt, t);
+  ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt);
+  music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
   composer.render();
   frames++;

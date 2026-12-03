@@ -1,6 +1,7 @@
 // 장면 연출: 지역에 들어설 때 큰 지역 이름 카드와 내려앉는 카메라, 장면을 넘길 때 물빛 테두리의
 // 홍채(iris) 전환, 신당 능력을 얻을 때 레터박스·빛기둥·능력 카드.
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 
 export function createCinematic({ scene, player }) {
   const root = document.createElement('div');
@@ -22,11 +23,11 @@ export function createCinematic({ scene, player }) {
       : `radial-gradient(circle at 50% 54%, transparent ${r}px, rgba(140,240,224,.85) ${r + 2}px, rgba(40,120,130,.9) ${r + 7}px, #05070a ${r + 16}px)`;
   }
   // close the iris down on the player, then run fn
-  function irisClose(fn, dur = 0.9) { st.rFrom = st.r; st.rTo = 0; st.rT = 0; st.rDur = dur; st.onIris = fn; }
+  function irisClose(fn, dur = 0.9) { sfx('iris'); st.rFrom = st.r; st.rTo = 0; st.rT = 0; st.rDur = dur; st.onIris = fn; }
   function irisOpen(dur = 1.2, fn) { st.rFrom = st.r; st.rTo = maxR(); st.rT = 0; st.rDur = dur; st.onIris = fn; }
 
   // ---------------------------------------------------------------- 지역 이름 카드
-  function areaTitle(name, sub, hold = 3.2) {
+  function areaTitle(name, sub, hold = 3.2) { sfx('chime');
     const el = $('#area');
     el.querySelector('h1').innerHTML = [...name].map((c, i) => `<span style="animation-delay:${0.25 + i * 0.09}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('');
     el.querySelector('small').textContent = sub;
@@ -53,7 +54,7 @@ export function createCinematic({ scene, player }) {
   pillar.visible = rays.visible = false; scene.add(pillar, rays);
   let fan = null;
   function fanfare({ icon, kicker, title, desc }, done) {
-    st.busy = 1;
+    st.busy = 1; setTimeout(() => sfx('get'), 1000);
     $('#lb').classList.add('on');
     fan = { t: 0, done };
     player.dir = 'down';

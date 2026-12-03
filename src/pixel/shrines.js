@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Vox, voxMesh } from './voxel.js';
 import * as VM from './voxmodels.js';
+import { sfx } from './audio.js';
 
 const BAS = [0x3a3e46, 0x4c515c, 0x5c626e, 0x6e7582];
 const h3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -46,7 +47,7 @@ export function createShrines(ctx) {
     return m;
   }
   function reward(site) {
-    done[site.id] = true;
+    done[site.id] = true; sfx('chime');
     ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
     ctx.fanfare({ icon: ICON, kicker: `${site.name} · 본향당 ${ctx.bag.dang}곳`, title: `숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳을 돌았다 · 체력이나 숨을 키울 수 있다' : `본향당 ${4 - (ctx.bag.dang % 4)}곳을 더 돌면 체력이나 숨이 자란다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
   }

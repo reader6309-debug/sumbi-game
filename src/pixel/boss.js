@@ -3,6 +3,7 @@
 // 탈을 깨면 검은 숨이 걷히고 뱀은 굴을 지키던 본래 모습으로 돌아간다.
 import * as THREE from 'three';
 import { Vox, voxMesh, voxMat } from './voxel.js';
+import { sfx } from './audio.js';
 
 const E = 1 / 8;
 const h3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -76,7 +77,7 @@ export function createBoss(ctx) {
     st.phase = 'circle'; st.mt = 0; bar.classList.remove('hide'); drawBar();
     ctx.seal(true);
     ctx.title('김녕굴의 큰 뱀', '검은 숨에 씐 굴의 수호신 · 금빛 몸은 가호에 막힌다 · 검은 갑옷을 깨라');
-    ctx.shake(0.4);
+    ctx.shake(0.4); sfx('roar');
   }
   function sparkle(p, n, col) { ctx.spark(p, n, col); }
 
@@ -94,13 +95,14 @@ export function createBoss(ctx) {
       if (Math.hypot(x - s.m.position.x, z - s.m.position.z) > s.r + 0.55) continue;
       if (s.armor && s.ahp > 0) {
         s.ahp -= dmg; st.flash = 0.15; ctx.shake(0.15); sparkle(s.m.position.clone().setY(0.9), 10, 'smoke');
-        if (s.ahp <= 0) { s.armor.visible = false; sparkle(s.m.position.clone().setY(0.9), 24, 'smoke'); ctx.toast('검은 갑옷이 깨졌다!', `${segs.filter((q) => q.ahp > 0).length}개 남음`); }
+        sfx('hit');
+        if (s.ahp <= 0) { sfx('burst'); s.armor.visible = false; sparkle(s.m.position.clone().setY(0.9), 24, 'smoke'); ctx.toast('검은 갑옷이 깨졌다!', `${segs.filter((q) => q.ahp > 0).length}개 남음`); }
         drawBar();
         if (segs.every((q) => q.ahp <= 0) && st.phase !== 'stunned') { st.phase = 'stunned'; st.mt = 0; ctx.toast('큰 뱀이 쓰러졌다!', '머리의 검은 탈을 깨라!'); ctx.shake(0.5); }
         return true;
       }
       // golden body: the divine protection turns the blow aside
-      sparkle(s.m.position.clone().setY(0.9), 8, 'holy');
+      sparkle(s.m.position.clone().setY(0.9), 8, 'holy'); sfx('block');
       if (!hit.warned) { hit.warned = true; ctx.toast('금빛 몸은 신의 가호에 막힌다.', '검은 갑옷만 깰 수 있다.'); }
       return true;
     }
@@ -148,7 +150,7 @@ export function createBoss(ctx) {
     } else if (st.phase === 'rear') {
       st.aim.copy(P).sub(hp).normalize(); hv.lerp(st.aim, Math.min(1, dt * 6));
       st.headY = Math.min(1.1, st.headY + dt * 2.5); speed = 0;
-      if (st.mt > 0.85) { st.phase = 'lunge'; st.mt = 0; }
+      if (st.mt > 0.85) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'lunge') {
       hv.copy(st.aim); speed = 13; st.headY = Math.max(0.15, st.headY - dt * 4);
       if (hp.distanceTo(P) < 0.8) ctx.hurt(2);
