@@ -175,7 +175,7 @@ export function buildOreumMap() {
   for (let y = Math.min(trail[0].y, 12); y <= Math.max(trail[0].y, 12); y++) set(27, y, T.PATH);
   // crater rim lookout
   const top = trail[trail.length - 1];
-  objects.push({ kind: 'cairn', x: top.x + 0.5, y: top.y + 0.5 });
+  const fireShrine = [top.x, top.y]; // 불의 신당 입구: a scoria ring with a living ember
 
   // 제주마 pasture (west), stone-walled
   const px0 = 3, py0 = 24, pw = 18, ph = 13;
@@ -214,7 +214,7 @@ export function buildOreumMap() {
   objects.push({ kind: 'sign', x: 28.4, y: 13.6, text: '↑ 숨비마을  ← 본향당 · 목장  → 오름' });
 
   const trailSet = new Set(trail.map((p) => p.key));
-  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true,
+  return { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, fireShrine,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up' }] };

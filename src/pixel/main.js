@@ -12,6 +12,7 @@ import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow } from './map.js';
 import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
+import { createCombat } from './combat.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -74,7 +75,8 @@ class Actor {
   place() {
     const x0 = Math.floor(this.fx), y0 = Math.floor(this.fy), x1 = Math.ceil(this.fx), y1 = Math.ceil(this.fy);
     const tt = Math.max(this.fx - x0, this.fy - y0);
-    const h = map.surface ? map.surface(this.fx + 0.5, this.fy + 0.5) : 0;
+    let h = map.surface ? map.surface(this.fx + 0.5, this.fy + 0.5) : 0;
+    if (WATER(map.at(Math.round(this.fx), Math.round(this.fy)))) h = -0.42;
     this.group.position.set(this.fx + 0.5, h, this.fy + 0.5);
   }
   frame() {}
@@ -155,19 +157,51 @@ function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = who
 function nextLine() { if (!dq) return; di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
 function toast(t, s = '') { const el = $('#toast'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 function hud() {
-  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
+  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
 }
 hud();
+
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+
+// ---------------- combat & 신당 능력
+function enemySpots() {
+  if (VILLAGE) return null;
+  const out = [];
+  for (const [x0, y0] of [[16, 18], [21, 8], [13, 20], [44, 36], [49, 10], [22, 31], [36, 38]]) {
+    search: for (let r = 0; r < 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const x = x0 + dx, y = y0 + dy;
+      if (map.at(x, y) === T.GRASS && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && map.height(x, y) < 0.3) { out.push([x, y]); break search; }
+    }
+  }
+  return out;
+}
+const shakeV = { a: 0 };
+const combat = createCombat({
+  scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
+  enemySpots: enemySpots(), fireShrine: map.fireShrine,
+  busy: () => !!dq || wardrobeOpen || sleeping,
+  inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
+  shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+  flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
+  onDeath: (revive) => {
+    $('#fade').classList.add('on');
+    setTimeout(() => toast('숨이 다해 쓰러졌다…', '누군가 오름 어귀까지 데려다 놓았다.'), 600);
+    setTimeout(() => {
+      const [sx, sy] = VILLAGE ? [25, 22] : [26, 2];
+      player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
+      revive(); $('#fade').classList.remove('on');
+    }, 1900);
+  },
+});
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
 let hours = params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
-const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 function blocked(x, y) {
   if (x < 0 || y < 0 || x >= W || y >= H) return true;
-  if (WATER(map.at(x, y)) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return true;
+  if ((WATER(map.at(x, y)) && !combat?.canSwim(map.at(x, y))) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return true;
   if (Math.abs(map.height(x, y) - map.height(player.tx, player.ty)) > 0.55) return true; // too steep
   if (world.horses.some((h) => !h.ridden && h.tx === x && h.ty === y)) return true;
   return npcs.some((n) => n.actor.tx === x && n.actor.ty === y);
@@ -176,7 +210,12 @@ const keys = {};
 addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); if (wardrobeOpen) closeWardrobe(true); else act(); }
-  if (e.code === 'KeyC' && !dq) { wardrobeOpen ? closeWardrobe(false) : openWardrobe(); }
+  if (e.code === 'KeyV' && !dq) { wardrobeOpen ? closeWardrobe(false) : openWardrobe(); }
+  if (!e.repeat && !dq && !wardrobeOpen && !sleeping) {
+    if (e.code === 'KeyX') combat.attack();
+    if (e.code === 'KeyC') combat.useSkill();
+    if (e.code === 'KeyQ') combat.cycleSkill();
+  }
   if (wardrobeOpen && (e.code === 'ArrowDown' || e.code === 'KeyS')) { wsel = (wsel + 1) % OUTFITS.length; drawWardrobe(); }
   if (wardrobeOpen && (e.code === 'ArrowUp' || e.code === 'KeyW')) { wsel = (wsel + OUTFITS.length - 1) % OUTFITS.length; drawWardrobe(); }
 });
@@ -184,14 +223,14 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
 $('#dlg').addEventListener('click', nextLine);
 let wardrobeOpen = false, wsel = 0;
 function drawWardrobe() {
-  $('#wardrobe').innerHTML = '<b>옷 바꾸기</b>' + OUTFITS.map((o, i) => `<div class="${i === wsel ? 'on' : ''}">${i === wsel ? '▶ ' : '　'}${o.name}${i === outfit ? ' ·입는 중' : ''}</div>`).join('') + '<small>↑↓ 고르기 · E 입기 · C 닫기</small>';
-  player.setLook(OUTFITS[wsel].look); // preview on the character
+  $('#wardrobe').innerHTML = '<b>옷 바꾸기</b>' + OUTFITS.map((o, i) => `<div class="${i === wsel ? 'on' : ''}">${i === wsel ? '▶ ' : '　'}${o.name}${i === outfit ? ' ·입는 중' : ''}</div>`).join('') + '<small>↑↓ 고르기 · E 입기 · V 닫기</small>';
+  player.setLook(OUTFITS[wsel].look); combat.attachBitchang(); // preview on the character
 }
 function openWardrobe() { wardrobeOpen = true; wsel = outfit; $('#wardrobe').classList.remove('hide'); drawWardrobe(); }
 function closeWardrobe(confirm) {
   wardrobeOpen = false; $('#wardrobe').classList.add('hide');
   if (confirm) { outfit = wsel; toast(`${OUTFITS[outfit].name}(으)로 갈아입었다.`); }
-  player.setLook(OUTFITS[outfit].look);
+  player.setLook(OUTFITS[outfit].look); combat.attachBitchang();
 }
 function heldDir() {
   if (wardrobeOpen) return null;
@@ -223,6 +262,7 @@ function act() {
     say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; });
     return;
   }
+  if (combat.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
   if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 주웠다!`, it.kind === 'bomal' ? '보말: 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기: 제주말로 소라' : '메역: 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
@@ -269,18 +309,19 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true; $('#fade').classList.add('on');
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, outfit, hours, sum1: sumTaken && VILLAGE ? true : saved.sum1 }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, outfit, hours, sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   setTimeout(() => { location.href = location.pathname; }, 900);
 }
 function updatePlayer(dt) {
-  if (dq || sleeping) { player.moving = 0; player.frame(); return; }
+  if (combat.gliding()) return;
+  if (dq || sleeping || combat.st.dead) { player.moving = 0; player.frame(); return; }
   if (!player.moving) {
     const d = heldDir();
     if (d) {
       if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = 0.08; player.frame(); }
       const [dx, dy] = DIRS[d];
       if (player.turnT > 0) player.turnT -= dt;
-      else if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight); }
+      else if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
       else { player.frame(); }
     } else player.turnT = 0;
   }
@@ -301,6 +342,7 @@ function updateCamera(dt) {
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
   camera.position.copy(camTarget).add(CAM);
   camera.lookAt(camTarget);
+  if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.6; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.6; }
 }
 
 // ---------------- post: AO, miniature depth-of-field, bloom, grade
@@ -377,6 +419,7 @@ function loop() {
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
   updatePlayer(dt);
   player.update(dt, t);
+  combat.update(dt, t);
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
@@ -416,7 +459,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player;
+window.__player = player; window.__combat = combat;
 loop();
 setTimeout(() => toast(VILLAGE ? '숨비마을' : '오름 지대', VILLAGE ? '구좌읍 하도리 · 할망이 살던 바닷마을' : '억새 들판 · 제주마 목장 · 본향당 · 오름'), 600);
 sessionStorage.removeItem('sumbi');
