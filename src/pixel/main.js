@@ -293,7 +293,7 @@ function updatePlayer(dt) {
 }
 
 // ---------------- camera
-const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 12.0, 14.5);
+const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 8.6, 16.5);
 const camTarget = new THREE.Vector3();
 function updateCamera(dt) {
   const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
