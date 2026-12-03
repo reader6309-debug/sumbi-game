@@ -281,7 +281,7 @@ export function buildWorld(scene, map, sky) {
         const V = new Vox();
         for (let a = 0.75; a < Math.PI * 2 - 0.75; a += 0.16) {
           const cx = Math.sin(a) * 14, cz = -Math.cos(a) * 12;
-          for (let c = 0; c < 3; c++) V.ball(cx, c * 2.6 + 1.3, cz, 2.2, 1.5, 2, (X, Y, Z) => [0x2e3138, 0x3a3e46, 0x464b55, 0x535965][Math.floor(A.hash(X, Y, Z) * 4)], (X, Y, Z) => A.hash(X, Y, Z, 5) > 0.06);
+          for (let c = 0; c < 4; c++) V.ball(cx, c * 2.6 + 1.3, cz, 2.3, 1.5, 2.1, (X, Y, Z) => [0x4c515c, 0x5c626e, 0x6e7582, 0x848b98][Math.floor(A.hash(X, Y, Z) * 4)], (X, Y, Z) => A.hash(X, Y, Z, 5) > 0.06);
           block(o.x + Math.sin(a) * 1.75, o.y - Math.cos(a) * 1.5);
         }
         for (let a = 0; a < 6.28; a += 0.8) V.ball(Math.cos(a) * 3, 0.6, Math.sin(a) * 3, 1.1, 0.8, 1.1, 0x3a3e46);

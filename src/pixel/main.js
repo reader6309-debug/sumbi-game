@@ -34,6 +34,7 @@ Object.assign(sky.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -2
 sky.sun.shadow.mapSize.set(4096, 4096);
 sky.sun.shadow.bias = -0.0006; sky.sun.shadow.normalBias = 0.02;
 sky.sun.shadow.radius = 3;
+sky.moon.color.set(0xc4ccdc);
 
 // ---------------- world
 const map = buildMap();
@@ -243,7 +244,7 @@ function updatePlayer(dt) {
 }
 
 // ---------------- camera
-const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 15.5, 13.5);
+const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 12.0, 14.5);
 const camTarget = new THREE.Vector3();
 function updateCamera(dt) {
   const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
@@ -288,7 +289,7 @@ const grade = new ShaderPass({
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.16);                                   // a little more colour
       c.rgb *= mix(vec3(1.0), vec3(1.07, 0.98, 0.86), uWarm);              // golden hour
-      c.rgb = mix(c.rgb, c.rgb * vec3(0.72, 0.85, 1.25), uNight * 0.6);   // blue night
+      c.rgb = mix(c.rgb, c.rgb * vec3(0.85, 0.92, 1.12), uNight * 0.5);   // cool night, not blue-washed
       vec2 q = vUv - 0.5; c.rgb *= mix(0.7, 1.0, smoothstep(0.85, 0.3, length(q * vec2(1.0, 1.2))));
       gl_FragColor = c;
     }`,
@@ -337,6 +338,7 @@ function loop() {
   grade.uniforms.uWarm.value = Math.max(0, 1 - Math.abs(st.sunEl - 6) / 14) * (1 - st.night);
   renderer.toneMappingExposure = 1.2 + st.night * 0.7;
   sky.hemi.intensity *= 1.6;
+  sky.hemi.color.lerp(new THREE.Color(0.62, 0.66, 0.78), st.night * 0.7);
   clockText();
   composer.render();
   frames++;
