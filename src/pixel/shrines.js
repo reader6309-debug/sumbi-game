@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Vox, voxMesh } from './voxel.js';
 import * as VM from './voxmodels.js';
 import { sfx } from './audio.js';
+import { josa } from './saves.js';
 
 const BAS = [0x3a3e46, 0x4c515c, 0x5c626e, 0x6e7582];
 const h3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -49,7 +50,7 @@ export function createShrines(ctx) {
   function reward(site) {
     done[site.id] = true; sfx('chime');
     ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
-    ctx.fanfare({ icon: ICON, kicker: `${site.name}을(를) 깨웠다 · 본향당 ${ctx.bag.dang}곳째`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳의 가호가 모였다 · 체력이나 숨을 키울 수 있다' : `본향당을 ${4 - (ctx.bag.dang % 4)}곳 더 깨우면 체력이나 숨을 키울 수 있다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
+    ctx.fanfare({ icon: ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 본향당 ${ctx.bag.dang}곳째`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳의 가호가 모였다 · 체력이나 숨을 키울 수 있다' : `본향당을 ${4 - (ctx.bag.dang % 4)}곳 더 깨우면 체력이나 숨을 키울 수 있다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
   }
 
   // ---------------------------------------------------------------- 해신당: 먹돌 밀기
@@ -165,7 +166,7 @@ export function createShrines(ctx) {
       const [ax, ay] = site.altar;
       const atAltar = fx === ax && fy === ay;
       if (site.kind === 'stones' && atAltar) {
-        if (done[site.id]) { ctx.say(site.name, [['요왕님께 올린 먹돌이 그대로 놓여 있다.', ''], ['바당 냄새가 난다.', '']]); return true; }
+        if (done[site.id]) { ctx.say(site.name, [['요왕님께 올린 먹돌이 그대로 놓여 있다.', ''], ['바다 냄새가 난다.', '']]); return true; }
         ctx.say(site.name, [['바닷가의 해신당. 요왕(용왕)님께 뱃길과 물질의 무사를 빌던 곳이다.', ''], ['제단 앞 움푹 팬 자리 두 곳이 비어 있다. 먹돌을 밀어 채워 보자.', ''], ['(돌 쪽으로 걸으면 민다 · 꼬이면 제단을 조사해 처음부터)', '']], () => {
           for (const s of stones) if (s.site === site) { world.solids.delete(`${s.x},${s.y}`); }
           stones.filter((s) => s.site === site).forEach((s, i) => { const [x, y] = site.stones[i]; s.x0 = s.x; s.y0 = s.y; s.x = x; s.y = y; s.k = 0; world.solids.add(`${x},${y}`); });

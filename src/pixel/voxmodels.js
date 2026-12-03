@@ -277,13 +277,52 @@ export function characterParts(look) {
       head.box(-5, 6, 4, 4, 7, 5, 0x120c18); head.set(-4, 5, 5, 0x120c18); head.set(3, 5, 5, 0x120c18); head.set(0, 5, 5, 0x120c18);
       for (let y = 1; y < 8; y += 2) { head.set(-6, y, -2 + (y % 3), 0x3a1e4a); head.set(5, y, 1 - (y % 3), 0x3a1e4a); } // cracks on the temples
     }
+    if (look.head === 'braid') { // 댕기머리: parted fringe, hair gathered back into one long braid tied with a red 댕기
+      head.box(-5, 6, 4, -1, 7, 5, hairC); head.box(1, 6, 4, 4, 7, 5, hairC); head.set(-5, 5, 5, hairC); head.set(4, 5, 5, hairC);
+      head.set(0, 9, 0, look.parting ?? 0x6a4a3a); head.set(0, 9, 1, look.parting ?? 0x6a4a3a);
+      for (let y = 4; y >= -7; y--) { const sh = (y & 1) ? hairC : new THREE.Color(hairC).multiplyScalar(0.7).getHex(); head.box(-1, y, -5, 0, y, -5, sh); }
+      head.box(-1, -8, -5, 0, -8, -5, look.daenggi ?? 0xc8283a); head.box(-2, -9, -5, 1, -10, -5, look.daenggi ?? 0xc8283a);
+    }
+    if (look.head === 'bun') { // 쪽진 머리: hair swept back from a centre part into a low bun, a pink flower pin
+      head.box(-5, 6, 4, -1, 7, 5, hairC); head.box(0, 6, 4, 4, 7, 5, hairC); head.set(0, 9, 1, 0x7a5a4a); head.set(0, 9, 2, 0x7a5a4a);
+      head.ball(-0.5, 2.5, -6.2, 2.8, 2.6, 2.2, (x, y, z) => ((x + y) % 3 === 0 ? new THREE.Color(hairC).multiplyScalar(0.75).getHex() : hairC));
+      head.box(2, 4, -7, 3, 5, -6, 0xf0a8b8); head.set(2, 6, -6, 0xf8d0d8); head.set(3, 3, -6, 0xf8d0d8); head.set(1, 4, -7, 0xd87890); head.set(3, 5, -5, 0x6a9a5a); // 꽃핀
+    }
+    if (look.head === 'gat') { // 갓: black horsehair hat — tall crown, wide see-through brim (light/dark rings), amber 갓끈 beads
+      head.box(-5, 6, 4, 4, 7, 5, hairC);
+      for (let x = -12; x <= 11; x++) for (let z = -12; z <= 11; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 11.6 && d > 3.2) head.set(x, 9, z, Math.floor(d) % 3 === 0 ? 0x3a3e48 : 0x1c1e24); }
+      for (let y = 10; y <= 16; y++) for (let x = -4; x <= 3; x++) for (let z = -4; z <= 3; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 3.9 - (y - 10) * 0.06 && (d > 2.9 || y === 16)) head.set(x, y, z, y === 10 ? 0x0e0e12 : (x + z + y) % 4 === 0 ? 0x2c2f36 : 0x16171c); }
+    }
+    if (look.head === 'jeonmo') { // 전모: a woman's wide painted outdoor hat over braided hair
+      head.box(-5, 6, 4, 4, 7, 5, hairC); for (let y = 4; y >= -7; y--) head.box(-1, y, -5, 0, y, -5, (y & 1) ? hairC : new THREE.Color(hairC).multiplyScalar(0.7).getHex()); head.box(-2, -8, -5, 1, -9, -5, 0xc8283a);
+      const seg = [0xc8283a, 0x2a5aa8, 0xf2c33a, 0x3a9a5a, 0xf4f0e6];
+      for (let x = -11; x <= 10; x++) for (let z = -11; z <= 10; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 10.8 && d > 2.5) { const a = Math.floor(((Math.atan2(z + 0.5, x + 0.5) + Math.PI) / (Math.PI * 2)) * 10); head.set(x, 9 + (d < 6 ? 1 : 0), z, d > 9.8 ? 0x5a3a22 : seg[a % 5]); } }
+      head.box(-2, 11, -2, 1, 12, 1, 0x5a3a22);
+    }
+    if (look.head === 'paraengi') { // 패랭이: a commoner's split-bamboo hat
+      head.box(-5, 6, 4, 4, 7, 5, hairC);
+      for (let x = -9; x <= 8; x++) for (let z = -9; z <= 8; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 8.8) head.set(x, 9, z, (x + z) % 3 === 0 ? 0xb89a5a : 0xd4b872); }
+      for (let y = 10; y <= 13; y++) for (let x = -5; x <= 4; x++) for (let z = -5; z <= 4; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d < 4.8 - (y - 10) * 0.25 && d > 3.4 - (y - 10) * 0.25) head.set(x, y, z, y === 10 ? 0x3a2a20 : (x + y) % 2 ? 0xc4a862 : 0xd8be7a); }
+      head.box(-1, 13, -1, 0, 13, 0, 0xc4a862);
+    }
+    if (look.head === 'mulsugeon') { // 물수건: the white cloth a haenyeo ties over her hair
+      head.box(-6, 6, -5, 5, 9, 5, 0xeeeae0); head.box(-6, 1, -5, -5, 8, 3, 0xeeeae0); head.box(4, 1, -5, 5, 8, 3, 0xeeeae0);
+      head.box(-5, 0, -5, 4, 8, -5, 0xeeeae0); head.box(-1, 4, -7, 0, 6, -6, 0xe0dccf); head.box(-2, 2, -7, -1, 3, -7, 0xe0dccf); head.box(0, 2, -7, 1, 3, -7, 0xe0dccf);
+      head.box(-5, 6, 5, 4, 6, 6, 0xe0dccf);
+    }
     if (look.head === 'scarf') { head.box(-5, 6, 4, 4, 7, 5, hairC); head.box(-1, 3, -6, 0, 5, -5, 0xe6dfd0); }
   }
   // face (z = 5 plane in front of the skin)
   const eye = look.glowEyes ?? 0x1c1418;
-  for (const s of [-3, 1]) { head.box(s, 2, 5, s + 1, 4, 5, eye); head.set(s + 1, 4, 5, 0xffffff); }
-  head.set(-5, 1, 5, 0xf0907a); head.set(-4, 1, 5, 0xf0907a); head.set(3, 1, 5, 0xf0907a); head.set(4, 1, 5, 0xf0907a);
-  head.set(-1, 0, 5, 0x9a3a3a); head.set(0, 0, 5, 0x9a3a3a);
+  const monster = look.glowEyes !== undefined;
+  for (const s of [-3, 1]) { head.box(s, 2, 5, s + 1, 4, 5, eye); if (!monster) head.set(s + 1, 4, 5, 0xc8d2dc); } // soft catch-light (pure white blooms into a glow)
+  if (!monster) {
+    head.set(-1, 2, 5, new THREE.Color(look.skin).multiplyScalar(0.86).getHex()); // nose shade
+    if (look.lashes) { head.set(-4, 4, 5, 0x1c1418); head.set(3, 4, 5, 0x1c1418); }
+    head.set(-5, 1, 5, 0xe89a86); head.set(-4, 1, 5, 0xe89a86); head.set(3, 1, 5, 0xe89a86); head.set(4, 1, 5, 0xe89a86);
+    head.set(-1, 0, 5, 0x8a3a36); head.set(0, 0, 5, 0x8a3a36);
+    if (look.brows !== false) { head.set(-3, 5, 5, look.hair ?? 0x2a2020); head.set(-2, 5, 5, look.hair ?? 0x2a2020); head.set(1, 5, 5, look.hair ?? 0x2a2020); head.set(2, 5, 5, look.hair ?? 0x2a2020); }
+  } else { for (let x = -3; x <= 2; x++) head.set(x, x % 2 ? 0 : 1, 5, 0x0a060c); } // a jagged dark mouth
   parts.head = head;
   // body
   const body = new Vox();
@@ -297,9 +336,47 @@ export function characterParts(look) {
   });
   body.box(-4, 0, -2, 3, 0, 2, dark(look.top, 0.8));
   body.box(-3, 6, -2, 2, 6, 2, look.collar ?? look.accent ?? look.top); // collar / scarf
+  if (look.jeogori) { // 저고리: crossed front with a white 동정 line, a long 고름 bow, a waist band
+    for (let y = 2; y <= 6; y++) body.set(Math.round(1.5 - (6 - y) * 0.9), y, 2, 0xf4f0e6);
+    body.box(-3, 6, 2, 2, 6, 2, 0xf4f0e6);
+    body.box(-2, 3, 3, -1, 3, 3, look.gorum ?? 0xc8283a); body.box(-2, 0, 3, -2, 2, 3, look.gorum ?? 0xc8283a); body.box(-1, -1, 3, -1, 2, 3, dark(look.gorum ?? 0xc8283a, 0.8));
+    body.box(-4, 0, -2, 3, 0, 2, look.band ?? dark(look.top, 0.75));
+    if (look.highWaist) { body.box(-4, 0, -2, 3, 2, 2, look.bottom); body.box(-3, 3, 2, -1, 3, 2, look.top); } // 치마 starts just under a short 저고리
+    if (look.norigae) { body.set(-2, 2, 4, 0xd8a040); body.set(-2, 1, 4, 0xd8a040); for (let y = -4; y <= 0; y++) { body.set(-3, y, 4, 0xe0b860); body.set(-2, y, 4, 0xc89a3a); } } // 노리개 tassel
+  }
+  if (look.dopo) { // 도포 / 두루마기: long open overcoat over a white inner robe, patterned sash with tassels
+    body.box(-1, 0, 2, 0, 6, 2, 0xf0ece4); body.box(-3, 6, -2, 2, 6, 2, 0xf0ece4); // inner robe at the opening, white collar
+    for (let y = 2; y <= 6; y++) { body.set(Math.round(1.5 - (6 - y) * 0.9), y, 3, 0xf0ece4); }
+    body.box(-4, 1, -2, 3, 2, 2, (x, y, z) => ((x + y + z) % 3 === 0 ? 0xc8ccd8 : look.sash ?? 0x2a3a6a)); // 세조대 / sash
+    body.box(1, -5, 3, 1, 0, 3, (x, y) => (y < -3 ? 0xd8a040 : look.sash ?? 0x2a3a6a)); body.box(-2, -4, 3, -2, 0, 3, (x, y) => (y < -2 ? 0xd8a040 : look.sash ?? 0x2a3a6a)); // tassels
+  }
   parts.body = body;
-  const arm = new Vox(); arm.box(-1, -5, -1, 1, 0, 1, look.top); arm.box(-1, -6, -1, 1, -6, 1, look.skin); parts.arm = arm;
-  const leg = new Vox(); leg.box(-1, -4, -1, 1, 0, 1, look.bottom); leg.box(-1, -5, -1, 1, -5, 2, look.shoe); parts.leg = leg;
+  const coat = new Vox();
+  if (look.dopo) for (let y = 0; y >= -7; y--) { // the coat's skirts, open at the front so the trousers show
+    const hx = 4.8 + (-y) * 0.28, hz = 2.9 + (-y) * 0.25;
+    for (let x = -Math.ceil(hx) - 1; x <= Math.ceil(hx); x++) for (let z = -Math.ceil(hz); z <= Math.ceil(hz); z++) {
+      const r = ((x + 0.5) / hx) ** 2 + (z / hz) ** 2;
+      if (r <= 1 && r > 0.5 && !(z > 0 && Math.abs(x + 0.5) < 1.6 + (-y) * 0.2)) coat.set(x, y, z, y === -7 ? 0xf0ece4 : (x + y) % 5 === 0 ? dark(look.top, 0.88) : look.top);
+    }
+  }
+  parts.coat = coat;
+  const arm = new Vox();
+  if (look.dopo) { arm.box(-1, -5, -2, 1, 0, 1, look.top); arm.box(-2, -6, -2, 2, -4, 2, look.top); arm.box(-2, -6, -2, 2, -6, 2, 0xf0ece4); arm.box(-1, -7, -1, 1, -7, 1, look.skin); } // wide sleeves
+  else { arm.box(-1, -5, -1, 1, 0, 1, look.top); arm.box(-1, -6, -1, 1, -6, 1, look.skin); }
+  if (look.cuff) arm.box(-1, -5, -1, 1, -5, 1, look.cuff); // 끝동
+  parts.arm = arm;
+  const leg = new Vox(); leg.box(-1, -4, -1, 1, 0, 1, look.bottom); leg.box(-1, -5, -1, 1, -5, 2, look.shoe);
+  if (look.ties) leg.box(-1, -4, -1, 1, -4, 1, look.ties); // 대님
+  if (look.shoe === 0x1a1a1e) { leg.box(-1, -5, 2, 1, -5, 2, 0xf0ece4); leg.set(0, -5, 1, 0xf0ece4); } // 태사혜
+  if (look.shoe === 0xc8b07a) { leg.set(-1, -5, 2, 0xa8905a); leg.set(1, -5, 2, 0xa8905a); } // 짚신 weave
+  parts.leg = leg;
+  const skirt = new Vox();
+  if (look.skirt) for (let y = 0; y >= -5; y--) { // 치마: an A-line skirt over the legs
+    const hx = (look.fullSkirt ? 5.0 : 4.6) + (-y) * (look.fullSkirt ? 0.42 : 0.32), hz = (look.fullSkirt ? 3.1 : 2.8) + (-y) * (look.fullSkirt ? 0.36 : 0.3);
+    for (let x = -Math.ceil(hx) - 1; x <= Math.ceil(hx); x++) for (let z = -Math.ceil(hz); z <= Math.ceil(hz); z++)
+      if (((x + 0.5) / hx) ** 2 + (z / hz) ** 2 <= 1 && ((x + 0.5) / hx) ** 2 + (z / hz) ** 2 > 0.45) skirt.set(x, y, z, y === -5 ? dark(look.bottom, 0.8) : (x + 8) % 3 === 0 ? dark(look.bottom, 0.9) : look.bottom);
+  }
+  parts.skirt = skirt;
   // Jeju decorations
   const acc = new Vox();
   for (const a of look.acc ?? []) {
@@ -307,6 +384,15 @@ export function characterParts(look) {
     if (a === 'bitchang') { acc.box(4, 0, 1, 4, 3, 1, 0xb8bcc4); acc.set(4, 4, 1, 0x5a4030); }
     if (a === 'pack') { acc.box(-3, 1, -5, 2, 6, -3, 0x8a3c2c); acc.box(-3, 5, -5, 2, 6, -5, 0xb05a40); }
     if (a === 'gyul') { acc.box(2, 3, 3, 3, 4, 3, 0xf28a1a); acc.set(3, 5, 3, 0x3f8a3a); }
+    if (a === 'hwando') { // 환도: a sword slung at the left hip, dark lacquered scabbard with brass fittings
+      for (let i = 0; i < 20; i++) { const x = 5, y = 3 - Math.round(i * 0.55), z = 3 - Math.round(i * 0.55); acc.set(x, y, z, i < 4 ? 0x3a2a1e : i === 4 || i === 12 || i === 19 ? 0xc89a3a : 0x1a1214); }
+      acc.set(5, 4, 4, 0xc89a3a); acc.set(5, 5, 5, 0x3a2a1e);
+    }
+    if (a === 'bundle') { // 괴나리봇짐: a traveller's cloth bundle on the back, knotted, with a walking stick tied on
+      acc.box(-3, 1, -6, 2, 5, -3, (x, y, z) => ((x + y) % 4 === 0 ? 0x6a5a8a : 0x7a6a9a)); acc.box(-1, 6, -5, 0, 7, -4, 0x5a4a7a);
+      acc.box(-4, 4, -3, -4, 6, -3, 0x5a4a7a); acc.box(3, 4, -3, 3, 6, -3, 0x5a4a7a);
+      for (let i = 0; i < 14; i++) acc.set(3 - Math.round(i * 0.5), -2 + i, -7, 0x8a6a42);
+    }
     if (a === 'tatters') { // 해진 검은 망토: back panel with ragged strips hanging below the hem
       const cc = look.cape ?? 0x120c18;
       acc.box(-5, 1, -3, 4, 7, -3, cc); acc.box(-5, 6, -2, -5, 7, 2, cc); acc.box(4, 6, -2, 4, 7, 2, cc);
@@ -319,6 +405,10 @@ export function characterParts(look) {
   }
   parts.acc = acc;
   const headAcc = new Vox();
+  if (look.head === 'gat') for (const sx of [-5, 4]) for (let i = 0; i < 14; i++) { // 갓끈 strands meeting under the chin, then hanging on the chest
+    const t = i / 13, x = Math.round(sx + (-0.5 - sx) * Math.min(1, t * 1.6)), y = Math.round(8 - i * 1.15), z = 5 + Math.round(t * 1.5);
+    headAcc.set(x, y, z, i % 2 ? 0xd89a3a : 0x6a4a22);
+  }
   for (const a of look.acc ?? []) {
     if (a === 'horns') for (const sgn of [-1, 1]) for (let i = 0; i < 6; i++) headAcc.set(Math.round(sgn * (3.5 + i * 0.7)) - (sgn < 0 ? 1 : 0), 9 + i, Math.round(-i * 0.3), i > 3 ? 0x5a2e7a : 0x1a1024);
     if (a === 'jar') { // a cracked black 항아리 over the whole head
@@ -329,6 +419,7 @@ export function characterParts(look) {
   for (const a of look.acc ?? []) if (a === 'camellia') { headAcc.box(-6, 6, 2, -5, 7, 3, 0xd8203a); headAcc.set(-6, 8, 2, 0xff6a7a); headAcc.set(-7, 6, 3, 0x2f6b3c); }
   parts.headAcc = headAcc;
   const handAcc = new Vox();
+  for (const a of look.acc ?? []) if (a === 'fan') { for (let i = 0; i < 6; i++) handAcc.box(-i, -8 - Math.floor(i / 2), 1, -i, -6 + i, 1, (x, y) => (y > -6 + i - 2 ? 0xf4f0e6 : 0x6a4a2a)); handAcc.set(-1, -9, 1, 0xd8a040); }
   for (const a of look.acc ?? []) if (a === 'cloth') { handAcc.box(-1, -9, 0, 1, -7, 3, (x, y, z) => ((y + z) % 2 ? 0xa8602c : 0xc07838)); handAcc.box(-1, -7, 3, 1, -7, 3, 0xf1ece0); }
   for (const a of look.acc ?? []) if (a === 'carrot') { handAcc.box(0, -9, 1, 0, -7, 2, 0xf08a2a); handAcc.set(0, -6, 2, 0x46a03e); handAcc.set(1, -5, 2, 0x7cd060); handAcc.set(-1, -5, 1, 0x46a03e); }
   parts.handAcc = handAcc;
@@ -341,6 +432,8 @@ export function buildCharacter(look) {
   const mk = (v) => { const m = voxMesh(v, S, [0, 0, 0], { jitter: 0.03 }); return m; };
   const hips = new THREE.Group(); hips.position.y = 6 * S; pivot.add(hips);
   const body = mk(P.body); hips.add(body);
+  if (P.skirt.m.size) { const sk = mk(P.skirt); hips.add(sk); }
+  if (P.coat.m.size) { const ct = mk(P.coat); hips.add(ct); }
   const acc = mk(P.acc); hips.add(acc);
   const headG = new THREE.Group(); headG.position.y = 7 * S; hips.add(headG);
   headG.add(mk(P.head)); headG.add(mk(P.headAcc));
@@ -438,18 +531,24 @@ export function eoksae(seed) {
 
 // 제주마: small, sturdy island horse; separate neck/head so it can graze
 export function horse(coat = 'chestnut') {
-  const C = { chestnut: [0x8a4a24, 0x6e3a1c, 0x3a2418], black: [0x2a2626, 0x1e1a1a, 0x121010], bay: [0x6e4428, 0x583420, 0x1c1410] }[coat];
+  // 제주마: small, sturdy island horse. Barrel body, slim legs with dark socks, arched neck, long mane and full tail.
+  const C = { chestnut: [0x8a4a24, 0x6e3a1c, 0x2a1810, 0xa8643a], black: [0x2a2626, 0x1e1a1a, 0x0c0a0a, 0x3a3434], bay: [0x7a4a2a, 0x5e3820, 0x16100c, 0x96603a] }[coat];
   const body = new Vox(), head = new Vox();
-  body.box(-3, 8, -7, 2, 13, 6, (x, y, z) => (y === 8 ? C[1] : C[0]));
-  for (const [x, z] of [[-3, -6], [1, -6], [-3, 4], [1, 4]]) { body.box(x, 0, z, x + 1, 7, z + 1, C[1]); body.box(x, 0, z, x + 1, 1, z + 1, C[2]); }
-  body.box(-1, 9, -10, 0, 12, -8, C[2]); body.box(-1, 5, -11, 0, 8, -10, C[2]); // tail
-  // neck + head (pivot at the withers)
-  head.box(-2, 0, 0, 1, 5, 3, C[0]);
-  head.box(-2, 4, 3, 1, 7, 9, C[0]);
-  head.box(-2, 4, 9, 1, 6, 10, C[1]);
-  head.box(-1, 2, -1, 0, 8, 2, C[2]); // mane
-  head.set(-3, 6, 6, 0x101010); head.set(2, 6, 6, 0x101010);
-  head.set(-2, 8, 4, C[1]); head.set(1, 8, 4, C[1]);
+  body.ball(-0.5, 11, -0.5, 3.4, 3.0, 7.6, (x, y, z) => (y < 9 ? C[1] : y > 12 && Math.abs(z) < 5 ? C[3] : C[0])); // barrel with a lighter back
+  for (const [x, z] of [[-3, -6], [1, -6], [-3, 4], [1, 4]]) {
+    body.box(x, 2, z, x + 1, 9, z + 1, C[1]); body.box(x, 0, z, x + 1, 1, z + 1, C[2]); // slim legs, dark hooves
+    body.box(x, 2, z, x + 1, 2, z + 1, C[2]);
+  }
+  for (let i = 0; i < 9; i++) body.box(-1, 11 - i, -8 - Math.min(i, 3) * 0.6, 0, 12 - i, -7 - Math.min(i, 3) * 0.6, i < 2 ? C[1] : C[2]); // full tail
+  body.box(-2, 12, -9, 1, 13, -8, C[2]);
+  // neck rises and arches forward; head angles down to a soft muzzle
+  for (let i = 0; i < 6; i++) head.box(-2, i, Math.round(i * 0.55), 1, i + 1, Math.round(i * 0.55) + 3, C[0]);
+  head.box(-2, 5, 3, 1, 8, 7, C[0]); head.box(-2, 4, 7, 1, 6, 10, C[0]); head.box(-2, 4, 10, 1, 5, 10, C[3]); // muzzle
+  head.set(-2, 4, 10, C[2]); head.set(1, 4, 10, C[2]); // nostrils
+  for (let i = 0; i < 9; i++) head.box(-1, i - 1, Math.round(i * 0.55) - 1, 0, i, Math.round(i * 0.55) - 1, C[2]); // long mane
+  head.box(-1, 8, 3, 0, 9, 5, C[2]); // forelock
+  head.set(-3, 7, 7, 0x0c0a08); head.set(2, 7, 7, 0x0c0a08); head.set(-3, 7, 8, 0x3a2a20); head.set(2, 7, 8, 0x3a2a20); // eyes
+  head.box(-2, 9, 4, -2, 10, 4, C[1]); head.box(1, 9, 4, 1, 10, 4, C[1]); // ears
   return { body, head };
 }
 

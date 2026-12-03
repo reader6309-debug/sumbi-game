@@ -55,6 +55,8 @@ const SHELL_FULL = SHELL(true), SHELL_EMPTY = SHELL(false);
 // ---------------------------------------------------------------- small helpers
 const glowMat = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, depthWrite: false });
 const rnd = (a, b) => a + Math.random() * (b - a);
+// weather scales damage: keep whole half-shells, round the fraction by chance
+const scaled = (n, k) => { const v = n * k; return Math.max(1, Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0)); };
 
 export function createCombat(ctx) {
   const { scene, map, world, player, W, H } = ctx;
@@ -185,7 +187,8 @@ export function createCombat(ctx) {
 
   function hurtEnemy(e, dmg, from, kb = 0.9) {
     if (e.dying) return;
-    e.hp -= dmg; e.flash = 0.18; sfx('hit');
+    const M = ctx.mods ?? {};
+    e.hp -= scaled(dmg, M.atk ?? 1); e.flash = 0.18; sfx('hit');
     const heavy = e.kind === 'brute';
     if (!heavy || e.mode === 'recover') { e.stun = 0.35; if (e.mode === 'wind') { e.mode = 'move'; e.cd = 1.2; } } // interrupting a wind-up
     const d = new THREE.Vector2(e.x - from.x, e.y - from.y).normalize();
@@ -350,7 +353,7 @@ export function createCombat(ctx) {
   // ---------------------------------------------------------------- damage & death
   function hurtPlayer(n, from) {
     if (st.inv > 0 || st.dead || dive > 0) return;
-    st.hp = Math.max(0, st.hp - n); st.inv = 1.2; drawHp(); sfx('hurt');
+    st.hp = Math.max(0, st.hp - scaled(n, ctx.mods?.def ?? 1)); st.inv = 1.2; drawHp(); sfx('hurt');
     ctx.shake(0.25); ctx.flash();
     if (st.hp <= 0) {
       st.dead = true;
@@ -468,9 +471,9 @@ export function createCombat(ctx) {
     const wet = WATER(map.at(Math.round(player.fx), Math.round(player.fy)));
     ripple.visible = wet && !(dive > 0);
     if (ripple.visible) { const k = (t * 0.9) % 1; ripple.position.set(player.fx + 0.5, 0.03, player.fy + 0.5); ripple.scale.setScalar(0.9 + k * 0.9); ripple.material.opacity = 0.7 * (1 - k); }
-    if (player.run && player.moving) { st.breath -= 16 * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
+    if (player.run && player.moving) { st.breath -= 16 * (ctx.mods?.run ?? 1) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
     if (water) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * dt; st.breathWait = 0.6; }
-    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * dt;
+    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * (ctx.mods?.regen ?? 1) * dt;
     st.breath = Math.max(0, Math.min(st.breathMax, st.breath));
     if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '어서 물 밖으로!'); } }
     const bar = vital.querySelector('#breath i');
@@ -507,7 +510,7 @@ export function createCombat(ctx) {
       b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 11;
       b.sp -= dt;
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
-      let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
+      let hit = hitBats(bx, bz, 0.7) || (ctx.bossHit && ctx.bossHit(bx, bz, 3, 'fire')) || (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 * Math.min(1.2, ctx.mods?.ember ?? 1) || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
       if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('가호가 이 생명을 지키고 있다.', '신성한 존재는 해칠 수 없다.'); hit = true; }
       if (hit) {
@@ -659,7 +662,7 @@ export function createCombat(ctx) {
       if (Math.hypot(s.x - p.x, s.y - p.y) < 0.8) {
         scene.remove(s.m); shards.splice(i, 1); sfx('pick');
         ctx.bag.jogak = (ctx.bag.jogak ?? 0) + 1; ctx.hud();
-        ctx.toast('검은 조각을 손에 넣었다!', ctx.bag.jogak === 1 ? '잡귀가 흩어지며 남긴 것 · 갈옷집에서 돌전으로 바꿔 준다' : `${ctx.bag.jogak}개째`);
+        ctx.toast('검은 조각을 손에 넣었다!', ctx.bag.jogak === 1 ? '잡귀가 흩어지며 남긴 것 · 갈옷집에서 엽전으로 바꿔 준다' : `${ctx.bag.jogak}개째`);
       }
     }
     // the fire-shrine ember breathes

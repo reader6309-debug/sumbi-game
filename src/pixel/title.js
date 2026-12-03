@@ -24,7 +24,7 @@ export function showTitle({ onLoad, onNew }) {
   function draw() {
     const slots = listSlots();
     if (mode === 'press') {
-      el.innerHTML = `<div class="logo"><h1>숨비</h1><p>바당에 남은 숨</p></div><small class="press">아무 키나 누르세요</small><div class="foot">© 숨비 제작팀 · 제주의 신화와 해녀 문화에 바칩니다</div>`;
+      el.innerHTML = `<div class="logo"><h1>숨비</h1><p>바다에 남은 숨</p></div><small class="press">아무 키나 누르세요</small><div class="foot">© 숨비 제작팀 · 제주의 신화와 해녀 문화에 바칩니다</div>`;
     } else if (mode === 'slots') {
       el.innerHTML = `<div class="logo small"><h1>숨비</h1></div><div class="slots">${slots.map(slotCard).join('')}</div><small class="hint">↑↓ 고르기 · E 시작 · Delete 지우기</small>`;
     } else if (mode === 'new') {
@@ -80,11 +80,12 @@ export function prologue(hero, world, done) {
   const el = document.createElement('div'); el.id = 'prologue'; document.body.appendChild(el);
   const lines = [
     ['아주 먼 옛날, 설문대할망이 치마폭에 흙을 담아 바다 한가운데 섬을 쌓았다.', ''],
+    ['세월이 흘러 조선의 어느 겨울. 섬사람들은 동지를 맞을 채비를 하고 있었다.', ''],
     ['섬에는 일만 팔천 신이 깃들었고, 사람들은 바다에 들어 숨을 참았다가 휘이— 숨비소리로 다시 살아 돌아왔다.', ''],
     ['그런데 언제부턴가, 바다 깊은 곳에서 검은 숨이 피어오르기 시작했다.', ''],
     ['섬을 지키던 신들은 하나둘 검은 꿈에 잠기고…', ''],
     [`여기는 ${world}.`, `${josa(hero.name, '은는')} 아직 아무것도 모른다.`],
-    ['', '— 오랜 세월 수많은 아이들에게 모험을 건네 준 「젤다의 전설」과 닌텐도에 존경을 담아 —'],
+    ['', '— 오랜 세월 수많은 아이들에게 모험을 건네준 「젤다의 전설」과 닌텐도에 존경을 담아 —'],
   ];
   let i = 0;
   const next = () => {

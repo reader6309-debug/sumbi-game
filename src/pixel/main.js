@@ -26,6 +26,8 @@ import { listSlots, readSlot, writeSlot, activeSlot, setActiveSlot, fillName, jo
 import { showTitle, prologue } from './title.js';
 import { playEnding } from './ending.js';
 import { playMusic } from './audio.js';
+import { createWeather, applySnow } from './weather.js';
+import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -57,7 +59,7 @@ const SLOT = activeSlot();
 let saved = {};
 try { saved = JSON.parse(sessionStorage.getItem('sumbi') || 'null') ?? (SLOT >= 0 ? readSlot(SLOT)?.state ?? {} : {}); } catch (e) { saved = {}; }
 const TITLE = !TEST && SLOT < 0;
-const HERO = saved.hero ?? { name: '바다', gender: 'f' };
+const HERO = saved.hero ?? { name: '바다', gender: params.get('g') ?? 'f' };
 const WORLDNAME = saved.world ?? '숨비';
 const ENDING = !TEST && !!saved.ending;
 const MAPNAME = params.get('map') ?? saved.map ?? 'village';
@@ -71,6 +73,9 @@ for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine ground
 }
 const world = buildWorld(scene, map, sky);
 const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
+// weather by region (Jeju in winter)
+const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE ? 'village' : 'oreum');
+applySnow(voxMat); applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
 let lantern = null;
 if (CAVE) { // underground: no sun; the player carries a small warm lantern
   sky.sun.castShadow = false; sky.dome.visible = false;
@@ -79,12 +84,12 @@ if (CAVE) { // underground: no sun; the player carries a small warm lantern
 }
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
-const LOOKS = {
-  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x9a3542, head: 'hood', acc: ['tewak'] },
-  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0x22304a, bottom: 0x22304a, shoe: 0x22304a, accent: 0xe8742c, head: 'hood', acc: ['tewak', 'bitchang'] },
-  old: { skin: 0xb98262, hair: 0xf1ece0, top: 0xf1ece0, bottom: 0xe6dfd0, shoe: 0xb98262, accent: 0xf1ece0, head: 'scarf', acc: ['camellia'] },
-  otjip: { skin: 0xc89070, hair: 0x3a3030, top: 0xb06a32, bottom: 0x8c5428, shoe: 0x3a2e26, accent: 0x7a4720, head: 'scarf', acc: ['cloth'] },
-  samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0x2a2420, accent: 0x3c4a5d, head: 'cap', acc: ['carrot'] },
+const LOOKS = { // 조선 후기 제주: 흰 물옷의 해녀, 갈옷 입은 농부, 무명 저고리의 할망
+  okja: { skin: 0xc38c69, hair: 0x1e2126, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xb98262, accent: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] },
+  sang: { skin: 0xcf9a74, hair: 0x22304a, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xcf9a74, accent: 0x9a3542, head: 'mulsugeon', acc: ['tewak', 'bitchang'] },
+  old: { skin: 0xb98262, hair: 0xd8d4cc, top: 0xeee8da, bottom: 0xe6dfd0, shoe: 0xc8b07a, accent: 0xf1ece0, head: 'scarf', jeogori: true, gorum: 0x6a4a3a, skirt: true, acc: ['camellia'] },
+  otjip: { skin: 0xc89070, hair: 0x3a3030, top: 0xb06a32, bottom: 0x8c5428, shoe: 0xc8b07a, accent: 0x7a4720, head: 'scarf', jeogori: true, gorum: 0x7a4720, skirt: true, acc: ['cloth'] },
+  samchon: { skin: 0xc6906a, hair: 0x2a2420, top: 0xa9632f, bottom: 0x8c5428, shoe: 0xc8b07a, accent: 0x3c4a5d, head: 'paraengi', jeogori: true, gorum: 0x5a3a22, ties: 0x5a3a22, acc: ['carrot'] },
 };
 class Actor {
   constructor(look, tx, ty, dir = 'down') {
@@ -166,7 +171,7 @@ const SCRIPT = {
     ['할망 집 정낭 봐시냐? 세 개 다 걸쳐져 이서.', '할머니 집 정낭 봤니? 세 개가 다 걸쳐져 있어.'],
     ['주인이 멀리 갔댄 허는 뜻이여.', '주인이 멀리 갔다는 뜻이야.']]) : [
     ['아이고, 이게 누게고? 순덕 할망 손지 {name:이} 아니가?', '아이고, 이게 누구야? 순덕 할망 손주 {name:이} 아니니?'],
-    ['{name:아야}, 육지서 혼자 완? 하영 속앗저.', '{name:아야}, 육지에서 혼자 왔어? 먼 길 고생 많았다.'],
+    ['{name:아야}, 육지서 배 타고 혼자 완? 하영 속앗저.', '{name:아야}, 육지에서 배 타고 혼자 왔어? 먼 길 고생 많았다.'],
     ['느네 할망은… 그날 물질 나강 안 돌아와서.', '너희 할머니는… 그날 물질 나가서 돌아오지 않았어.'],
     ['요새 바당이 수상허다. 물빛이 검어지는 디가 이서.', '요즘 바다가 수상해. 물빛이 검어지는 데가 있어.'],
     ['갯가에 보말이영 구쟁기 하영 이시메, 주워 보라.', '갯가에 보말이랑 소라가 많으니까 주워 봐.']]),
@@ -176,11 +181,11 @@ const SCRIPT = {
     ['어서 옵서. 갈옷집이우다.', '어서 오세요. 갈옷집이에요.'],
     ['{name:아야}, 옷 하나 골라 보라. 할망 손지난 싸게 주키여.', '{name:아야}, 옷 하나 골라 봐. 할머니 손주니까 싸게 줄게.'],
     ['풋감 즙으로 물들영 햇볕에 말리믄 이추룩 고운 갈색이 나주.', '덜 익은 감 즙으로 물들여 햇볕에 말리면 이렇게 고운 갈색이 나지.'],
-    ['돈 어시믄 보말이영 구쟁기 가졍 오라. 검은 조각도 받으키여.', '돈이 없으면 보말이랑 소라를 가져와. 검은 조각도 받을게.']]),
-  samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불이 켜지는 걸 봐 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
-    ['혼저 옵서예. 이디가 숨비마을이우다.', '어서 오세요. 여기가 숨비마을이에요.'],
+    ['엽전 어시믄 보말이영 구쟁기 가졍 오라. 검은 조각도 받으키여.', '엽전이 없으면 보말이랑 소라를 가져와. 검은 조각도 받을게.']]),
+  samchon: () => (talked.samchon ? [['밤 되민 포구 도대불에 불 켜지는 거 봐 보라.', '밤이 되면 포구 도대불에 불이 켜지는 걸 한번 봐.'], ['옛날엔 그 불 보멍 배덜이 돌아왔주.', '옛날엔 그 불을 보면서 배들이 돌아왔지.']] : [
+    ['혼저 옵서예. 이디가 하도 숨비마을이우다.', '어서 오세요. 여기가 하도 숨비마을이에요.'],
     ['이 폭낭은 마을 지켜 주는 낭이라. 몇백 년을 이디 서 이서.', '이 팽나무는 마을을 지켜 주는 나무야. 몇백 년이나 여기 서 있었지.'],
-    ['겨울엔 당근이영 무 캐느라 바빠. 구좌 당근 먹어 봐시냐?', '겨울엔 당근이랑 무 캐느라 바빠. 구좌 당근 먹어 봤니?']]),
+    ['동지 다가오난 팥죽 쑬 팥 고르느라 바빠. 섣달엔 무도 캐사 허고.', '동지가 다가오니까 팥죽 쑬 팥 고르느라 바빠. 섣달엔 무도 캐야 하고.']]),
 };
 const $ = (s) => document.querySelector(s);
 let dq = null, di = 0, dEnd = null, talkingTo = null;
@@ -190,7 +195,7 @@ function showLine(who) { if (who !== undefined) $('#dlg .who').textContent = N(w
 function nextLine() { if (!dq) return; sfx('talk'); di++; if (di >= dq.length) { dq = null; $('#dlg').classList.add('hide'); const f = dEnd; dEnd = null; f && f(); } else showLine(); }
 function toast(t, s = '') { sfx('blip'); const el = $('#toast'); el.innerHTML = N(t) + (s ? `<small>${N(s)}</small>` : ''); el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), 2600); }
 function hud() {
-  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0], ['돌전', bag.don ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
+  $('#bag').innerHTML = [['보말', bag.bomal], ['구쟁기', bag.gujaenggi], ['메역', bag.meyeok], ['숨결', `${bag.sum}/40`], ['검은 숨 조각', bag.jogak ?? 0], ['엽전', bag.don ?? 0]].map(([k, v]) => `<span><b>${v}</b>${k}</span>`).join('');
 }
 hud();
 
@@ -213,7 +218,7 @@ const shakeV = { a: 0 };
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
@@ -291,7 +296,7 @@ if (CAVE) {
     },
   });
 }
-const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
 
@@ -367,7 +372,7 @@ function act() {
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
-  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
+  if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
     sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
     say('', [['할망의 숨결 1 / 40 · 불턱의 온기', ''], ['할망은 이곳에서 언 몸을 녹이며 다른 해녀들과 웃곤 했다.', '']]); return;
@@ -383,7 +388,7 @@ function act() {
   if (hz) { mount(hz); return; }
   const door = sundeok?.door;
   if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
-    if (hours > 5 && hours < 17) { toast('아직 해가 중천이다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
+    if (hours > 5 && hours < 17) { toast('아직 해가 지지 않았다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
     sleeping = true; $('#fade').classList.add('on');
     setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 밴 이불을 덮고 잠이 들었다.', '아침이 밝았다 · 저장했다'); saveGame(gatherState(), true); }, 1800);
   }
@@ -467,7 +472,7 @@ const tilt = new ShaderPass({
       vec4 c = texture2D(tDiffuse, vUv);
       if (any(isnan(c))) c = vec4(0.0);
       // miniature look: the top and bottom of the frame soften
-      float b = smoothstep(0.26, 0.52, abs(vUv.y - 0.47)) * 2.2;
+      float b = smoothstep(0.34, 0.62, abs(vUv.y - 0.47)) * 1.1; // gentle: strong blur reads as low resolution
       if (b > 0.05) {
         vec3 acc = c.rgb; float n = 1.0;
         for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) / uRes * b * 1.6; acc += texture2D(tDiffuse, vUv + o).rgb; n += 1.0; }
@@ -515,7 +520,7 @@ camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 // tall things between the camera and the player fade out so you never lose sight of yourself
 const occluders = map.objects.filter((o) => o.mesh && ['house', 'poknang', 'sintree', 'lavacolumn'].includes(o.kind)).map((o) => {
   const box = new THREE.Box3().setFromObject(o.mesh), mats = [];
-  o.mesh.traverse((c) => { if (c.isMesh && !c.material.transparent) { c.material = c.material.clone(); c.material.transparent = true; mats.push(c.material); } });
+  o.mesh.traverse((c) => { if (c.isMesh && !c.material.transparent) { const src = c.material; c.material = src.clone(); c.material.onBeforeCompile = src.onBeforeCompile; c.material.customProgramCacheKey = src.customProgramCacheKey; c.material.transparent = true; mats.push(c.material); } });
   return { box, mats, a: 1 };
 });
 function updateOccluders(dt) {
@@ -532,10 +537,14 @@ function updateOccluders(dt) {
 const clock = new THREE.Clock();
 let t = 0, frames = 0;
 updateCamera(1);
-function clockText() {
+const wchip = document.createElement('div'); wchip.id = 'weather';
+wchip.innerHTML = `<b>${weather.W.icon} ${weather.W.name}</b> · ${weather.W.feel}${weather.W.note ? `<small>${weather.W.note}</small>` : ''}`;
+document.body.appendChild(wchip);
+const SIJIN = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
+function clockText() { // 조선의 시각: 열두 시진 (자시 = 밤 11시~1시), 초·정
+  const i = Math.floor(((hours + 1) % 24) / 2), half = ((hours + 1) % 2) >= 1 ? '정' : '초';
   const h = Math.floor(hours), m = Math.floor((hours - h) * 60);
-  const days = ['일', '월', '화', '수', '목', '금', '토'];
-  $('#clock').innerHTML = `${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}<small>${date.getMonth() + 1}월 ${date.getDate()}일 (${days[date.getDay()]})</small>`;
+  $('#clock').innerHTML = `${SIJIN[i]}시 ${half}<small>동짓달 · ${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}</small>`;
 }
 function loop() {
   const dt = STILL ? 1 / 30 : Math.min(clock.getDelta(), 0.05);
@@ -599,7 +608,8 @@ function loop() {
   if (intro) intro.update(dt, t);
   if (ending) ending.update(dt, t);
   if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 12; player.place(); } // slow drift along the shore behind the start page
-  ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt);
+  ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt, weather.W.gust + weather.W.wind.length() * 0.2);
+  weather.update(dt, t, camTarget);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
   composer.render();
@@ -640,7 +650,7 @@ if (TITLE) {
   });
 } else if (!STILL && !INTRO && !ENDING) {
   cine.arrive(...AREA);
-  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 뒤, 육지에서 온 배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200); }
+  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 뒤, 육지에서 온 돛배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200); }
 }
 loop();
 sessionStorage.removeItem('sumbi');

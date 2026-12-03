@@ -238,3 +238,8 @@ body.cinema #bag, body.cinema #vital, body.cinema #skill, body.cinema #minimap, 
 #credits .end { margin-top: 110px; font-size: 20px; color: #ffe0a8; } #credits .tbc { margin-top: 26px; font: 14px 'Galmuri9'; color: #8cf0e0; letter-spacing: .3em; }
 @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } }
 #settings .list div.big span { font-weight: 700; color: #3f7d8c; }
+
+#weather { position: fixed; right: 18px; top: 268px; max-width: 220px; padding: 6px 10px; font: 12px 'Galmuri9'; color: #2a3a58; text-align: right;
+  background: rgba(251,248,239,.9); border: 3px solid #4a5a78; border-radius: 8px; box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+#weather b { font: 700 13px 'Galmuri11'; } #weather small { display: block; margin-top: 3px; font: 10px/1.4 'Galmuri9'; color: #6a7a90; }
+body.titling #weather, body.cinema #weather { display: none; }

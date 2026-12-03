@@ -27,7 +27,8 @@ export function hasBatchim(word) {
 }
 export function josa(name, pair) {
   const b = hasBatchim(name);
-  const map = { '이가': b ? '이' : '가', '은는': b ? '은' : '는', '을를': b ? '을' : '를', '아야': b ? '아' : '야', '이랑': b ? '이랑' : '랑', '이': b ? '이' : '' };
+  const last = name.charCodeAt(name.length - 1), rieul = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 === 8;
+  const map = { '으로': b && !rieul ? '으로' : '로', '이가': b ? '이' : '가', '은는': b ? '은' : '는', '을를': b ? '을' : '를', '아야': b ? '아' : '야', '이랑': b ? '이랑' : '랑', '이': b ? '이' : '' };
   return name + (map[pair] ?? '');
 }
 // "{name}", "{name:이가}", "{name:아야}", "{name:이}" (이 for names with a final consonant: 순덕이)

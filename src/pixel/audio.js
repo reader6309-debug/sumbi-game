@@ -76,11 +76,11 @@ function bed(kind) {
   return g;
 }
 let dripT = 0, birdT = 3;
-export function ambience(kind, dt) {
+export function ambience(kind, dt, windLevel = 0) {
   if (!ctx) return;
   for (const k of ['sea', 'wind', 'cave']) {
     if (!amb[k]) amb[k] = bed(k);
-    const want = k === kind ? (k === 'sea' ? 0.55 : k === 'wind' ? 0.35 : 0.6) : k === 'sea' && kind === 'wind' ? 0.0 : 0;
+    const want = k === 'wind' ? Math.max(kind === 'wind' ? 0.35 : 0, windLevel * 0.5) : k === kind ? (k === 'sea' ? 0.55 : 0.6) : 0;
     amb[k].gain.value += (want - amb[k].gain.value) * Math.min(1, dt * 1.5);
   }
   if (kind === 'cave') { dripT -= dt; if (dripT <= 0) { dripT = 0.8 + Math.random() * 2.5; tone(1400 + Math.random() * 900, 0.12, { f2: 600, gain: 0.05 * Math.random() + 0.03, bus: ambBus }); } }

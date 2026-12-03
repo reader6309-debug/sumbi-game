@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { WATER } from './map.js';
 import { sfx, playMusic } from './audio.js';
 
-export const HALMANG = { skin: 0xb98262, hair: 0xd8d4cc, top: 0x1e2126, bottom: 0x1e2126, shoe: 0x1e2126, accent: 0x2f8a8a, collar: 0x2f8a8a, pat: 'stripe', pc: 0x2f8a8a, head: 'hood', hood: 0x1e2126, acc: ['tewak'] };
+export const HALMANG = { skin: 0xb98262, hair: 0xd8d4cc, top: 0xf0ece0, bottom: 0xf0ece0, shoe: 0xb98262, accent: 0xe0dccf, collar: 0xe0dccf, head: 'mulsugeon', acc: ['tewak'] }; // 흰 물적삼과 물소중이, 물수건
 
 export function createIntro(ctx) {
   const { scene, player, map, combat, bag } = ctx;
@@ -55,7 +55,7 @@ export function createIntro(ctx) {
   (async () => {
     playMusic('tutorial');
     st.startBag = bag.bomal + bag.gujaenggi + bag.meyeok;
-    await caption(['구좌읍 하도리. 바람 한 점 없는 겨울 아침.', '해녀 순덕 할망은 오늘도 물질을 나선다.'], 2800);
+    await caption(['조선, 제주목 동쪽 바닷마을 하도. 동지를 앞둔 섣달 아침.', '해녀 순덕 할망은 오늘도 물질에 나선다.'], 2800);
     el.classList.remove('dim'); el.classList.add('play');
     st.stage = 'tutorial';
     nextStep();

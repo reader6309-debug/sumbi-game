@@ -206,6 +206,7 @@ export function buildWorld(scene, map, sky) {
   const water = buildWater(ground, sky); if (!map.inland && !map.cave) scene.add(water);
   if (map.inland) out.material.color.set(0x7a8a4a);
   if (map.cave) out.material.color.set(0x050407);
+  let hillMesh = null;
   if (map.surface) {
     // the oreum: a smooth slope wearing the same pixel-art ground texture (no stair-steps)
     const x0 = 25, x1 = 47, z0 = 9, z1 = 31, step = 1 / 8, nx = (x1 - x0) / step, nz = (z1 - z0) / step;
@@ -218,7 +219,7 @@ export function buildWorld(scene, map, sky) {
     }
     hg.computeVertexNormals();
     const hill = new THREE.Mesh(hg, new THREE.MeshStandardMaterial({ map: gt, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-    hill.receiveShadow = true; hill.castShadow = true; scene.add(hill);
+    hill.receiveShadow = true; hill.castShadow = true; scene.add(hill); hillMesh = hill;
     // rope-fence posts along the outer edge of the trail
     const postG = new THREE.BoxGeometry(0.09, 0.5, 0.09); postG.translate(0, 0.25, 0);
     const postM = new THREE.MeshStandardMaterial({ color: 0x6a4a2e, roughness: 0.9 });
@@ -400,5 +401,5 @@ export function buildWorld(scene, map, sky) {
     scene.add(im);
   }
   mats.paper = paperMat;
-  return { ground, water, solids, lights, anims, mats, horses };
+  return { ground: gm, groundImg: ground, hill: hillMesh, water, solids, lights, anims, mats, horses };
 }
