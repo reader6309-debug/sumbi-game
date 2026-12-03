@@ -16,6 +16,7 @@ import { createCombat } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
+import { createShrines, shrineSites } from './shrines.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -46,6 +47,10 @@ try { saved = JSON.parse(sessionStorage.getItem('sumbi') || '{}'); } catch (e) {
 const MAPNAME = params.get('map') ?? saved.map ?? 'village';
 const VILLAGE = MAPNAME === 'village';
 const map = VILLAGE ? buildMap() : buildOreumMap();
+for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
+  const [x0, y0, x1, y1] = site.clear;
+  map.objects = map.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1));
+}
 const world = buildWorld(scene, map, sky);
 
 // ---------------- characters (one shared body; outfits are palette + headgear)
@@ -179,8 +184,9 @@ const shakeV = { a: 0 };
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved, params, bag, hud, DIRS, toast, say,
-  enemySpots: enemySpots(), fireShrine: map.fireShrine,
+  enemySpots: enemySpots(), fireShrine: map.fireShrine, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
+  onEmber: (x, z) => shrines.onEmber(x, z),
   busy: () => !!dq || closet.isOpen() || sleeping,
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
@@ -200,6 +206,7 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 const AREA = VILLAGE ? ['숨비마을', '구좌읍 하도리 · 할망이 살던 바닷마을'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies });
 hud();
@@ -263,6 +270,7 @@ function act() {
     return;
   }
   if (combat.tryAct(fx, fy)) return;
+  if (shrines.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
   if (it) { it.taken = true; scene.remove(it.mesh); bag[it.kind]++; hud(); toast(`${NAME[it.kind]}을(를) 주웠다!`, it.kind === 'bomal' ? '보말: 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기: 제주말로 소라' : '메역: 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
@@ -278,18 +286,6 @@ function act() {
   if (riding) { dismount(); return; }
   const hz = world.horses.find((h) => h.tx === fx && h.ty === fy);
   if (hz) { mount(hz); return; }
-  // 본향당
-  const shrine = map.objects.find((o) => o.kind === 'altar' || o.kind === 'sintree');
-  if (shrine && map.objects.some((o) => (o.kind === 'altar' || o.kind === 'sintree') && Math.abs(Math.floor(o.x) - fx) <= 1 && Math.floor(o.y) === fy)) {
-    const first = !talked.shrine;
-    talked.shrine = 1;
-    say('본향당', [
-      ['마을을 지켜 주는 신을 모시는 곳, 본향당이다.', ''],
-      ['신목에 매단 물색 천이 바람에 흔들린다. 해녀들은 물질 가기 전 이곳에서 무사를 빌었다.', ''],
-      ...(first ? [['조용히 고개를 숙였다. 따뜻한 숨결이 가슴에 스며든다.', ''], ['숨결 2 / 40 · 본향당의 바람', '']] : [['고개를 숙였다.', '']]),
-    ], () => { if (first) { bag.sum++; hud(); } });
-    return;
-  }
   const door = sundeok?.door;
   if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
     if (hours > 5 && hours < 17) { toast('아직 해가 떠 있다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
@@ -309,9 +305,10 @@ function stepActor(a, dt) {
 let leaving = false;
 function goTo(ex) {
   leaving = true;
-  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
+  sessionStorage.setItem('sumbi', JSON.stringify({ map: ex.to, spawn: [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), sum1: sumTaken && VILLAGE ? true : saved.sum1, ...combat.save() }));
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
+let push = false;
 function updatePlayer(dt) {
   if (combat.gliding()) return;
   if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
@@ -322,7 +319,8 @@ function updatePlayer(dt) {
       if (d !== player.dir && !player.turnT) { player.dir = d; player.turnT = 0.08; player.frame(); }
       const [dx, dy] = DIRS[d];
       if (player.turnT > 0) player.turnT -= dt;
-      else if (!blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
+      else if ((push = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy)) === 'blocked') player.frame();
+      else if (push === true || !blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
       else { player.frame(); }
     } else player.turnT = 0;
   }
@@ -405,6 +403,23 @@ addEventListener('resize', () => {
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 
 // ---------------- loop
+// tall things between the camera and the player fade out so you never lose sight of yourself
+const occluders = map.objects.filter((o) => o.mesh && ['house', 'poknang', 'sintree'].includes(o.kind)).map((o) => {
+  const box = new THREE.Box3().setFromObject(o.mesh), mats = [];
+  o.mesh.traverse((c) => { if (c.isMesh && !c.material.transparent) { c.material = c.material.clone(); c.material.transparent = true; mats.push(c.material); } });
+  return { box, mats, a: 1 };
+});
+function updateOccluders(dt) {
+  const px = player.group.position.x, pz = player.group.position.z;
+  for (const o of occluders) {
+    const b = o.box, reach = (b.max.y - b.min.y) * 1.9;
+    const hide = px > b.min.x - 0.4 && px < b.max.x + 0.4 && pz < b.min.z + 0.2 && pz > b.min.z - reach;
+    const want = hide ? 0.28 : 1;
+    if (Math.abs(o.a - want) < 0.01) continue;
+    o.a += (want - o.a) * Math.min(1, dt * 8);
+    for (const m of o.mats) { m.opacity = o.a; m.depthWrite = o.a > 0.95; }
+  }
+}
 const clock = new THREE.Clock();
 let t = 0, frames = 0;
 updateCamera(1);
@@ -423,12 +438,14 @@ function loop() {
   combat.update(dt, t);
   cine.update(dt, t);
   mapui.update(dt);
+  shrines.update(dt, t);
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.fireShrine && !mapui.isFull() && Math.hypot(player.tx - map.fireShrine[0], player.ty - map.fireShrine[1]) < 2.5 && mapui.revealAll(map.fireShrine[0], map.fireShrine[1])) {
     cine.areaTitle('오름 전망대', '먹물이 번지듯 들녘이 지도에 그려진다 · M 지도', 3.6);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   updateCamera(dt);
+  updateOccluders(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
   world.water.userData.update(t);
   windClock.value = t;

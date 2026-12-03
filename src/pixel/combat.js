@@ -209,6 +209,7 @@ export function createCombat(ctx) {
       const d = Math.hypot(e.x - hit.x, e.y - hit.y);
       if (d < (combo === 2 ? 1.05 : 0.85)) { hurtEnemy(e, combo === 2 ? 2 : 1, p, combo === 2 ? 1.6 : 0.7); any = true; }
     }
+    if (TP && smashBoulders(hit)) any = true;
     // 신성한 존재: 제주마
     if (!any) for (const h of world.horses) {
       if (Math.hypot(h.tx + 0.5 - hit.x, h.ty + 0.5 - hit.y) < 0.9) {
@@ -327,6 +328,56 @@ export function createCombat(ctx) {
     }
   }
 
+  // ---------------------------------------------------------------- 오름 함정: 검은 숨 구멍(숨골), 굴러오는 송이 돌
+  const vents = [], boulders = [];
+  const TP = ctx.trailPts;
+  if (TP) {
+    for (const [i, ph] of [[38, 0], [78, 1.1], [118, 2.2], [150, 0.6], [186, 1.7], [214, 2.6]]) {
+      const p = TP[i];
+      const crack = new THREE.Mesh(new THREE.CircleGeometry(0.3, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x140c1c, transparent: true, opacity: 0.8, depthWrite: false }));
+      crack.position.set(p.x, surf(p.x, p.y) + 0.03, p.y); scene.add(crack);
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 1.7, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0x2a1a3a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      col.position.set(p.x, surf(p.x, p.y) + 0.85, p.y); scene.add(col);
+      vents.push({ x: p.x, y: p.y, ph, col, crack });
+    }
+  }
+  let boulderT = 3;
+  function spawnBoulder() {
+    const v = new Vox(); v.ball(0, 0, 0, 4.2, 4.2, 4.2, (X, Y, Z) => [0x5e2a1e, 0x74352a, 0x8a4232][Math.floor(Math.abs(Math.sin(X * 3.1 + Y * 1.7 + Z * 2.3)) * 3)]);
+    const m = voxMesh(v, 1 / 16, [0, 0, 0]); m.castShadow = true; scene.add(m);
+    boulders.push({ m, i: TP.length - 8, hp: 1 });
+    ctx.shake(0.06);
+  }
+  function updateTraps(dt, t, p) {
+    for (const v of vents) {
+      const c = ((t + v.ph * 1.1) % 3.4); // 0–1.7 calm, 1.7–2.6 bubbling (warning), 2.6–3.4 erupting
+      const warn = c > 1.7 && c < 2.6, erupt = c >= 2.6;
+      v.crack.material.color.setHex(warn ? 0x6a2a8a : erupt ? 0x8a3aaa : 0x140c1c);
+      v.col.material.opacity = erupt ? 0.75 * Math.sin(((c - 2.6) / 0.8) * Math.PI) : 0;
+      v.col.scale.y = erupt ? 0.4 + Math.sin(((c - 2.6) / 0.8) * Math.PI) * 0.8 : 0.01;
+      v.col.position.y = surf(v.x, v.y) + 0.85 * v.col.scale.y;
+      if (warn && Math.random() < dt * 14) spark(new THREE.Vector3(v.x + rnd(-0.15, 0.15), surf(v.x, v.y) + 0.05, v.y + rnd(-0.15, 0.15)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(0, rnd(0.4, 1), 0), life: 0.6, size: 0.06, grow: 1.2 });
+      if (erupt && Math.random() < dt * 30) spark(new THREE.Vector3(v.x + rnd(-0.2, 0.2), surf(v.x, v.y) + rnd(0.2, 1.4), v.y + rnd(-0.2, 0.2)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.3, 0.3), rnd(1.5, 3), rnd(-0.3, 0.3)), life: 0.7, size: 0.1, grow: 2 });
+      if (erupt && Math.hypot(p.x - v.x, p.y - v.y) < 0.6) hurtPlayer(1);
+    }
+    boulderT -= dt;
+    if (boulderT <= 0) { boulderT = 7; spawnBoulder(); }
+    for (let i = boulders.length - 1; i >= 0; i--) {
+      const b = boulders[i];
+      b.i -= dt * 13;
+      if (b.i <= 0 || b.hp <= 0) {
+        for (let k = 0; k < 14; k++) spark(b.m.position.clone(), { mat: dustMats[k % 2], v: new THREE.Vector3(rnd(-2, 2), rnd(0.5, 2.5), rnd(-2, 2)), g: 6, life: 0.6, size: 0.08 });
+        scene.remove(b.m); boulders.splice(i, 1); continue;
+      }
+      const q = TP[Math.floor(b.i)];
+      b.m.position.set(q.x, surf(q.x, q.y) + 0.28, q.y); b.m.rotation.x -= dt * 9; b.m.rotation.y = Math.atan2(TP[Math.max(0, Math.floor(b.i) - 1)].x - q.x, TP[Math.max(0, Math.floor(b.i) - 1)].y - q.y);
+      if (Math.random() < dt * 10) spark(new THREE.Vector3(q.x, surf(q.x, q.y) + 0.05, q.y), { mat: dustMats[0], v: new THREE.Vector3(rnd(-0.5, 0.5), rnd(0.2, 0.6), rnd(-0.5, 0.5)), life: 0.5, size: 0.06, grow: 1 });
+      if (placed.some((w) => !w.sink && w.tx === Math.floor(q.x) && w.ty === Math.floor(q.y))) b.hp = 0; // 돌담 stops it
+      if (Math.hypot(p.x - q.x, p.y - q.y) < 0.55 && !glide) { hurtPlayer(1); b.hp = 0; }
+    }
+  }
+  function smashBoulders(hit) { for (const b of boulders) if (b.m.position.distanceTo(new THREE.Vector3(hit.x, b.m.position.y, hit.y)) < 0.9) { b.hp = 0; return true; } return false; }
+
   // ---------------------------------------------------------------- per frame
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 24).rotateX(-Math.PI / 2), glowMat(0xeafcff, 1.2));
   ripple.visible = false; scene.add(ripple);
@@ -375,7 +426,7 @@ export function createCombat(ctx) {
       b.m.rotation.x += dt * 8; b.m.rotation.y += dt * 11;
       b.sp -= dt;
       if (b.sp <= 0) { b.sp = 0.018; spark(b.m.position.clone(), { mat: emberMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.4, 1.2), rnd(-0.4, 0.4)), life: 0.45, size: 0.05 }); }
-      let hit = b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
+      let hit = (TP && smashBoulders(new THREE.Vector2(bx, bz))) || (ctx.onEmber && ctx.onEmber(bx, bz)) || b.d > 7 || !tileFree(Math.floor(bx), Math.floor(bz)) && !WATER(map.at(Math.floor(bx), Math.floor(bz)));
       for (const e of enemies) if (!e.dying && Math.hypot(e.x - bx, e.y - bz) < 0.6) { hurtEnemy(e, 3, new THREE.Vector2(bx - b.v.x, bz - b.v.y), 1.2); hit = true; }
       if (!hit) for (const h of world.horses) if (Math.hypot(h.tx + 0.5 - bx, h.ty + 0.5 - bz) < 0.6) { ctx.toast('신의 가호가 이 생명을 감싸고 있다.', '해칠 수 없다.'); hit = true; }
       if (hit) {
@@ -408,6 +459,7 @@ export function createCombat(ctx) {
 
     // enemies
     const p = ppos();
+    if (TP) updateTraps(dt, t, p);
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
       if (e.dying) {
