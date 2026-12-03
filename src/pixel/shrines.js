@@ -209,7 +209,7 @@ export function createShrines(ctx) {
           ]);
           return true;
         }
-        const g = site.gateObjs.find((q) => Math.abs(q.o.x - 0.5 - fx) <= 1 && Math.floor(q.o.y) === fy);
+        const g = site.gateObjs.find((q) => (Math.abs(q.o.x - 0.5 - fx) <= 1 && Math.floor(q.o.y) === fy) || Math.hypot(q.o.x - 0.5 - player.tx, q.o.y - 0.5 - player.ty) < 1.7); // facing it, or just standing by it
         if (g) {
           if (done[site.id]) { ctx.toast(`${g.who} 정낭`, ['비어 있음', '곧 돌아옴', '조금 멀리', '멀리 나감'][g.o.poles]); return true; }
           if ((g.o.poles + 1) % 4 === 3 && player.ty === Math.floor(g.o.y) && Math.abs(player.tx + 0.5 - g.o.x) < 1.1) { ctx.toast('정낭 한가운데에 서 있다.', '한 걸음 물러나서 걸자.'); return true; }
