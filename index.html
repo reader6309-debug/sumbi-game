@@ -3,23 +3,41 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>숨비 — 아트 테스트: 거문오름 용암동굴 입구</title>
-  <style>
-    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-    canvas { display: block; }
-    #cap {
-      position: fixed; left: 24px; bottom: 22px; color: #e9e2cf; opacity: .82;
-      font: 500 13px/1.5 "Noto Serif KR", serif; letter-spacing: .02em;
-      text-shadow: 0 1px 6px rgba(0,0,0,.8); pointer-events: none;
-    }
-    #cap b { display: block; font-size: 16px; letter-spacing: .08em; }
-    #fps { position: fixed; right: 12px; top: 10px; color: #9fb;
-      font: 12px monospace; opacity: .6; }
-  </style>
+  <title>숨비 — 제주 바당의 노래</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/game/ui.css" />
 </head>
 <body>
-  <div id="cap"><b>숨비 · 아트 테스트</b>거문오름 용암동굴계 · 무너진 천장으로 빛이 드는 입구</div>
-  <div id="fps"></div>
-  <script type="module" src="/src/main.js"></script>
+  <div id="hud">
+    <div id="vitals">
+      <div id="hearts"></div>
+      <div id="breath"><i></i></div>
+    </div>
+    <div id="clock"><b id="clock-time"></b><span id="clock-date"></span></div>
+    <div id="bag"></div>
+    <div id="prompt"></div>
+    <div id="toast"></div>
+  </div>
+  <div id="dialog" class="hidden">
+    <div class="who"></div>
+    <div class="jeju"></div>
+    <div class="gloss"></div>
+    <div class="next">▼</div>
+  </div>
+  <div id="fade"></div>
+  <div id="title">
+    <div class="inner">
+      <div class="logo">숨비</div>
+      <div class="sub">제주 바당의 노래</div>
+      <div class="place">1장 · 숨비마을 <small>(구좌읍 하도리를 본뜬 마을)</small></div>
+      <div class="keys">
+        <span><kbd>W A S D</kbd> 걷기</span><span><kbd>Shift</kbd> 달리기</span>
+        <span><kbd>마우스 끌기</kbd> 시점</span><span><kbd>E</kbd> 말 걸기 · 줍기</span>
+      </div>
+      <button id="start">시작하기</button>
+    </div>
+  </div>
+  <script type="module" src="/src/game/main.js"></script>
 </body>
 </html>

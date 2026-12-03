@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>숨비 — 아트 테스트: 거문오름 용암동굴 입구</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+    canvas { display: block; }
+    #cap {
+      position: fixed; left: 24px; bottom: 22px; color: #e9e2cf; opacity: .82;
+      font: 500 13px/1.5 "Noto Serif KR", serif; letter-spacing: .02em;
+      text-shadow: 0 1px 6px rgba(0,0,0,.8); pointer-events: none;
+    }
+    #cap b { display: block; font-size: 16px; letter-spacing: .08em; }
+    #fps { position: fixed; right: 12px; top: 10px; color: #9fb;
+      font: 12px monospace; opacity: .6; }
+  </style>
+</head>
+<body>
+  <div id="cap"><b>숨비 · 아트 테스트</b>거문오름 용암동굴계 · 무너진 천장으로 빛이 드는 입구</div>
+  <div id="fps"></div>
+  <script type="module" src="/src/cave.js"></script>
+</body>
+</html>

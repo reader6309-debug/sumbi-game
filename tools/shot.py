@@ -20,8 +20,8 @@ async def main():
         pg.on("pageerror", lambda e: logs.append(f"PAGEERR {e}"))
         await pg.goto(url)
         await pg.wait_for_function("window.__ready === true", timeout=180000)
-        await pg.wait_for_timeout(6000)
-        await pg.screenshot(path=f"{out}.png")
+        await pg.wait_for_timeout(3000)
+        await pg.screenshot(path=f"{out}.png", timeout=240000)
         print("\n".join(logs[:20]) or "no errors")
         await b.close()
 
