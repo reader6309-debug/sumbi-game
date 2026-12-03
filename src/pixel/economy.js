@@ -139,10 +139,10 @@ export function createEconomy(ctx) {
   function reel() { // E while fishing
     if (fish.window > 0) {
       const prot = PROTECTED.find(([, w]) => Math.random() * 100 < w);
-      if (prot) { sfx('chime'); ctx.toast(`${josa(prot[0], '이가')} 걸렸다… 멸종위기종이다.`, '조심스럽게 바다로 놓아주었다'); stopFish(); return; }
+      if (prot) { sfx('chime'); ctx.onFish?.(prot[0]); ctx.toast(`${josa(prot[0], '이가')} 걸렸다… 멸종위기종이다.`, '조심스럽게 바다로 놓아주었다'); stopFish(); return; }
       const tot = FISH.reduce((a, f) => a + f[2], 0); let r = Math.random() * tot, pick = FISH[0];
       for (const f of FISH) { r -= f[2]; if (r <= 0) { pick = f; break; } }
-      bag.fish[pick[0]] = (bag.fish[pick[0]] ?? 0) + 1; sfx(pick[1] >= 20 ? 'get' : 'pick');
+      bag.fish[pick[0]] = (bag.fish[pick[0]] ?? 0) + 1; ctx.onFish?.(pick[0]); sfx(pick[1] >= 20 ? 'get' : 'pick');
       ctx.toast(`${josa(pick[0], '을를')} 낚았다!`, `장터에서 ${pick[1]} 엽전에 팔거나 F로 구워 먹는다`);
     } else ctx.toast(fish.bite > fish.t ? '너무 일찍 당겼다.' : '놓쳤다…', '');
     stopFish();

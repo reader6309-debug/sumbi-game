@@ -12,7 +12,7 @@ import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow } from './map.js';
 import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
-import { createCombat } from './combat.js';
+import { createCombat, FOE_LOOKS } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
@@ -28,6 +28,9 @@ import { playEnding } from './ending.js';
 import { playMusic } from './audio.js';
 import { createWeather, applySnow } from './weather.js';
 import { createEconomy } from './economy.js';
+import { createDex, fishIcon } from './dex.js';
+import { CATALOG } from './wardrobe.js';
+import { thumb, BADGES } from './thumbs.js';
 import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
@@ -235,7 +238,7 @@ function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: () => economy.onKill(), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(); dex.found('foe', kind); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => (boss ? boss.hit(x, z, d, src) : false),
@@ -259,8 +262,25 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
-const economy = createEconomy({ scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
-const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+const economy = createEconomy({ onFish: (n) => dex.found('fish', n), scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+
+// ---------------------------------------------------------------- 도감 (B)
+const portrait = (look, eyeZ) => () => { const m = buildCharacter(look); if (eyeZ) { const S = 1 / 16, em = new THREE.MeshBasicMaterial({ color: 0xff6a8a }); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(S, S, S * 0.4), em); e.position.set(s * 1.3 * S - S * 0.2, 4 * S, eyeZ * S); m.userData.rig.headG.add(e); } } return m; };
+const NPC_LOOK = { okja: LOOKS.okja, sang: LOOKS.sang, old: LOOKS.old, samchon: LOOKS.samchon, otjip: LOOKS.otjip, jangdol: LOOKS.jangdol, jumo: LOOKS.jumo, bobu: LOOKS.bobu, yut: LOOKS.yut, moksa: LOOKS.moksa };
+const dex = createDex({
+  bag, toast,
+  ownsAcc: (id) => closet.st.owned.has(`acc:${id}`),
+  icon: (cat, id) => {
+    if (cat === 'fish') return fishIcon(id);
+    if (cat === 'places') return BADGES.places(id);
+    if (cat === 'foe') return BADGES[id] ? BADGES[id]() : thumb(renderer, 'foe:' + id, portrait(FOE_LOOKS[id].look, FOE_LOOKS[id].eyeZ));
+    if (cat === 'people') return thumb(renderer, 'pp:' + id, portrait(NPC_LOOK[id]));
+    if (cat === 'acc') return thumb(renderer, 'acc:' + id, portrait({ skin: 0xe8c0a0, hair: 0x1e2126, head: 'bun', top: 0xf0ece2, bottom: 0xe2dccd, shoe: 0xc8b07a, accent: 0xd8d0c0, jeogori: true, gorum: 0x8a6a4a, acc: [...(CATALOG.acc[id]?.set.acc ?? [])] }), { pad: 0.95 });
+    return '';
+  },
+});
+if (!INTRO && !ENDING) setTimeout(() => dex.found('places', MAPNAME), 3200);
 // 본향당 네 곳마다: 전복 껍데기 한 칸 or 숨 늘리기
 let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
@@ -298,10 +318,10 @@ if (CAVE) {
     scene, map, player, saved,
     spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 4.2),
-    seal: (on) => { door.set(on); playMusic(on ? 'boss' : 'cave', { fade: on ? 0.6 : 3 }); },
+    seal: (on) => { door.set(on); if (on) dex.seen('foe', 'snake'); playMusic(on ? 'boss' : 'cave', { fade: on ? 0.6 : 3 }); },
     summon: () => { combat.spawn(map.zones.boss.x - 5, map.zones.boss.y + 2, 'grunt'); combat.spawn(map.zones.boss.x + 5, map.zones.boss.y + 2, 'grunt'); toast('검은 숨이 잡귀를 불러냈다!', ''); },
     onDefeat: () => {
-      saved.bossDone = true; door.set(false);
+      saved.bossDone = true; door.set(false); dex.found('foe', 'snake');
       setTimeout(() => say('김녕굴 큰 뱀', [
         ['검은 탈이 깨지자 검은 숨이 연기처럼 흩어졌다. 비늘이 다시 금빛으로 빛난다.', ''],
         ['"…긴 꿈을 꾸었구나. 검고 차가운 꿈이었다."', ''],
@@ -339,11 +359,13 @@ addEventListener('keydown', (ev) => {
   if (TITLE) return;
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
-  if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && growthSel < 0) { settings.open(); return; }
+  if ((ev.code === 'Escape' || ev.code === 'KeyP') && !dq && !closet.isOpen() && !mapui.isOpen() && !dex.isOpen() && growthSel < 0) { settings.open(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
   keys[e.code] = true;
   if (choiceCb) { e.preventDefault(); if (!e.repeat) choiceKey(e.code); return; }
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
+  if (dex.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) dex.key(e.code); return; }
+  if (e.code === 'KeyB' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !e.repeat) { e.preventDefault(); dex.open(); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
   if (economy.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) economy.key(e.code); return; }
@@ -389,6 +411,7 @@ function choiceKey(code) {
   if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) { choiceEl.classList.add('hide'); const cb = choiceCb; choiceCb = null; cb(choiceSel); }
 }
 function memorialVisit() {
+  dex.found('places', 'memorial');
   if (talked.memorial) { say('', [['동백꽃이 눈 위에 떨어져 있다. 돌무더기는 여전히 말이 없다.', '']]); return; }
   say('', [
     ['눈 덮인 동백 숲 한가운데, 누가 쌓았는지 모를 돌무더기가 있다.', ''],
@@ -413,7 +436,7 @@ function act() {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
     talkingTo = npc;
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') economy.tujeon(); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') economy.tujeon(); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
     return;
   }
   if (combat.tryAct(fx, fy)) return;
@@ -595,6 +618,20 @@ function clockText() { // 조선의 시각: 열두 시진 (자시 = 밤 11시~1�
   const h = Math.floor(hours), m = Math.floor((hours - h) * 60);
   $('#clock').innerHTML = `${SIJIN[i]}시 ${half}<small>동짓달 · ${h < 12 ? '오전' : '오후'} ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')}</small>`;
 }
+// 도감: things come into view → a black silhouette; arriving somewhere → the place is filled in
+let dexT = 0;
+const SHRINE_SPOTS = shrineSites(MAPNAME).map((s) => [s.id, s.altar]);
+const BAT_ROOSTS = CAVE ? [[30, 25], [35, 24], [39, 25]] : [];
+function dexWatch(dt) {
+  dexT -= dt; if (dexT > 0) return; dexT = 0.5;
+  const px = player.tx, py = player.ty, near = (x, y, r) => Math.hypot(px - x, py - y) < r;
+  for (const e of combat.enemies) if (!e.dying && near(e.x, e.y, 7)) dex.seen('foe', e.kind);
+  for (const n of npcs) if (near(n.actor.tx, n.actor.ty, 6)) dex.seen('people', n.id);
+  for (const [id, [x, y]] of SHRINE_SPOTS) if (near(x, y, 6)) dex.seen('places', id);
+  for (const [x, y] of BAT_ROOSTS) if (near(x, y, 7)) dex.seen('foe', 'bat');
+  if (map.memorial && near(map.memorial[0], map.memorial[1], 8)) dex.seen('places', 'memorial');
+  if (map.lookout && near(map.lookout[0], map.lookout[1], 10)) dex.seen('places', 'lookout');
+}
 function loop() {
   const dt = STILL ? 1 / 30 : Math.min(clock.getDelta(), 0.05);
   t += dt;
@@ -607,8 +644,10 @@ function loop() {
   mapui.update(dt);
   economy.update(dt, t);
   shrines.update(dt, t);
+  dexWatch(dt);
   // 오름 전망대: reaching the summit draws the whole area onto the map
   if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
+    dex.found('places', 'lookout');
     cine.areaTitle('오름 정상', '들녘이 먹물 번지듯 지도에 새겨졌다 · M 지도', 3.6);
     if (closet.give('acc', 'pinwheel')) setTimeout(() => cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 8L8 1L13 4Z" fill="%23c8283a"/><path d="M8 8L15 8L12 13Z" fill="%232a5aa8"/><path d="M8 8L8 15L3 12Z" fill="%23f2c33a"/><path d="M8 8L1 8L4 3Z" fill="%233a9a5a"/></svg>'), kicker: '전설 장신구', title: '영등할망의 바람개비', desc: '바람의 여신이 남긴 바람개비 · 걸음 +15% · 세 번 휘두를 때마다 바람 칼날' }), 4200);
   }
@@ -669,7 +708,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),

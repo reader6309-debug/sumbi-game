@@ -48,7 +48,7 @@ export function createShrines(ctx) {
     return m;
   }
   function reward(site) {
-    done[site.id] = true; sfx('chime');
+    done[site.id] = true; sfx('chime'); ctx.onSolve?.(site.id);
     ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
     ctx.fanfare({ icon: ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 본향당 ${ctx.bag.dang}곳째`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳의 가호가 모였다 · 체력이나 숨을 키울 수 있다' : `본향당을 ${4 - (ctx.bag.dang % 4)}곳 더 깨우면 체력이나 숨을 키울 수 있다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
   }

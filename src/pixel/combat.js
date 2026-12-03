@@ -58,6 +58,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // weather scales damage: keep whole half-shells, round the fraction by chance
 const scaled = (n, k) => { const v = n * k; return Math.max(1, Math.floor(v) + (Math.random() < v - Math.floor(v) ? 1 : 0)); };
 
+export const FOE_LOOKS = {}; // filled once combat exists, read by the 도감 portraits
 export function createCombat(ctx) {
   const G = () => ctx.gear?.() ?? {};
   const NEUTRAL = { regen: 1, run: 1, atk: 1, def: 1, ember: 1 };
@@ -148,6 +149,7 @@ export function createCombat(ctx) {
     jar: { name: '항아리귀', look: { ...BASE, head: 'bald', acc: ['jar', 'tatters'], cape: 0x1e1410 }, hp: 2, scale: 1.18, speed: 1.6, eyeZ: 6.75 },
     brute: { name: '거적귀', look: { ...BASE, top: 0x221a1e, acc: ['geojeok', 'horns'], pc: 0x9a3a5a }, hp: 6, scale: 1.75, speed: 1.15, eyeZ: 6.05 },
   };
+  for (const [k, K] of Object.entries(KINDS)) FOE_LOOKS[k] = { look: K.look, eyeZ: K.eyeZ };
   const enemies = [];
   const warnMat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a5a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   function makeEnemy(x, y, kind = 'grunt') {
@@ -199,7 +201,7 @@ export function createCombat(ctx) {
     e.kb.copy(d).multiplyScalar(kb * kn * (heavy && kn < 2 ? 1.5 : 6));
     for (let i = 0; i < 6; i++) spark(new THREE.Vector3(e.x, surf(e.x, e.y) + 0.7, e.y), { mat: smokeMats[i % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 2), rnd(-1, 1)), life: 0.5, size: 0.08, grow: 1.5 });
     ctx.shake(0.12);
-    if (e.hp <= 0) { e.dying = 0.001; sfx('dissolve'); ctx.onKill?.(); }
+    if (e.hp <= 0) { e.dying = 0.001; sfx('dissolve'); ctx.onKill?.(e.kind); }
   }
   const heals = [];
   function dropHeal(x, y) { // a little 전복 to eat: half a shell of health
@@ -494,7 +496,7 @@ export function createCombat(ctx) {
   }
   function hitBats(hx, hz, r) {
     let any = false;
-    for (const b of bats) if (!b.dead && Math.hypot(b.pos.x - hx, b.pos.z - hz) < r && b.pos.y < 1.8) { b.dead = 0.001; any = true; sfx('hit'); for (let k = 0; k < 6; k++) spark(b.pos.clone(), { mat: smokeMats[k % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)), life: 0.5, size: 0.06, grow: 1.5 }); }
+    for (const b of bats) if (!b.dead && Math.hypot(b.pos.x - hx, b.pos.z - hz) < r && b.pos.y < 1.8) { b.dead = 0.001; any = true; sfx('hit'); ctx.onBat?.(); for (let k = 0; k < 6; k++) spark(b.pos.clone(), { mat: smokeMats[k % 3], v: new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)), life: 0.5, size: 0.06, grow: 1.5 }); }
     if (any) for (const b of bats) if (!b.dead && b.mode === 'circle' && Math.random() < 0.5) { b.mode = 'climb'; b.t = 0; b.vel.set(rnd(-3, 3), 4, rnd(-3, 3)); } // the rest scatter
     return any;
   }
