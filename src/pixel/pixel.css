@@ -327,3 +327,6 @@ body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16
 #qlog small { display: block; margin-top: 8px; text-align: right; font: 11px 'Galmuri9'; color: #a08a70; }
 #quest.idle { background: linear-gradient(#f4efe4, #ebe2cf); border-color: #a89070; box-shadow: 0 0 0 2px #f4efe4 inset, 0 5px 0 rgba(0,0,0,.2); }
 #quest.idle b { font-weight: 400; font-size: 12px; } #quest.idle span { font-size: 11px; }
+
+.coinpop { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 20; font: 700 16px 'Galmuri11'; color: #ffd45a; text-shadow: 0 2px 0 #6a3a08, 0 0 8px rgba(255,200,80,.6); pointer-events: none; animation: coinup 1.3s ease-out forwards; }
+@keyframes coinup { from { opacity: 0; transform: translate(-50%, 10px); } 15% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -40px); } }
