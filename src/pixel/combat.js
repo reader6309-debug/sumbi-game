@@ -372,15 +372,10 @@ export function createCombat(ctx) {
     if (!shrineSpot || Math.hypot(player.tx - shrineSpot.sx, player.ty - shrineSpot.sy) > 1.6) return false;
     if (st.skills.includes('bulssi')) { st.hp = st.hpMax; st.breath = st.breathMax; drawHp(); ctx.say('불의 신당', [['불씨 곁에서 언 몸을 녹였다. 체력과 숨이 모두 돌아왔다.', ''], ['용암이 흐른 길은 바다까지 이어진다고 했다.', '']]); return true; }
     ctx.say('불의 신당', [
-      ['용암석주 발치, 식은 용암 틈에서 불씨 하나가 숨 쉬듯 깜빡인다.', ''],
-      ['"아가, 검은 숨은 찬 것이여. 따뜻한 것을 무서워햄주."', '아가, 검은 숨은 차가운 것이란다. 따뜻한 것을 무서워하지.'],
-      ['"이 불씨 하나 가졍 가라. 굴 안쪽 큰 뱀도 원래는 이 섬 지키던 몸이여."', '이 불씨 하나 가지고 가거라. 굴 안쪽 큰 뱀도 원래는 이 섬을 지키던 존재란다.'],
-      ['손바닥에 불씨가 옮겨붙었다. 뜨겁지 않다.', ''],
-    ], () => {
-      learn('bulssi');
-      ctx.fanfare({ icon: ICONS.bulssi, kicker: '신당의 힘을 얻었다', title: '불씨', desc: 'C로 던져 검은 숨을 태운다 · Q로 힘 바꾸기' });
-      let n = 0; const burst = setInterval(() => { for (let i = 0; i < 6; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.2, 0.2), surf(player.fx + 0.5, player.fy + 0.5) + 1.25, player.fy + 0.5), { mat: emberMats[i % 3], v: new THREE.Vector3(rnd(-1.2, 1.2), rnd(0.8, 2.6), rnd(-1.2, 1.2)), life: 1.0, size: 0.05 }); if (++n > 30) clearInterval(burst); }, 120);
-    });
+      ['용암석주 발치, 식은 용암 틈이 싸늘하다. 불씨가 있던 자리만 까맣게 그을려 있다.', ''],
+      ['"아가, 불씨는 굴 안쪽 큰 뱀이 삼켜 불었다. 검은 숨이 따뜻한 걸 무서워허난."', '아가, 불씨는 굴 안쪽 큰 뱀이 삼켜 버렸단다. 검은 숨은 따뜻한 것을 무서워하거든.'],
+      ['"큰 뱀을 깨우민 불씨도 돌아올 거여. 단단히 채비허영 가라."', '큰 뱀을 깨우면 불씨도 돌아올 거야. 단단히 채비하고 가거라.'],
+    ]);
     return true;
   }
 
@@ -391,6 +386,7 @@ export function createCombat(ctx) {
     const g = G();
     hitsTaken++;
     if (g.thirdBlock && hitsTaken % 3 === 0) { st.inv = 0.8; sfx('block'); ctx.toast('전복 껍데기가 막아 냈다!', ''); return; }
+    if (ctx.useShield?.()) { st.inv = 0.9; sfx('block'); ctx.shake(0.12); return; }
     st.hp = Math.max(0, st.hp - scaled(n, (MODS().def ?? 1) * (1 + (g.def ?? 0)))); st.inv = 1.2 + (g.iframe ?? 0); drawHp(); sfx('hurt');
     ctx.shake(0.25); ctx.flash();
     if (st.hp > 0 && st.hp <= 2 && g.gyulHeal && !gyulUsed) { gyulUsed = true; st.hp = Math.min(st.hpMax, st.hp + 2); drawHp(); sfx('pick'); ctx.toast('귤을 까 먹었다. 새콤달콤하다!', '체력 한 칸 회복'); }

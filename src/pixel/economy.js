@@ -16,17 +16,20 @@ export const GEAR = {
     sword: { name: '바람의 숨결이 깃든 검', price: 45, fx: { atk: 0.35, reach: 0.2 }, desc: '공격 +35% · 범위 +20% · 휘두르면 바람이 따른다' },
     bow: { name: '한라의 숨결이 깃든 활', price: 60, fx: { bow: 1 }, desc: '화살을 쏜다 · 멀리서 잡귀를 맞힌다 (3연사 마지막 화살은 관통)' },
     hwal_gold: { name: '용왕의 숨결이 깃든 작살', price: 120, fx: { atk: 0.6, reach: 0.4, thirdPlus: 1 }, desc: '공격 +60% · 범위 +40% · 3연타 마지막 일격 +1' },
+    seolmun: { name: '설문대할망의 숨결이 깃든 창', price: 320, fx: { atk: 1.3, reach: 0.5, thirdPlus: 1 }, desc: '공격 +130% · 범위 +50% · 섬을 빚은 거인 할망의 창 · 큰 싸움을 위한 무기' },
   },
   armor: {
     none: { name: '평상복', price: 0, fx: {}, desc: '' },
     leather: { name: '흑우 가죽의 숨결이 깃든 갑옷', price: 40, fx: { def: -0.25 }, desc: '받는 피해 -25%' },
     stone: { name: '돌하르방의 숨결이 깃든 갑옷', price: 90, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
+    halla: { name: '한라 산신의 숨결이 깃든 갑옷', price: 260, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
   },
   food: {
     gyul: { name: '진상 귤', price: 3, heal: 1, desc: '체력 반 칸' },
     omegi: { name: '오메기떡', price: 6, breath: 1, desc: '숨을 가득 채운다' },
     momguk: { name: '몸국', price: 8, heal: 4, warm: 1, desc: '체력 두 칸 · 이 지역의 추위를 잊는다' },
     golden: { name: '황금 전복', price: 50, heal: 99, maxUp: 1, desc: '체력을 모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
+    bujeok: { name: '돌하르방 방패 부적', price: 25, shield: 4, desc: '돌하르방의 가호 · 이번 지역에서 공격 네 번을 막아 준다 (F로 쓴다)' },
   },
 };
 const FISH = [ // name, sell price, weight, heal when eaten (half shells). Endangered species are always let go.
@@ -48,7 +51,7 @@ export function createEconomy(ctx) {
   bag.food = bag.food ?? {};
   bag.fish = bag.fish ?? {};
   bag.bounty = bag.bounty ?? { kills: 0, level: 0 };
-  const buffs = { maxUp: 0, warm: false };
+  const buffs = { maxUp: 0, warm: false, shield: 0 };
 
   // ---------------------------------------------------------------- generic list panel
   const el = document.createElement('div'); el.id = 'panel'; el.className = 'hide'; document.body.appendChild(el);
@@ -120,6 +123,7 @@ export function createEconomy(ctx) {
     if (it.heal) c.hp = Math.min(c.hpMax, c.hp + it.heal);
     if (it.breath) c.breath = c.breathMax;
     if (it.warm) buffs.warm = true;
+    if (it.shield) { buffs.shield += it.shield; ctx.combat.redraw(); sfx('get'); ctx.toast(`${josa(it.name, '을를')} 몸에 지녔다.`, `방패 ${buffs.shield}번`); if (!eatRows().length) closePanel(); return; }
     ctx.combat.redraw(); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 먹었다.`, it.desc);
     if (!eatRows().length) closePanel();
   }
@@ -279,6 +283,7 @@ export function createEconomy(ctx) {
   }
   return {
     key, isOpen: () => !!panel, close: closePanel, market, eatMenu, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
+    useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`돌하르방 부적이 막아 냈다!`, buffs.shield ? `남은 방패 ${buffs.shield}번` : '부적의 힘이 다했다'); return true; } return false; },
     canFish, startFish, reel, stopFish: () => { if (fish.on) { stopFish(); ctx.toast('낚싯줄을 거뒀다.', ''); } }, fishing: () => fish.on, update, fx, buffs,
     fishSell: () => FISH.map(([name, price]) => ({ id: `fish:${name}`, name, price })),
   };

@@ -307,3 +307,23 @@ body.titling #weather, body.cinema #weather { display: none; }
 body.titling #quest, body.cinema #quest { display: none; }
 /* the letterbox must never swallow the dialogue: lift the box above the bottom bar */
 body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16; transition: bottom .5s; }
+
+/* 퀘스트 목록 (J) */
+#qlog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(820px, 94vw); padding: 16px 18px 12px; z-index: 24; font: 14px 'Galmuri11';
+  background: #fbf6e8; border: 4px solid #7a4a18; border-radius: 12px; box-shadow: inset 0 0 0 3px #fbf6e8, inset 0 0 0 5px #e4c898, 0 8px 0 rgba(0,0,0,.28); color: #3a2410; }
+#qlog.hide { display: none; }
+#qlog > b { font-size: 19px; color: #7a3a10; letter-spacing: 1px; } #qlog .pct { margin-left: 10px; font: 12px 'Galmuri9'; color: #a07040; }
+#qlog .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; margin-top: 10px; }
+#qlog ul { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; }
+#qlog li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+#qlog li i { font-style: normal; text-align: center; color: #e07018; } #qlog li em { font: 11px 'Galmuri9'; font-style: normal; color: #a07a50; }
+#qlog li.on { background: #f4d9a8; box-shadow: inset 0 0 0 2px #e07018; }
+#qlog li.done { opacity: .45; } #qlog li.done span { text-decoration: line-through; } #qlog li.locked { color: #9a8a78; }
+#qlog .detail { background: #fff8ea; border-radius: 8px; padding: 10px 12px; border-left: 4px solid #e0a050; font: 12px/1.6 'Galmuri9'; max-height: 52vh; overflow: auto; }
+#qlog .detail h4 { margin: 0 0 4px; font: 700 15px 'Galmuri11'; color: #5a2a08; }
+#qlog .detail .where { color: #8a5a28; margin: 2px 0 6px; } #qlog .detail ol { margin: 4px 0 6px 18px; padding: 0; }
+#qlog .detail .lock { color: #8a6a5a; } #qlog .detail .prog { color: #2a6a8a; } #qlog .detail .ok { color: #3a7a3a; }
+#qlog .detail .trk { margin-top: 8px; padding: 6px 8px; background: #ffe8c0; border-radius: 6px; color: #7a3a10; }
+#qlog small { display: block; margin-top: 8px; text-align: right; font: 11px 'Galmuri9'; color: #a08a70; }
+#quest.idle { background: linear-gradient(#f4efe4, #ebe2cf); border-color: #a89070; box-shadow: 0 0 0 2px #f4efe4 inset, 0 5px 0 rgba(0,0,0,.2); }
+#quest.idle b { font-weight: 400; font-size: 12px; } #quest.idle span { font-size: 11px; }

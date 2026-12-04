@@ -39,6 +39,7 @@ export function createBoss(ctx) {
   const Z = map.zones.boss;
   const done = !!ctx.saved.bossDone;
   const N = 16, SP = 0.62;
+  const ARMORED = [2, 4, 6, 8, 10, 12], AHP = 7, MASK = 10; // a real fight: 42 armor + a 10-point mask
   const g = new THREE.Group(); scene.add(g);
   const mat = voxMat.clone(); mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0;
   const segs = [];
@@ -48,7 +49,7 @@ export function createBoss(ctx) {
     m.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = true; } });
     g.add(m);
     const s = { m, r: i === 0 ? 0.6 : r * E, armor: null, ahp: 0 };
-    if (!done && [3, 6, 9, 12].includes(i)) { const a = voxMesh(armorVox(r), E, [0, 0, 0]); a.castShadow = true; m.add(a); s.armor = a; s.ahp = 3; }
+    if (!done && ARMORED.includes(i)) { const a = voxMesh(armorVox(r), E, [0, 0, 0]); a.castShadow = true; m.add(a); s.armor = a; s.ahp = AHP; }
     segs.push(s);
   }
   const head = segs[0];
@@ -63,13 +64,13 @@ export function createBoss(ctx) {
   const trail = [];
   const hp = new THREE.Vector2(Z.x + 5, Z.y), hv = new THREE.Vector2(-1, 0);
   for (let i = 0; i < 400; i++) trail.push(new THREE.Vector2(hp.x + i * 0.05, hp.y));
-  const st = { phase: done ? 'free' : 'sleep', mt: 0, ang: 0, aim: new THREE.Vector2(), headY: 0, maskHp: 3, flash: 0, stunned: 0, summoned: false };
+  const st = { phase: done ? 'free' : 'sleep', mt: 0, ang: 0, aim: new THREE.Vector2(), headY: 0, maskHp: MASK, flash: 0, stunned: 0, summonT: 6, wave: 0, awake: false };
 
   // UI: boss bar
   const bar = document.createElement('div'); bar.id = 'bossbar'; bar.className = 'hide';
   bar.innerHTML = '<b>김녕굴 큰 뱀</b><small>검은 숨에 홀린 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(bar);
   const armorLeft = () => segs.reduce((a, s) => a + Math.max(0, s.ahp), 0) + (mask ? st.maskHp : 0);
-  const armorMax = 4 * 3 + 3;
+  const armorMax = ARMORED.length * AHP + MASK;
   const drawBar = () => { bar.querySelector('i').style.width = `${(armorLeft() / armorMax) * 100}%`; };
 
   function inArena(x, y) { return ((x - Z.x) / (Z.rx - 1.2)) ** 2 + ((y - Z.y) / (Z.ry - 1.0)) ** 2 < 1; }
@@ -108,6 +109,15 @@ export function createBoss(ctx) {
     }
     return false;
   }
+  // 각성: at half strength the black breath floods back — all armor regrows, it moves and strikes harder
+  function awaken() {
+    st.awake = true; st.phase = 'recoil'; st.mt = -1.2; st.wave = Math.max(st.wave, 2);
+    for (const s of segs) if (s.armor) { s.ahp = AHP; s.armor.visible = true; }
+    eyeMat.color.setRGB(1, 0.1, 0.25).multiplyScalar(4); auraLight.color.set(0xd8203a); auraLight.intensity = 5;
+    ctx.shake(0.7); sfx('roar'); for (const s of segs) sparkle(s.m.position.clone().setY(1), 10, 'smoke');
+    ctx.title('큰 뱀이 각성했다', '검은 숨이 갑옷을 다시 두른다'); drawBar();
+    bar.querySelector('b').textContent = '김녕굴 큰 뱀 · 각성';
+  }
   function purify() {
     st.phase = 'free'; st.mt = 0; mask.visible = false; bar.classList.add('hide');
     eyeMat.color.setRGB(1, 0.85, 0.44).multiplyScalar(3); auraLight.color.set(0xffd890);
@@ -144,31 +154,33 @@ export function createBoss(ctx) {
       st.ang += dt * 0.15; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * 2.4, Z.y + Math.sin(st.ang) * 1.6); speed = 0.6;
       if (inArena(P.x, P.y) && Math.hypot(P.x - Z.x, P.y - Z.y) < Z.rx - 1.5) startFight();
     } else if (st.phase === 'circle') {
-      st.ang += dt * 0.55; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * (Z.rx - 2.6), Z.y + Math.sin(st.ang) * (Z.ry - 1.8)); speed = 3.4;
-      if (st.mt > 3.2 && hp.distanceTo(P) < 8) { st.phase = 'rear'; st.mt = 0; }
-      if (!st.summoned && armorLeft() <= 8) { st.summoned = true; ctx.summon(); }
+      if (!st.awake && armorLeft() <= armorMax / 2) awaken();
+      const rage = (st.awake ? 0.5 : 0) + (1 - armorLeft() / armorMax) * 0.5; // faster and meaner as the armor falls, much more once awake
+      st.ang += dt * (0.6 + rage * 0.5); target = new THREE.Vector2(Z.x + Math.cos(st.ang) * (Z.rx - 2.6), Z.y + Math.sin(st.ang) * (Z.ry - 1.8)); speed = 4.2 + rage * 2;
+      if (st.mt > 2.4 - rage && hp.distanceTo(P) < 9) { st.phase = 'rear'; st.mt = 0; }
     } else if (st.phase === 'rear') {
       st.aim.copy(P).sub(hp).normalize(); hv.lerp(st.aim, Math.min(1, dt * 6));
       st.headY = Math.min(1.1, st.headY + dt * 2.5); speed = 0;
-      if (st.mt > 1.05) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
+      if (st.mt > (st.awake ? 0.62 : 0.8)) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'lunge') {
-      hv.copy(st.aim); speed = 13; st.headY = Math.max(0.15, st.headY - dt * 4);
-      if (hp.distanceTo(P) < 0.8) ctx.hurt(2);
+      hv.copy(st.aim); speed = 15; st.headY = Math.max(0.15, st.headY - dt * 4);
+      if (hp.distanceTo(P) < 0.85) ctx.hurt(st.awake ? 4 : 3);
       if (st.mt > 0.42 || !inArena(hp.x + hv.x * 0.6, hp.y + hv.y * 0.6)) { st.phase = 'recoil'; st.mt = 0; ctx.shake(0.25); }
     } else if (st.phase === 'recoil') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
-      if (st.mt > 0.9) { st.phase = 'circle'; st.mt = 0; }
+      if (st.mt > 0.7) { st.phase = 'circle'; st.mt = 0; }
     } else if (st.phase === 'stunned') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
       head.m.rotation.z = Math.sin(t * 3) * 0.1;
-      if (st.mt > 9) { // it wakes and the armor grows back a little
-        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 되살아났다.');
-        for (const s of segs) if (s.armor) { s.ahp = 1; s.armor.visible = true; } drawBar();
+      if (st.mt > 6.5) { // it wakes and the armor grows back
+        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 되살아났다 · 쓰러졌을 때 탈을 노리자');
+        for (const s of segs) if (s.armor) { s.ahp = 3; s.armor.visible = true; } drawBar();
       }
     } else if (st.phase === 'free') {
       st.ang += dt * 0.25; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * 3.2, Z.y + Math.sin(st.ang) * 2.0); speed = 1.2;
       st.headY = 0.5 + Math.sin(t * 1.5) * 0.2;
     }
+    if (['circle', 'rear', 'lunge', 'recoil'].includes(st.phase)) { st.summonT -= dt; if (st.summonT <= 0) { ctx.summon(st.wave++); st.summonT = Math.max(7, 12 - st.wave); } }
     if (target) { const want = target.clone().sub(hp).normalize(); hv.lerp(want, Math.min(1, dt * 3)).normalize(); }
     if (speed > 0) {
       hp.addScaledVector(hv, speed * dt);
@@ -176,14 +188,14 @@ export function createBoss(ctx) {
     }
     setBody();
     // telegraph
-    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 1.05) : 0;
+    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 0.8) : 0;
     lane.position.set(hp.x, 0.04, hp.y); lane.rotation.y = Math.atan2(st.aim.x, st.aim.y) + Math.PI;
     // body contact
-    if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(1); break; } }
+    if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(2); break; } }
     // black breath seeping from armor
     if (st.phase !== 'free') for (const s of segs) if (s.armor && s.ahp > 0 && Math.random() < dt * 6) sparkle(s.m.position.clone().setY(0.9), 1, 'smoke');
     if (st.phase === 'free' && Math.random() < dt * 8) sparkle(segs[Math.floor(Math.random() * N)].m.position.clone().setY(0.8), 1, 'gold');
   }
-  function retreat() { st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
+  function retreat() { st.summonT = 6; st.wave = 0; if (st.awake) { st.awake = false; for (const s of segs) if (s.armor) { s.ahp = AHP; s.armor.visible = true; } st.maskHp = MASK; eyeMat.color.setRGB(1, 0.23, 0.35).multiplyScalar(3); auraLight.color.set(0x9a4ad8); auraLight.intensity = 2.5; bar.querySelector('b').textContent = '김녕굴 큰 뱀'; } st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
   return { retreat, segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar };
 }
