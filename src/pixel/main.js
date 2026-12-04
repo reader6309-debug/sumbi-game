@@ -38,6 +38,10 @@ import { voxMat } from './voxel.js';
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
 const LOGIC = params.has('logic'); // test only: run the game logic at a fixed 60 Hz without drawing
+// quest routing between areas (defined early: the first frame runs before the rest of the module)
+const HOP = { village: { oreum: 'oreum', cave: 'oreum' }, oreum: { village: 'village', cave: 'cave' }, cave: { oreum: 'oreum', village: 'oreum' } };
+const AREA_KO = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴' };
+const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 
 // ---------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
@@ -123,7 +127,7 @@ class Actor {
   }
   frame() {}
   update(dt, t, talk = 0) {
-    const want = DIRYAW[this.dir];
+    const want = this.yawWant != null && this.yawDir === this.dir ? this.yawWant : DIRYAW[this.dir]; // a scripted turn (dir changed elsewhere) wins
     let d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     this.yaw += d * Math.min(1, dt * 16);
     this.model.rotation.y = this.yaw;
@@ -560,35 +564,89 @@ function goTo(ex) {
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
 }
 let push = false;
+// ---------------- 자유 이동: smooth, sub-tile movement with circle-vs-tile collision and gentle slopes
+const PR = 0.27; // body radius (tiles)
+function tileBlocks(x, y, cx, cy) { // can the body overlap tile (x, y) when coming from position (cx, cy)?
+  if (x < 0 || y < 0 || x >= W || y >= H) return true;
+  if (WATER(map.at(x, y)) && !combat.canSwim(map.at(x, y))) return true;
+  if (map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return true;
+  if (!map.surface && !(x === player.tx && y === player.ty) && Math.abs(map.height(x, y) - map.height(player.tx, player.ty)) > 0.55) return true;
+  if (world.horses.some((h) => !h.ridden && h.tx === x && h.ty === y)) return true;
+  return npcs.some((n) => n.actor.tx === x && n.actor.ty === y);
+}
+function canStand(x, y) {
+  const cx = x + 0.5, cy = y + 0.5;
+  for (let ty = Math.floor(cy - PR); ty <= Math.floor(cy + PR); ty++) for (let tx = Math.floor(cx - PR); tx <= Math.floor(cx + PR); tx++) {
+    if (!tileBlocks(tx, ty, cx, cy)) continue;
+    // circle vs tile box: only blocked if the body really reaches into it
+    const nx = Math.max(tx, Math.min(cx, tx + 1)), ny = Math.max(ty, Math.min(cy, ty + 1));
+    if ((cx - nx) ** 2 + (cy - ny) ** 2 < PR * PR) return false;
+  }
+  if (map.surface) { // the oreum: walk over its round slopes, but not straight up a cliff
+    const h0 = map.surface(player.fx + 0.5, player.fy + 0.5), h1 = map.surface(cx, cy), d = Math.hypot(cx - player.fx - 0.5, cy - player.fy - 0.5) || 1e-3;
+    if (h1 - h0 > 0.02 && (h1 - h0) / d > 2.4) return false;
+  }
+  return true;
+}
+const vel = { x: 0, y: 0 };
+let pushT = 0;
+function inputVec() {
+  if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || mapui.isOpen()) return [0, 0];
+  const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
+  const y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
+  return [x, y];
+}
 function updatePlayer(dt) {
   if (combat.gliding()) return;
-  if (TITLE) { player.moving = 0; return; }
-  if ((intro && intro.busy()) || (ending && ending.busy())) { stepActor(player, dt); return; } // finish the step in progress, no new input
-  if (cine.busy()) { stepActor(player, dt); return; } // finish the current step, take no new input
-  if (dq || sleeping || combat.st.dead) { stepActor(player, dt); return; } // never freeze half-way between two tiles
-  if (!player.moving) {
-    const d = heldDir();
-    if (d) {
-      // turning on the spot gets a tiny pause so a tap only faces that way; mid-walk turns are instant
-      if (d !== player.dir) { player.dir = d; player.turnT = t - (player.lastStep ?? -9) < 0.15 ? 0 : 0.07; player.frame(); }
-      if (player.turnT > 0) player.turnT = Math.max(0, player.turnT - dt);
-      else {
-        const [dx, dy] = DIRS[player.dir]; // always step the way we face: stepActor moves along player.dir
-        if ((push = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy)) === 'blocked') player.frame();
-        else if (push === true || !blocked(player.tx + dx, player.ty + dy)) { player.tx += dx; player.ty += dy; player.moving = 1; player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1; }
-        else player.frame();
-      }
-    } else player.turnT = 0;
+  const halt = () => { vel.x = vel.y = 0; player.moving = 0; player.run = false; };
+  if (TITLE) { halt(); return; }
+  if ((intro && intro.busy()) || (ending && ending.busy()) || cine.busy() || dq || sleeping || combat.st.dead) { halt(); return; }
+  let [ix, iy] = inputVec();
+  const len = Math.hypot(ix, iy);
+  if (len) { ix /= len; iy /= len; }
+  // facing: the continuous heading for the model, a cardinal 'dir' for talking / attacking / pushing
+  if (len) {
+    player.yawWant = Math.atan2(ix, iy);
+    if (ix && !iy) player.dir = ix > 0 ? 'right' : 'left';
+    else if (iy && !ix) player.dir = iy > 0 ? 'down' : 'up';
+    else if (!((player.dir === 'left' && ix < 0) || (player.dir === 'right' && ix > 0) || (player.dir === 'up' && iy < 0) || (player.dir === 'down' && iy > 0))) player.dir = iy > 0 ? 'down' : 'up';
+    player.yawDir = player.dir;
   }
-  stepActor(player, dt);
-  if (player.moving) player.lastStep = t;
-  if (!player.moving) {
-    player.anim = 0; player.frame();
-    const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && heldDir());
-    if (ex && !leaving && INTRO) { if (!player.warned) { player.warned = true; toast('아직 갈 수 없다.', '튜토리얼을 먼저 마치자'); setTimeout(() => { player.warned = false; }, 2500); } }
-    else if (ex && !leaving) goTo(ex);
+  player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1 && len > 0;
+  const spd = (riding ? (riding.speed ?? 8.5) : player.run ? 7.2 : 4.2) * (1 + (closet.fx().speed ?? 0));
+  const k = 1 - Math.exp(-dt * (len ? 16 : 22)); // quick but soft start and stop
+  vel.x += (ix * spd - vel.x) * k; vel.y += (iy * spd - vel.y) * k;
+  if (Math.hypot(vel.x, vel.y) < 0.05) { vel.x = vel.y = 0; }
+  const ox = player.fx, oy = player.fy;
+  const stuck = !canStand(player.fx, player.fy); // e.g. something solid appeared under us: let any move free us
+  // move each axis on its own so you slide along walls instead of sticking
+  if (vel.x) { const nx = player.fx + vel.x * dt; if (stuck || canStand(nx, player.fy)) player.fx = nx; else vel.x = 0; }
+  if (vel.y) { const ny = player.fy + vel.y * dt; if (stuck || canStand(player.fx, ny)) player.fy = ny; else vel.y = 0; }
+  // pushing a 먹돌: keep walking straight into it for a moment
+  const [dx, dy] = DIRS[player.dir];
+  const pressing = len && Math.abs(ix * dx + iy * dy) > 0.9;
+  const fx = Math.round(player.fx + dx * 0.55), fy = Math.round(player.fy + dy * 0.55);
+  if (pressing && Math.hypot(player.fx - ox, player.fy - oy) < 0.01 && (fx !== player.tx || fy !== player.ty)) {
+    pushT += dt;
+    if (pushT > 0.22) { pushT = 0; const r = shrines.tryPush(player.tx + dx, player.ty + dy, dx, dy); if (r === true) { player.fx += dx * 0.05; player.fy += dy * 0.05; } }
+  } else pushT = 0;
+  const moved = Math.hypot(player.fx - ox, player.fy - oy);
+  player.moving = moved > 1e-4 ? 1 : 0;
+  if (player.moving) { player.anim += dt * (player.run ? 10 : 7); player.lastStep = t; }
+  const ntx = Math.round(player.fx), nty = Math.round(player.fy);
+  if (ntx !== player.tx || nty !== player.ty) {
+    player.tx = ntx; player.ty = nty;
+    stepSound.d = 0;
   }
+  stepSound.d += moved;
+  if (stepSound.d > (player.run ? 0.9 : 0.75) && player.moving) { stepSound.d = 0; sfx(WATER(map.at(player.tx, player.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE }); }
+  player.place();
+  // leaving the area: step onto an exit tile, or keep walking off the edge where a road leaves
+  const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && ((e.y === 0 && iy < -0.5) || (e.y !== 0 && iy > 0.5)));
+  if (ex && !leaving && INTRO) { if (!player.warned) { player.warned = true; toast('아직 갈 수 없다.', '튜토리얼을 먼저 마치자'); setTimeout(() => { player.warned = false; }, 2500); } }
+  else if (ex && !leaving) goTo(ex);
 }
+const stepSound = { d: 0 };
 
 // ---------------- camera
 const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 8.6, 16.5);
@@ -719,8 +777,6 @@ function introGoal() {
 // ---------------------------------------------------------------- 퀘스트
 // 초반: 네 던전의 힘(불씨·자맥질·돌담·방패연)을 얻을 때까지는 큰 줄기를 무조건 안내한다.
 // 넷을 다 얻으면 자유 — 나머지는 J 퀘스트 목록에서 고른 것만 안내한다.
-const HOP = { village: { oreum: 'oreum', cave: 'oreum' }, oreum: { village: 'village', cave: 'cave' }, cave: { oreum: 'oreum', village: 'oreum' } };
-const AREA_KO = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴' };
 function exitGoal(to, label, todo) {
   const e = map.exits?.find((x) => x.to === to); if (!e) return null;
   return e.tiles ? { x: e.tiles[0][0] + 0.5 + (e.tiles.length - 1) / 2, y: e.tiles[0][1] + 0.5, label, todo } : { x: (e.x0 + e.x1) / 2 + 0.5, y: (e.y === 0 ? 2 : e.y - 2) + 0.5, label, todo };
@@ -730,8 +786,8 @@ function towards(area, label, todo) { // in the right area: null (caller gives t
   const hop = HOP[MAPNAME]?.[area]; if (!hop) return null;
   return exitGoal(hop, `${AREA_KO[hop]}으로`, `${todo} · 먼저 ${AREA_KO[hop]}으로 가자`);
 }
-const shrineDone = () => shrines.save() ?? {};
-const skillOf = (id) => combat.st.skills.includes(id);
+function shrineDone() { return shrines.save() ?? {}; }
+function skillOf(id) { return combat.st.skills.includes(id); }
 function siteGoal(id, label, todo) { const st = shrineSites(MAPNAME).find((x) => x.id === id); return st ? { x: st.altar[0] + 0.5, y: st.altar[1] + 0.5, label, todo } : null; }
 function questList() {
   const D = shrineDone(), B = !!saved.bossDone, mainDone = MAIN_SKILLS.every(skillOf);
@@ -764,7 +820,6 @@ function questList() {
   for (const x of q) if (x.area !== 'final' && !['sea', 'yeongsil', 'wind'].includes(x.area) && !x.done && !x.locked && !mainDone && !x.main) x.free = true;
   return q;
 }
-const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 function mainQuest() { return questList().find((q) => q.main && !q.done); }
 function questGoal(q) {
   if (!q || q.done || q.locked) return null;
@@ -973,7 +1028,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__intro = () => intro; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__intro = () => intro; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),
