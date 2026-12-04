@@ -333,3 +333,19 @@ body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16
 
 #qlog .detail ol li { display: list-item; padding: 1px 0; }
 #qlog ul li.main span::before { content: '이야기'; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #e07018; color: #fff; font: 10px 'Galmuri9'; vertical-align: 2px; }
+
+/* 통계 (K) — 마인크래프트 통계 창처럼: 어두운 판, 줄마다 이름 왼쪽 · 값 오른쪽 */
+#stats { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, 92vw); padding: 14px 16px 10px; z-index: 24; font: 14px 'Galmuri11';
+  background: #2b2b2b; border: 4px solid #111; border-radius: 4px; box-shadow: inset 0 0 0 2px #5a5a5a, inset 0 0 0 4px #1d1d1d, 0 8px 0 rgba(0,0,0,.35); color: #e8e8e8; }
+#stats.hide { display: none; }
+#stats > b { display: block; text-align: center; color: #fff; font-size: 18px; letter-spacing: 2px; text-shadow: 2px 2px 0 #3f3f3f; }
+#stats .sub { display: block; text-align: center; font: 11px 'Galmuri9'; color: #a8a8a8; margin-top: 2px; }
+#stats .tabs { display: flex; gap: 3px; margin: 10px 0 8px; font: 12px 'Galmuri9'; }
+#stats .tabs span { flex: 1; text-align: center; padding: 5px 2px; background: #6f6f6f; color: #ddd; border: 2px solid #111; box-shadow: inset 2px 2px 0 #9a9a9a, inset -2px -2px 0 #4a4a4a; white-space: nowrap; }
+#stats .tabs span.on { background: #7f9a5a; color: #fff; box-shadow: inset 2px 2px 0 #a8c47e, inset -2px -2px 0 #56703a; text-shadow: 1px 1px 0 #333; }
+#stats .rows { background: #000; border: 2px solid #555; padding: 2px; min-height: 300px; }
+#stats .rows div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; font: 13px 'Galmuri9'; background: #1a1a1a; }
+#stats .rows div.odd { background: #262626; }
+#stats .rows div span { color: #e0e0e0; } #stats .rows div em { font-style: normal; color: #ffe066; text-shadow: 1px 1px 0 #3a3000; white-space: nowrap; }
+#stats .rows div.head { background: #3a4a30; } #stats .rows div.head span { color: #c8f0a0; }
+#stats small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #9a9a9a; text-align: center; }

@@ -35,6 +35,7 @@ import { CATALOG } from './wardrobe.js';
 import { thumb, BADGES } from './thumbs.js';
 import { createWisps } from './wisps.js';
 import { createQuestLog } from './quests.js';
+import { createStats } from './stats.js';
 import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
@@ -257,11 +258,14 @@ function enemySpots() {
   return out;
 }
 const shakeV = { a: 0 };
+// 통계 (K)
+const stats = createStats({ bag, dexPct: () => dex.pct(), worldName: () => `${WORLDNAME} · ${HERO.name}` });
+if (!INTRO && !TITLE) stats.add('areas', MAPNAME);
 function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] ?? 0) + v; return o; }
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => { if (!boss) return false; const g = mergeFx(closet.fx(), economy.fx()); const m = d * (1 + (g.atk ?? 0)); return boss.hit(x, z, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0), src); }, // a better weapon cracks armor faster
@@ -272,6 +276,7 @@ const combat = createCombat({
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   onDeath: (revive) => {
     if (INTRO) { intro.end(); return; }
+    stats.inc('deaths');
     cine.irisClose(() => {
       const [sx, sy] = VILLAGE ? [25, 22] : CAVE ? [46, 29] : NEWAREA ? map.spawnAt : [26, 2]; // cave: wake by the ember in the column room · new areas: back at the way in
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
@@ -286,7 +291,7 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
-const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
+const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), stats, scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
 const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 
 // ---------------------------------------------------------------- 도감 (B)
@@ -351,7 +356,7 @@ if (CAVE) {
       toast('검은 숨이 잡귀를 불러냈다!', wave >= 3 ? '갈수록 많아진다 · 몸국과 부적을 아끼지 말자' : '');
     },
     onDefeat: () => {
-      saved.bossDone = true; door.set(false); dex.found('foe', 'snake');
+      saved.bossDone = true; door.set(false); dex.found('foe', 'snake'); stats.inc('bosses'); stats.add('kills', 'snake');
       setTimeout(() => say('김녕굴 큰 뱀', [
         ['검은 탈이 깨지자 검은 숨이 연기처럼 흩어졌다. 비늘이 다시 금빛으로 빛난다.', ''],
         ['"…긴 꿈을 꾸었구나. 검고 차가운 꿈이었다."', ''],
@@ -389,7 +394,7 @@ if (BD && map.zones.boss && !INTRO && !TITLE && !ENDING) {
     push: (vx, vy, dt) => { extPush.x += vx; extPush.y += vy; },
     sheltered: (px, py, bx, by) => shelteredFrom(px, py, bx, by),
     onDefeat: () => {
-      saved[BD.flag] = true; dex.found('foe', BD.dex); playMusic(NEWAREA?.music ?? 'oreum', { fade: 3 });
+      saved[BD.flag] = true; dex.found('foe', BD.dex); stats.inc('bosses'); stats.add('kills', BD.dex); playMusic(NEWAREA?.music ?? 'oreum', { fade: 3 });
       economy.reward?.(60);
       if (MAPNAME === 'final') { finishGame(); return; }
       setTimeout(() => say(AREA[0], BD.say, () => {
@@ -454,7 +459,7 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
   const exitTile = (x, y) => map.exits?.some((e) => e.tiles ? e.tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) <= 2) : Math.abs(y - e.y) <= 2 && x >= e.x0 - 2 && x <= e.x1 + 2);
   const Z = map.zones?.boss;
   wisps = INTRO || TITLE || ENDING ? null : createWisps({
-    scene, map, world, W, H, bag, mapName: MAPNAME, player, hud, toast, spark: (p, n, k) => combat.fx(p, n, k),
+    scene, map, world, W, H, bag, mapName: MAPNAME, player, hud, toast, onCollect: () => stats.add('picks', 'wisp'), spark: (p, n, k) => combat.fx(p, n, k),
     passable: (x, y, fx, fy) => x >= 0 && y >= 0 && x < W && y < H && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && !sealed.has(`${x},${y}`) && !WATER(map.at(x, y)) && Math.abs(map.height(x, y) - map.height(fx, fy)) <= 0.55,
     forbidden: (x, y) => exitTile(x, y) || items.some((i) => i.x === x && i.y === y) || (Z && ((x - Z.x) / Z.rx) ** 2 + ((y - Z.y) / Z.ry) ** 2 < 1.2),
   });
@@ -467,7 +472,7 @@ addEventListener('keydown', (ev) => {
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
   // Esc / P only opens settings when nothing else is on screen; otherwise it closes that thing first
-  const overlay = dq || closet.isOpen() || mapui.isOpen() || dex.isOpen() || qlog.isOpen() || growthSel >= 0 || economy.isOpen() || choiceCb || economy.fishing();
+  const overlay = dq || closet.isOpen() || mapui.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || growthSel >= 0 || economy.isOpen() || choiceCb || economy.fishing();
   if ((ev.code === 'Escape' || ev.code === 'KeyP') && !overlay) { settings.open(); return; }
   if (ev.code === 'Escape' && economy.fishing() && !economy.isOpen()) { economy.stopFish(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
@@ -477,6 +482,8 @@ addEventListener('keydown', (ev) => {
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (dex.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) dex.key(e.code); return; }
   if (e.code === 'KeyB' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !e.repeat) { e.preventDefault(); dex.open(); return; }
+  if (stats.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) stats.key(e.code); return; }
+  if (e.code === 'KeyK' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !qlog.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); stats.open(); return; }
   if (qlog.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) qlog.key(e.code); return; }
   if (e.code === 'KeyJ' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); qlog.open(); return; }
   if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
@@ -558,13 +565,13 @@ function act() {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
     talkingTo = npc;
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') choose('주모: 한 판 하실라우?', ['투전 (높다·낮다)', '홀짝', '그만두기'], (i) => { if (i === 0) economy.tujeon(); else if (i === 1) economy.holjjak(); }); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; stats.inc('talks'); dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') choose('주모: 한 판 하실라우?', ['투전 (높다·낮다)', '홀짝', '그만두기'], (i) => { if (i === 0) economy.tujeon(); else if (i === 1) economy.holjjak(); }); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
     return;
   }
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
-  if (it) { it.taken = true; scene.remove(it.mesh); scene.remove(it.glint); bag[it.kind]++; hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
+  if (it) { it.taken = true; scene.remove(it.mesh); scene.remove(it.glint); bag[it.kind]++; stats.add('picks', it.kind); hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
     sumTaken = true; scene.remove(sum); sumLight.intensity = 0; bag.sum++; hud();
     say('', [['할망의 숨결 1 / 40 · 불턱의 온기', ''], ['할망은 이곳에서 언 몸을 녹이며 다른 해녀들과 웃곤 했다.', '']]); return;
@@ -583,7 +590,7 @@ function act() {
   const door = sundeok?.door;
   if (door && Math.abs(fx + 0.5 - door.x) < 1.6 && Math.abs(fy + 0.5 - door.y) < 1.2) {
     if (hours > 5 && hours < 17) { toast('아직 해가 지지 않았다.', '해가 지면 할망 집에서 잘 수 있다.'); return; }
-    sleeping = true; $('#fade').classList.add('on');
+    sleeping = true; stats.inc('sleeps'); $('#fade').classList.add('on');
     setTimeout(() => { if (hours >= 17) date.setDate(date.getDate() + 1); hours = 7; $('#fade').classList.remove('on'); sleeping = false; toast('할망 냄새가 밴 이불을 덮고 잠이 들었다.', '아침이 밝았다 · 저장했다'); saveGame(gatherState(), true); }, 1800);
   }
 }
@@ -623,7 +630,7 @@ function saveGame(state, quiet) {
   return ok;
 }
 function goTo(ex) {
-  leaving = true;
+  leaving = true; stats.inc('travels');
   // leaving the lake after the snake is freed: the ending, once
   const ending = CAVE && ex.to === 'village' && saved.bossDone && !saved.endingSeen;
   const state = gatherState({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, ...(ending ? { ending: true, hours: 17.4 } : {}) });
@@ -659,7 +666,7 @@ function canStand(x, y) {
 const vel = { x: 0, y: 0 };
 let pushT = 0, galeT = 0, galeWarned = false, bumpT = 0, bumpHintAt = 0;
 function inputVec() {
-  if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || mapui.isOpen()) return [0, 0];
+  if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || mapui.isOpen()) return [0, 0];
   const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   const y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   return [x, y];
@@ -727,6 +734,7 @@ function updatePlayer(dt) {
     stepSound.d = 0;
   }
   stepSound.d += moved;
+  if (moved > 0.0005 && moved < 1) { const w = WATER(map.at(player.tx, player.ty)); stats.inc(riding ? (riding.cow ? 'cow' : 'ride') : w ? 'swim' : player.run ? 'run' : 'walk', moved); }
   if (stepSound.d > (player.run ? 0.9 : 0.75) && player.moving) { stepSound.d = 0; sfx(WATER(map.at(player.tx, player.ty)) ? 'splash' : 'step', { soft: map.inland || CAVE }); }
   player.place();
   // leaving the area: step onto an exit tile, or keep walking off the edge where a road leaves
@@ -999,7 +1007,7 @@ function updateTrail(g, t, dt) {
 function updateQuest(t, dt = 1 / 60) {
   let g = null; try { g = storyGoal(); } catch (e) { console.error(e); }
   try { updateTrail(g, t, dt); } catch (e) { console.error(e); trailDots.count = 0; }
-  const busyUI = INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen() || qlog.isOpen();
+  const busyUI = INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen() || qlog.isOpen() || stats.isOpen();
   questEl.classList.toggle('hide', busyUI || TITLE || ENDING);
   beacon.visible = !!g;
   if (!g) {
@@ -1055,6 +1063,7 @@ function loop() {
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
   updatePlayer(dt);
+  if (!TITLE && !INTRO) stats.tick(dt);
   player.update(dt, t);
   combat.update(dt, t);
   cine.update(dt, t);
@@ -1133,7 +1142,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__intro = () => intro; window.__boss = boss; window.__saved = saved; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__stats = stats; window.__intro = () => intro; window.__boss = boss; window.__saved = saved; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),

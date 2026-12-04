@@ -90,17 +90,17 @@ export function createEconomy(ctx) {
         if (slot === 'resell') { // half price back for gear you no longer use, and spare food
           const L = [];
           for (const k of bag.gear.owned) { const [sl, id] = k.split(':'); const it = GEAR[sl]?.[id]; if (!it || !it.price || bag.gear[sl] === id) continue; const p = Math.floor(it.price / 2);
-            L.push({ label: it.name, right: `${p} 엽전`, detail: `산 값의 절반에 되판다 · ${it.desc}`, on: () => { bag.gear.owned.splice(bag.gear.owned.indexOf(k), 1); bag.don += p; ctx.hud(); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
+            L.push({ label: it.name, right: `${p} 엽전`, detail: `산 값의 절반에 되판다 · ${it.desc}`, on: () => { bag.gear.owned.splice(bag.gear.owned.indexOf(k), 1); bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
           for (const [id, it] of Object.entries(GEAR.food)) if ((bag.food[id] ?? 0) > 0 && it.price) { const p = Math.max(1, Math.floor(it.price / 2));
-            L.push({ label: `${it.name} <em>${bag.food[id]}개</em>`, right: `${p} 엽전`, detail: '음식은 절반 값에 되판다', on: () => { bag.food[id]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
+            L.push({ label: `${it.name} <em>${bag.food[id]}개</em>`, right: `${p} 엽전`, detail: '음식은 절반 값에 되판다', on: () => { bag.food[id]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
           return L.length ? L : [{ label: '되팔 물건이 없다', dim: true, detail: '쓰지 않는 무기·갑옷과 남는 음식을 절반 값에 되판다 (지금 쓰는 것은 못 판다)' }];
         }
-        if (slot === 'sell') { const L = FISH.filter(([n]) => bag.fish[n] > 0).map(([n, p]) => ({ label: `${n} <em>${bag.fish[n]}마리</em>`, right: `${p} 엽전`, on: () => { bag.fish[n]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.toast(`${josa(n, '을를')} 팔았다.`, `+${p} 엽전`); } })); return L.length ? L : [{ label: '팔 물고기가 없다', dim: true, detail: '물가를 보고 E를 누르면 낚시를 한다' }]; }
+        if (slot === 'sell') { const L = FISH.filter(([n]) => bag.fish[n] > 0).map(([n, p]) => ({ label: `${n} <em>${bag.fish[n]}마리</em>`, right: `${p} 엽전`, on: () => { bag.fish[n]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(n, '을를')} 팔았다.`, `+${p} 엽전`); } })); return L.length ? L : [{ label: '팔 물고기가 없다', dim: true, detail: '물가를 보고 E를 누르면 낚시를 한다' }]; }
         return Object.entries(GEAR[slot]).filter(([, it]) => it.price > 0 || slot !== 'food').map(([id, it]) => {
-          if (slot === 'food') return { label: `${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: it.desc, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } };
+          if (slot === 'food') return { label: `${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: it.desc, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; ctx.stats?.inc('bought'); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } };
           const have = owned(slot, id), worn = bag.gear[slot] === id;
           return { label: it.name, right: worn ? '착용 중' : have ? '보유 · E 착용' : `${it.price} 엽전`, detail: it.desc, on: () => {
-            if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); sfx('get'); }
+            if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); ctx.stats?.inc('bought'); sfx('get'); }
             bag.gear[slot] = id; ctx.onGear(); ctx.toast(`${josa(it.name, '을를')} ${slot === 'weapon' ? '손에 쥐었다' : '입었다'}.`, it.desc);
           } };
         });
@@ -120,13 +120,13 @@ export function createEconomy(ctx) {
     openPanel({ title: '보따리 · 먹기', rows: eatRows });
   }
   function eatFish(n, h) {
-    bag.fish[n]--; const c = ctx.combat.st; c.hp = Math.min(c.hpMax, c.hp + h); ctx.combat.redraw(); sfx('pick');
+    bag.fish[n]--; ctx.stats?.add('food', `${n} 구이`); const c = ctx.combat.st; c.hp = Math.min(c.hpMax, c.hp + h); ctx.combat.redraw(); sfx('pick');
     ctx.toast(`${n} 구이를 먹었다. 고소하다!`, `체력 ${h / 2}칸 회복`);
     if (!eatRows().length) closePanel();
   }
   function eat(id) {
     const it = GEAR.food[id]; if (!(bag.food[id] > 0)) return;
-    bag.food[id]--; const c = ctx.combat.st;
+    bag.food[id]--; ctx.stats?.add('food', it.name); const c = ctx.combat.st;
     if (it.maxUp) { buffs.maxUp++; c.hpMax += 2; }
     if (it.heal) c.hp = Math.min(c.hpMax, c.hp + it.heal);
     if (it.breath) c.breath = c.breathMax;
@@ -151,10 +151,10 @@ export function createEconomy(ctx) {
   function reel() { // E while fishing
     if (fish.window > 0) {
       const prot = PROTECTED.find(([, w]) => Math.random() * 100 < w);
-      if (prot) { sfx('chime'); ctx.onFish?.(prot[0]); ctx.toast(`${josa(prot[0], '이가')} 걸렸다… 멸종위기종이다.`, '조심스럽게 바다로 놓아주었다'); stopFish(); return; }
+      if (prot) { sfx('chime'); ctx.onFish?.(prot[0]); ctx.stats?.add('fish', `${prot[0]} (놓아줌)`); ctx.toast(`${josa(prot[0], '이가')} 걸렸다… 멸종위기종이다.`, '조심스럽게 바다로 놓아주었다'); stopFish(); return; }
       const tot = FISH.reduce((a, f) => a + f[2], 0); let r = Math.random() * tot, pick = FISH[0];
       for (const f of FISH) { r -= f[2]; if (r <= 0) { pick = f; break; } }
-      bag.fish[pick[0]] = (bag.fish[pick[0]] ?? 0) + 1; ctx.onFish?.(pick[0]); sfx(pick[1] >= 20 ? 'get' : 'pick');
+      bag.fish[pick[0]] = (bag.fish[pick[0]] ?? 0) + 1; ctx.onFish?.(pick[0]); ctx.stats?.add('fish', pick[0]); sfx(pick[1] >= 20 ? 'get' : 'pick');
       ctx.toast(`${josa(pick[0], '을를')} 낚았다!`, `장터에서 ${pick[1]} 엽전에 팔거나 F로 구워 먹는다`);
     } else ctx.toast(fish.bite > fish.t ? '너무 일찍 당겼다.' : '놓쳤다…', '');
     stopFish();
@@ -192,11 +192,11 @@ export function createEconomy(ctx) {
     let bet = fit(1), card = 1 + Math.floor(Math.random() * 10), msg = '';
     const play = (high) => {
       if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
-      bag.don -= BETS[bet]; ctx.hud();
+      bag.don -= BETS[bet]; ctx.hud(); ctx.stats?.bet(BETS[bet]);
       const next = 1 + Math.floor(Math.random() * 10);
       const win = next !== card && (high ? next > card : next < card);
       const pick = high ? '높다' : '낮다';
-      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); sfx('pick'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  땄다! +${w}`; }
+      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx('pick'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  땄다! +${w}`; }
       else { sfx('hurt'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  ${next === card ? '같은 패, 판이 먹었다' : '잃었다'}`; }
       card = next; bet = fit(bet);
     };
@@ -212,9 +212,9 @@ export function createEconomy(ctx) {
     let bet = fit(1), msg = '';
     const play = (odd) => {
       if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
-      bag.don -= BETS[bet]; ctx.hud();
+      bag.don -= BETS[bet]; ctx.hud(); ctx.stats?.bet(BETS[bet]);
       const n = 1 + Math.floor(Math.random() * 12), win = (n % 2 === 1) === odd;
-      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); sfx('pick'); msg = `「${odd ? '홀' : '짝'}」에 ${BETS[bet]} · 손을 펴니 엽전 ${n}닢!  땄다 +${w}`; }
+      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx('pick'); msg = `「${odd ? '홀' : '짝'}」에 ${BETS[bet]} · 손을 펴니 엽전 ${n}닢!  땄다 +${w}`; }
       else { sfx('hurt'); msg = `「${odd ? '홀' : '짝'}」에 ${BETS[bet]} · 손을 펴니 엽전 ${n}닢… 잃었다`; }
       bet = fit(bet);
     };
@@ -230,11 +230,11 @@ export function createEconomy(ctx) {
     let bet = fit(1), msg = '';
     const throwYut = (pickI) => {
       if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
-      bag.don -= BETS[bet]; ctx.hud();
+      bag.don -= BETS[bet]; ctx.hud(); ctx.stats?.bet(BETS[bet]);
       let flat = 0; for (let i = 0; i < 4; i++) if (Math.random() < 0.6) flat++;
       const res = flat === 0 ? 4 : flat - 1; // 0 flat = 모, 1 = 도, 2 = 개, 3 = 걸, 4 = 윷
       const sticks = '▮'.repeat(flat) + '▯'.repeat(4 - flat);
-      if (res === pickI) { const w = Math.round(BETS[bet] * YUT[pickI][1]); bag.don += w; ctx.hud(); sfx(pickI >= 3 ? 'get' : 'pick'); msg = `「${YUT[pickI][0]}」에 ${BETS[bet]} · ${sticks} ${YUT[res][0]}! 땄다 +${w}`; }
+      if (res === pickI) { const w = Math.round(BETS[bet] * YUT[pickI][1]); bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx(pickI >= 3 ? 'get' : 'pick'); msg = `「${YUT[pickI][0]}」에 ${BETS[bet]} · ${sticks} ${YUT[res][0]}! 땄다 +${w}`; }
       else { sfx('blip'); msg = `「${YUT[pickI][0]}」에 ${BETS[bet]} · ${sticks} ${YUT[res][0]}… 잃었다`; }
       bet = fit(bet);
     };
@@ -263,7 +263,7 @@ export function createEconomy(ctx) {
           if (!pay(DRAW_PRICE)) return;
           let r = Math.random() * 100, pick = HORSES[0];
           for (const h of HORSES) { r -= h.w; if (r <= 0) { pick = h; break; } }
-          bag.stable[pick.id] = (bag.stable[pick.id] ?? 0) + 1;
+          bag.stable[pick.id] = (bag.stable[pick.id] ?? 0) + 1; ctx.stats?.inc('draws'); if (pick.id === 'white') ctx.stats?.inc('whites');
           const better = !bag.horse || pick.speed > (HORSES.find((h) => h.id === bag.horse)?.speed ?? 0);
           if (better) { bag.horse = pick.id; if (myHorse) { world.horses.splice(world.horses.indexOf(myHorse), 1); scene.remove(myHorse.mesh); myHorse = null; } }
           sfx(pick.id === 'white' ? 'get' : 'pick');
@@ -272,7 +272,7 @@ export function createEconomy(ctx) {
         } }];
         if (view === 1) { const L = ownedHorses(); return L.length ? L.map((h) => ({ label: `${h.name} <em>${bag.stable[h.id]}필</em>`, right: bag.horse === h.id ? '타는 말' : 'E 타기', detail: `${h.desc} · 빠르기 ${h.speed}`, on: () => { bag.horse = h.id; if (myHorse) { world.horses.splice(world.horses.indexOf(myHorse), 1); scene.remove(myHorse.mesh); myHorse = null; } sfx('pick'); ctx.toast(`${josa(h.name, '을를')} 타기로 했다.`, 'H로 부른다'); } })) : [{ label: '아직 말이 없다', dim: true, detail: '말 뽑기에서 한 필 뽑아 보자' }]; }
         const L = ownedHorses().filter((h) => bag.stable[h.id] > (bag.horse === h.id ? 1 : 0));
-        return L.length ? L.map((h) => ({ label: `${h.name} <em>${bag.stable[h.id]}필</em>`, right: `${HORSE_PRICE[h.id]} 엽전`, detail: '타는 말 한 필은 남겨 둔다 · 남는 말을 목자에게 판다', on: () => { bag.stable[h.id]--; bag.don += HORSE_PRICE[h.id]; ctx.hud(); sfx('pick'); ctx.toast(`${josa(h.name, '을를')} 팔았다.`, `+${HORSE_PRICE[h.id]} 엽전`); } })) : [{ label: '팔 말이 없다', dim: true, detail: '타는 말 한 필은 팔 수 없다 · 같은 말을 여러 번 뽑으면 남는 말을 팔 수 있다' }];
+        return L.length ? L.map((h) => ({ label: `${h.name} <em>${bag.stable[h.id]}필</em>`, right: `${HORSE_PRICE[h.id]} 엽전`, detail: '타는 말 한 필은 남겨 둔다 · 남는 말을 목자에게 판다', on: () => { bag.stable[h.id]--; bag.don += HORSE_PRICE[h.id]; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(h.name, '을를')} 팔았다.`, `+${HORSE_PRICE[h.id]} 엽전`); } })) : [{ label: '팔 말이 없다', dim: true, detail: '타는 말 한 필은 팔 수 없다 · 같은 말을 여러 번 뽑으면 남는 말을 팔 수 있다' }];
       },
     });
   }

@@ -6,7 +6,7 @@ export const ACTIONS = [
   { id: 'left', name: '왼쪽', def: 'ArrowLeft' }, { id: 'right', name: '오른쪽', def: 'ArrowRight' },
   { id: 'run', name: '달리기', def: 'ShiftLeft' }, { id: 'act', name: '말 걸기 · 줍기', def: 'KeyE' },
   { id: 'attack', name: '빗창', def: 'KeyX' }, { id: 'skill', name: '신당의 힘', def: 'KeyC' },
-  { id: 'cycle', name: '힘 바꾸기', def: 'KeyQ' }, { id: 'closet', name: '옷장', def: 'KeyV' }, { id: 'dex', name: '도감', def: 'KeyB' }, { id: 'quest', name: '퀘스트', def: 'KeyJ' },
+  { id: 'cycle', name: '힘 바꾸기', def: 'KeyQ' }, { id: 'closet', name: '옷장', def: 'KeyV' }, { id: 'dex', name: '도감', def: 'KeyB' }, { id: 'quest', name: '퀘스트', def: 'KeyJ' }, { id: 'stats', name: '통계', def: 'KeyK' },
   { id: 'map', name: '지도', def: 'KeyM' }, { id: 'mute', name: '소리 끄기', def: 'KeyN' },
 ];
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Space: '스페이스', Enter: 'Enter', Tab: 'Tab', Backspace: '←Back' };
@@ -60,7 +60,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
   }
   function helpText() {
     const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
-    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.dex} 도감 · ${k.quest} 퀘스트 · ${k.map} 지도 · F 먹기 · H 말 부르기 · ${k.mute} 소리 · Esc 설정`;
+    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.dex} 도감 · ${k.quest} 퀘스트 · ${k.stats} 통계 · ${k.map} 지도 · F 먹기 · H 말 부르기 · ${k.mute} 소리 · Esc 설정`;
   }
   const keyLabel = (id) => label(key(ACTIONS.find((a) => a.id === id)));
   return { open, close, isOpen, handle, remap, helpText, keyLabel };

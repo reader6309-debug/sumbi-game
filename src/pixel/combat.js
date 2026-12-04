@@ -250,7 +250,7 @@ export function createCombat(ctx) {
   function attack() {
     if (st.dead || glide || swing > 0.08 || ctx.busy()) return;
     if (G().bow) { shoot(); return; }
-    sfx('swing');
+    sfx('swing'); ctx.onSwing?.();
     combo = comboT > 0 ? (combo + 1) % 3 : 0; comboT = 0.55; swing = 0.22; swingDir = combo === 1 ? -1 : 1;
     const f = facing(), p = ppos(), hit = p.clone().addScaledVector(f, 0.95);
     const s = new THREE.Mesh(slashGeo, slashMat.clone());
@@ -292,7 +292,7 @@ export function createCombat(ctx) {
   let glide = null, kite = null, dive = 0;
   function useBreath(n) {
     if (st.breath < n) { ctx.toast('숨이 부족하다.', '잠시 숨을 고르자.'); return false; }
-    st.breath -= n; st.breathWait = 0.9; return true;
+    st.breath -= n; st.breathWait = 0.9; ctx.onSkill?.(st.skills[st.sel]); return true;
   }
   function useSkill() {
     if (st.dead || glide || ctx.busy()) return;
@@ -387,7 +387,7 @@ export function createCombat(ctx) {
     hitsTaken++;
     if (g.thirdBlock && hitsTaken % 3 === 0) { st.inv = 0.8; sfx('block'); ctx.toast('전복 껍데기가 막아 냈다!', ''); return; }
     if (ctx.useShield?.()) { st.inv = 0.9; sfx('block'); ctx.shake(0.12); return; }
-    st.hp = Math.max(0, st.hp - scaled(n, (MODS().def ?? 1) * (1 + (g.def ?? 0)))); st.inv = 1.2 + (g.iframe ?? 0); drawHp(); sfx('hurt');
+    const hp0 = st.hp; st.hp = Math.max(0, st.hp - scaled(n, (MODS().def ?? 1) * (1 + (g.def ?? 0)))); st.inv = 1.2 + (g.iframe ?? 0); drawHp(); sfx('hurt'); ctx.onHurt?.(hp0 - st.hp);
     ctx.shake(0.25); ctx.flash();
     if (st.hp > 0 && st.hp <= 2 && g.gyulHeal && !gyulUsed) { gyulUsed = true; st.hp = Math.min(st.hpMax, st.hp + 2); drawHp(); sfx('pick'); ctx.toast('귤을 까 먹었다. 새콤달콤하다!', '체력 한 칸 회복'); }
     if (st.hp <= 0 && g.revive && !revived) { revived = true; st.hp = Math.max(2, Math.round(st.hpMax / 2)); st.inv = 2; drawHp(); sfx('get'); ctx.toast('설문대할망의 실이 몸을 붙잡아 일으켰다!', '이 지역에서는 한 번뿐이다'); return; }

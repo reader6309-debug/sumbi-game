@@ -96,7 +96,7 @@ export function createDex(ctx) {
     else if (code === 'Escape' || code === 'KeyB') { close(); return; }
     draw();
   }
-  return { seen, found, open, close, isOpen, key };
+  return { seen, found, open, close, isOpen, key, pct: total };
 }
 
 // ---------------------------------------------------------------- pictures
