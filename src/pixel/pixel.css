@@ -305,3 +305,5 @@ body.titling #weather, body.cinema #weather { display: none; }
 @keyframes qpulse { 50% { box-shadow: 0 0 0 5px rgba(224,112,24,.25); } }
 #quest.pop { animation: qpop .6s cubic-bezier(.2,1.4,.4,1); } @keyframes qpop { from { transform: scale(.85); opacity: 0; } }
 body.titling #quest, body.cinema #quest { display: none; }
+/* the letterbox must never swallow the dialogue: lift the box above the bottom bar */
+body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16; transition: bottom .5s; }

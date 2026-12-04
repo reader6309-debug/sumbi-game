@@ -27,8 +27,7 @@ export function playEnding(ctx) {
   const credits = document.createElement('div'); credits.id = 'credits'; document.body.appendChild(credits);
   credits.innerHTML = `<div class="roll">
     <h1>숨비</h1><p class="sub">바다에 남은 숨</p>
-    <h3>기획 · 감독</h3><p>by HJ</p>
-    <h3>함께 만든 이</h3><p>Claude</p>
+    <h3>만든 이</h3><p>by HJ</p>
     <h3>음악</h3><p>Tanner Helland — free-music (CC BY)</p>
     <h3>글꼴</h3><p>Galmuri — Minseo Lee (OFL)</p>
     <h3>고마운 분들</h3><p>제주의 해녀 삼춘들<br>섬의 일만 팔천 신<br>그리고 ${world}의 ${hero.name}</p>
