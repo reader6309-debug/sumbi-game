@@ -207,7 +207,7 @@ export function buildWorld(scene, map, sky) {
   if (map.inland) out.material.color.set(0x7a8a4a);
   if (map.cave) out.material.color.set(0x050407);
   let hillMesh = null;
-  if (map.surface) {
+  if (map.surface && map.trailPts) {
     // the oreum: a smooth slope wearing the same pixel-art ground texture (no stair-steps)
     const x0 = 25, x1 = 47, z0 = 9, z1 = 31, step = 1 / 8, nx = (x1 - x0) / step, nz = (z1 - z0) / step;
     const hg = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz); hg.rotateX(-Math.PI / 2);
@@ -252,6 +252,7 @@ export function buildWorld(scene, map, sky) {
   const camG = [1, 2, 3].map((k) => geo(VM.camellia(k), S));
   const pineG = [11, 12, 13].map((k) => geo(VM.pine(k), S));
   const rockG = [21, 22, 23].map((k) => geo(VM.rock(k, 5), E));
+  let pillarG = null;
   const jarBig = geo(VM.jar(1, true), S), jarSmall = geo(VM.jar(2, false), S);
   const paperMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: 0xffb060, emissiveIntensity: 0 });
   const inst = {}; // geometry -> list of matrices
@@ -294,6 +295,10 @@ export function buildWorld(scene, map, sky) {
       case 'pine': put(pineG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, 0.9 + (ci % 3) * 0.1); block(o.x, o.y); break;
       case 'camellia': put(camG[ci++ % 3], o.x, o.y, (ci % 4) * Math.PI / 2, o.big ? 1.15 : 0.8); block(o.x, o.y); break;
       case 'rock': put(rockG[ci++ % 3], o.x, o.y, ci); block(o.x, o.y); break;
+      case 'pillar': { // 오백장군: a tall weathered basalt column, slightly leaning
+        const pg = (pillarG ??= [0, 1, 2].map((k) => { const V = new Vox(); const h = 22 + k * 5; for (let y = 0; y < h; y++) { const r = 3.6 - y / h * 1.2 + Math.sin(y * 0.7 + k) * 0.5; for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) if (x * x + z * z <= r * r) V.set(x + Math.round(y * 0.06 * (k - 1)), y, z, ((x * 3 + y + z * 5 + k) % 7 === 0) ? 0x6a7a5a : ((y + x) % 4 === 0 ? 0x3e4048 : 0x55585f)); } V.ball(0, h, 0, 2.6, 1.6, 2.6, 0x4a4c54); return geo(V, E); }));
+        put(pg[ci++ % 3], o.x, o.y, ci * 1.3, 0.95 + (o.s ?? 0.5) * 0.3); block(o.x, o.y); break;
+      }
       case 'bench': put(rockG[ci++ % 3], o.x, o.y, ci, 0.7); block(o.x, o.y); break;
       case 'jars': {
         [[0, 0, jarBig], [-0.5, 0.2, jarSmall], [0.45, 0.25, jarSmall], [0.05, 0.5, jarSmall]].forEach(([dx, dz, g]) => put(g, o.x + dx, o.y + dz));
@@ -316,7 +321,7 @@ export function buildWorld(scene, map, sky) {
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'tuft': tuftSpots.push(o); break;
       case 'eoksae': { const eg = (eoksaeG ??= [1, 2, 3, 4].map((k) => geo(VM.eoksae(k), S))); put(eg[ci++ % 4], o.x, o.y, ci, 1.15 + (ci % 5) * 0.08, o.onHill && map.surface ? map.surface(o.x, o.y) : 0, windMat); break; }
-      case 'cairn': { m = voxMesh(VM.cairn(), E, [0, 0, 0]); m.userData.y = map.surface(o.x, o.y); break; }
+      case 'cairn': { m = voxMesh(VM.cairn(), E, [0, 0, 0]); m.userData.y = map.surface ? map.surface(o.x, o.y) : 0; break; }
       case 'sintree': { m = voxMesh(VM.sintree(), S, [0, 0, 0]); block(o.x, o.y); block(o.x - 1, o.y); break; }
       case 'altar': { m = voxMesh(VM.altar(), S, [0, 0, 0]); block(o.x, o.y); break; }
       case 'horse': {

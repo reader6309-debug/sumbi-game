@@ -129,6 +129,7 @@ export function createShrines(ctx) {
     const s = stones.find((q) => q.x === x && q.y === y);
     if (!s) return false;
     if (done[s.site.id]) return 'blocked';
+    if (s.site.targets?.some(([tx, ty]) => tx === x && ty === y)) return 'blocked'; // settled in a hollow: stays put (E at the altar resets)
     const nx = x + dx, ny = y + dy;
     const free = !ctx.blockedFor(nx, ny) && !stones.some((q) => q.x === nx && q.y === ny) && !(s.site.altar[0] === nx && s.site.altar[1] === ny);
     if (!free || s.k < 1) return 'blocked';

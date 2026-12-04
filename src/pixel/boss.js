@@ -39,6 +39,7 @@ export function createBoss(ctx) {
   const Z = map.zones.boss;
   const done = !!ctx.saved.bossDone;
   const N = 16, SP = 0.62;
+  const ARMORED = [3, 6, 9, 12], AHP = 4, MASK = 5; // the first dungeon's guardian: a fair fight
   const g = new THREE.Group(); scene.add(g);
   const mat = voxMat.clone(); mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0;
   const segs = [];
@@ -48,7 +49,7 @@ export function createBoss(ctx) {
     m.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = true; } });
     g.add(m);
     const s = { m, r: i === 0 ? 0.6 : r * E, armor: null, ahp: 0 };
-    if (!done && [3, 6, 9, 12].includes(i)) { const a = voxMesh(armorVox(r), E, [0, 0, 0]); a.castShadow = true; m.add(a); s.armor = a; s.ahp = 3; }
+    if (!done && ARMORED.includes(i)) { const a = voxMesh(armorVox(r), E, [0, 0, 0]); a.castShadow = true; m.add(a); s.armor = a; s.ahp = AHP; }
     segs.push(s);
   }
   const head = segs[0];
@@ -63,13 +64,13 @@ export function createBoss(ctx) {
   const trail = [];
   const hp = new THREE.Vector2(Z.x + 5, Z.y), hv = new THREE.Vector2(-1, 0);
   for (let i = 0; i < 400; i++) trail.push(new THREE.Vector2(hp.x + i * 0.05, hp.y));
-  const st = { phase: done ? 'free' : 'sleep', mt: 0, ang: 0, aim: new THREE.Vector2(), headY: 0, maskHp: 3, flash: 0, stunned: 0, summoned: false };
+  const st = { phase: done ? 'free' : 'sleep', mt: 0, ang: 0, aim: new THREE.Vector2(), headY: 0, maskHp: MASK, flash: 0, stunned: 0, summoned: false };
 
   // UI: boss bar
   const bar = document.createElement('div'); bar.id = 'bossbar'; bar.className = 'hide';
   bar.innerHTML = '<b>김녕굴 큰 뱀</b><small>검은 숨에 홀린 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(bar);
   const armorLeft = () => segs.reduce((a, s) => a + Math.max(0, s.ahp), 0) + (mask ? st.maskHp : 0);
-  const armorMax = 4 * 3 + 3;
+  const armorMax = ARMORED.length * AHP + MASK;
   const drawBar = () => { bar.querySelector('i').style.width = `${(armorLeft() / armorMax) * 100}%`; };
 
   function inArena(x, y) { return ((x - Z.x) / (Z.rx - 1.2)) ** 2 + ((y - Z.y) / (Z.ry - 1.0)) ** 2 < 1; }
@@ -144,31 +145,32 @@ export function createBoss(ctx) {
       st.ang += dt * 0.15; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * 2.4, Z.y + Math.sin(st.ang) * 1.6); speed = 0.6;
       if (inArena(P.x, P.y) && Math.hypot(P.x - Z.x, P.y - Z.y) < Z.rx - 1.5) startFight();
     } else if (st.phase === 'circle') {
-      st.ang += dt * 0.55; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * (Z.rx - 2.6), Z.y + Math.sin(st.ang) * (Z.ry - 1.8)); speed = 3.4;
-      if (st.mt > 3.2 && hp.distanceTo(P) < 8) { st.phase = 'rear'; st.mt = 0; }
-      if (!st.summoned && armorLeft() <= 8) { st.summoned = true; ctx.summon(); }
+      const rage = (1 - armorLeft() / armorMax) * 0.4; // a little quicker as the armor falls
+      st.ang += dt * (0.6 + rage * 0.5); target = new THREE.Vector2(Z.x + Math.cos(st.ang) * (Z.rx - 2.6), Z.y + Math.sin(st.ang) * (Z.ry - 1.8)); speed = 3.6 + rage * 2;
+      if (st.mt > 2.4 - rage && hp.distanceTo(P) < 9) { st.phase = 'rear'; st.mt = 0; }
     } else if (st.phase === 'rear') {
       st.aim.copy(P).sub(hp).normalize(); hv.lerp(st.aim, Math.min(1, dt * 6));
       st.headY = Math.min(1.1, st.headY + dt * 2.5); speed = 0;
-      if (st.mt > 1.05) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
+      if (st.mt > 0.95) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'lunge') {
-      hv.copy(st.aim); speed = 13; st.headY = Math.max(0.15, st.headY - dt * 4);
-      if (hp.distanceTo(P) < 0.8) ctx.hurt(2);
+      hv.copy(st.aim); speed = 15; st.headY = Math.max(0.15, st.headY - dt * 4);
+      if (hp.distanceTo(P) < 0.85) ctx.hurt(2);
       if (st.mt > 0.42 || !inArena(hp.x + hv.x * 0.6, hp.y + hv.y * 0.6)) { st.phase = 'recoil'; st.mt = 0; ctx.shake(0.25); }
     } else if (st.phase === 'recoil') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
-      if (st.mt > 0.9) { st.phase = 'circle'; st.mt = 0; }
+      if (st.mt > 0.7) { st.phase = 'circle'; st.mt = 0; }
     } else if (st.phase === 'stunned') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
       head.m.rotation.z = Math.sin(t * 3) * 0.1;
-      if (st.mt > 9) { // it wakes and the armor grows back a little
-        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 되살아났다.');
+      if (st.mt > 8) { // it wakes and the armor grows back a little
+        st.phase = 'circle'; st.mt = 0; ctx.toast('검은 숨이 다시 엉겨 붙는다!', '갑옷이 조금 되살아났다 · 쓰러졌을 때 탈을 노리자');
         for (const s of segs) if (s.armor) { s.ahp = 1; s.armor.visible = true; } drawBar();
       }
     } else if (st.phase === 'free') {
       st.ang += dt * 0.25; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * 3.2, Z.y + Math.sin(st.ang) * 2.0); speed = 1.2;
       st.headY = 0.5 + Math.sin(t * 1.5) * 0.2;
     }
+    if (!st.summoned && st.phase === 'circle' && armorLeft() <= armorMax / 3) { st.summoned = true; ctx.summon(1); } // one helping hand of 잡귀, once
     if (target) { const want = target.clone().sub(hp).normalize(); hv.lerp(want, Math.min(1, dt * 3)).normalize(); }
     if (speed > 0) {
       hp.addScaledVector(hv, speed * dt);
@@ -176,7 +178,7 @@ export function createBoss(ctx) {
     }
     setBody();
     // telegraph
-    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 1.05) : 0;
+    lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 0.95) : 0;
     lane.position.set(hp.x, 0.04, hp.y); lane.rotation.y = Math.atan2(st.aim.x, st.aim.y) + Math.PI;
     // body contact
     if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(1); break; } }
@@ -184,6 +186,6 @@ export function createBoss(ctx) {
     if (st.phase !== 'free') for (const s of segs) if (s.armor && s.ahp > 0 && Math.random() < dt * 6) sparkle(s.m.position.clone().setY(0.9), 1, 'smoke');
     if (st.phase === 'free' && Math.random() < dt * 8) sparkle(segs[Math.floor(Math.random() * N)].m.position.clone().setY(0.8), 1, 'gold');
   }
-  function retreat() { st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
+  function retreat() { st.summoned = false; st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
   return { retreat, segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar };
 }
