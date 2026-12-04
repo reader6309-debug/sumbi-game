@@ -273,7 +273,7 @@ const combat = createCombat({
   onDeath: (revive) => {
     if (INTRO) { intro.end(); return; }
     cine.irisClose(() => {
-      const [sx, sy] = VILLAGE ? [25, 22] : CAVE ? [46, 29] : [26, 2]; // cave: wake by the ember in the column room
+      const [sx, sy] = VILLAGE ? [25, 22] : CAVE ? [46, 29] : NEWAREA ? map.spawnAt : [26, 2]; // cave: wake by the ember in the column room · new areas: back at the way in
       player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
       revive(); updateCamera(1); if (boss && boss.st.phase !== 'free' && boss.st.phase !== 'sleep') boss.retreat();
       setTimeout(() => { cine.irisOpen(1.4); toast('눈앞이 캄캄해졌다…', CAVE ? '불씨 곁에서 정신을 차렸다 · 큰 뱀의 부서진 갑옷은 그대로다' : '정신을 차려 보니 누군가 길목까지 옮겨 놓았다.'); }, 700);
@@ -309,7 +309,7 @@ if (!INTRO && !ENDING) setTimeout(() => dex.found('places', MAPNAME), 3200);
 let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
 function drawGrowth() {
-  growthEl.innerHTML = `<b>본향당의 가호</b><p>무엇을 키울까?</p><div class="opts">` +
+  growthEl.innerHTML = `<b>할망의 숨결 · 힘</b><p>숨결이 몸에 스민다. 무엇을 키울까?</p><div class="opts">` +
     [['체력 한 칸', '전복 껍데기가 하나 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
 }
 function openGrowth() { growthSel = 0; growthEl.classList.remove('hide'); drawGrowth(); }
@@ -460,7 +460,7 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
   });
 }
 // 퀘스트 목록 (J)
-const qlog = createQuestLog({ mapName: MAPNAME, toast, list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
+const qlog = createQuestLog({ mapName: MAPNAME, toast, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
 addEventListener('keydown', (ev) => {
   unlock();
   if (TITLE) return;
@@ -657,7 +657,7 @@ function canStand(x, y) {
   return true;
 }
 const vel = { x: 0, y: 0 };
-let pushT = 0, galeT = 0, galeWarned = false;
+let pushT = 0, galeT = 0, galeWarned = false, bumpT = 0, bumpHintAt = 0;
 function inputVec() {
   if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || mapui.isOpen()) return [0, 0];
   const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
@@ -709,6 +709,17 @@ function updatePlayer(dt) {
   } else pushT = 0;
   const moved = Math.hypot(player.fx - ox, player.fy - oy);
   player.moving = moved > 1e-4 ? 1 : 0;
+  // bumping into something you can't pass yet: say why, and what opens it
+  if (pressing && moved < 0.002) {
+    bumpT += dt;
+    if (bumpT > 0.35 && t > bumpHintAt) {
+      const ahead = map.at(fx, fy), have = (k) => combat.st.skills.includes(k);
+      let hint = null;
+      if (WATER(ahead) && !combat.canSwim(ahead)) hint = ahead === T.DEEP ? ['너무 깊은 바다다.', ''] : have('heom') ? null : ['헤엄칠 수 없다.', '자맥질이 있어야 물에 들어간다 · 용머리 해안의 큰 새를 물리치자'];
+      else if (ahead === T.CWALL && !map.cave) hint = have('yeon') ? ['갈라진 땅이다.', '방패연(C)을 골라(Q) 앞으로 날아 건너자'] : ['갈라진 땅이다. 건널 수 없다.', '방패연이 있어야 한다 · 섭지코지의 돌개바람을 물리치자'];
+      if (hint) { toast(hint[0], hint[1]); bumpHintAt = t + 5; }
+    }
+  } else bumpT = 0;
   if (player.moving) { player.anim += dt * (player.run ? 10 : 7); player.lastStep = t; }
   const ntx = Math.round(player.fx), nty = Math.round(player.fy);
   if (ntx !== player.tx || nty !== player.ty) {
@@ -922,6 +933,7 @@ function questGoal(q) {
 function storyGoal() {
   if (INTRO) return introGoal();
   if (ENDING || TITLE) return null;
+  if (boss && (boss.st.started || !['sleep', 'free'].includes(boss.st.phase)) && boss.st.phase !== 'free') return null; // in a boss fight: no trail, no beacon
   const main = mainQuest();
   if (main && !main.locked) return questGoal(main); // 초반: 무조건 안내
   const tq = bag.track && questList().find((q) => q.id === bag.track);
@@ -1153,7 +1165,12 @@ if (TITLE) {
   });
 } else if (!STILL && !INTRO && !ENDING) {
   cine.arrive(...AREA);
-  if (saved.arrived) { saved.arrived = false; setTimeout(() => toast('사흘 뒤, 육지에서 온 돛배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200); }
+  if (saved.arrived) {
+    saved.arrived = false;
+    setTimeout(() => toast('사흘 뒤, 육지에서 온 돛배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200);
+    setTimeout(() => toast('어디로 갈지 모르겠다면', '오른쪽 「다음 할 일」 카드 · 바닥의 빛 발자국 · 미니맵 화살표를 따라가자'), 10500);
+    setTimeout(() => toast('네 신당의 힘을 모으는 것이 첫 목표다', '불씨 · 자맥질 · 돌담 · 방패연 · J로 퀘스트 목록 · Esc로 조작 설정'), 17000);
+  }
 }
 loop();
 sessionStorage.removeItem('sumbi');

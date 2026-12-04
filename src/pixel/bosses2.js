@@ -159,21 +159,24 @@ function giantVox() {
   const stone = (x, y, z) => { const r = h3(x >> 1, y >> 1, z >> 1); return r < 0.2 ? 0x3e424a : r < 0.6 ? 0x5a5e68 : 0x6e7380; };
   v.box(-6, 10, -4, 6, 24, 4, stone);                  // torso
   v.box(-4, 25, -3, 4, 31, 3, stone);                   // head
-  v.box(-3, 28, 4, -2, 29, 4, 0xffb040); v.box(2, 28, 4, 3, 29, 4, 0xffb040); // eyes
+  v.box(-3, 27, 4, -1, 29, 4, 0xffb040); v.box(1, 27, 4, 3, 29, 4, 0xffb040); // eyes
+  for (let y = 11; y < 24; y++) { const x = Math.round(Math.sin(y * 0.7) * 3); v.set(x, y, 5, 0x9a4ad8); if (y % 3 === 0) v.set(x + 1, y, 5, 0x6a2e9a); } // black-breath veins across the chest
+  v.box(-7, 22, -3, -6, 26, 3, 0x2a2e36); v.box(6, 22, -3, 7, 26, 3, 0x2a2e36); // heavy shoulders
   for (const sx of [-1, 1]) { v.box(sx * 3 - 2, 0, -3, sx * 3 + 2, 9, 3, stone); }                   // legs
   for (let y = 12; y < 22; y++) v.set(0, y, -5, y % 3 === 0 ? 0xffd070 : 0xff8a30);                   // glowing crack on the back
   v.box(-1, 22, -5, 1, 22, -5, 0xffd070);
   return v;
 }
-function armVox() { const v = new Vox(); v.box(-2, -14, -2, 2, 0, 2, (x, y, z) => (h3(x, y, z) < 0.3 ? 0x3e424a : 0x5e626c)); v.box(-3, -19, -3, 3, -14, 3, 0x4a4e58); return v; }
+function armVox() { const v = new Vox(); v.box(-2, -14, -2, 2, 0, 2, (x, y, z) => (h3(x, y, z) < 0.3 ? 0x3e424a : 0x5e626c)); v.box(-3, -19, -3, 3, -14, 3, 0x4a4e58); v.box(-3, -19, 3, 3, -17, 3, 0x9a4ad8); return v; }
 export function createGiant(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
   const F = frame(ctx, { name: '오백장군 바위 거인', sub: '검은 숨에 깨어난 장군 바위', hp: 30, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(giantVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);
-  const arms = [-1, 1].map((s) => { const a = voxMesh(armVox(), E, [0, 0, 0]); a.position.set(s * 0.95, 2.9, 0); a.castShadow = true; g.add(a); return a; });
-  g.scale.setScalar(1.15);
+  const arms = [-1, 1].map((s) => { const a = voxMesh(armVox(), E, [0, 0, 0]); a.position.set(s * 1.05, 2.9, 0); a.castShadow = true; g.add(a); return a; });
+  g.scale.setScalar(1.5);
+  const veinLight = new THREE.PointLight(0x9a4ad8, 3, 6, 1.6); veinLight.position.set(0, 2.2, 0.8); g.add(veinLight);
   const pos = new THREE.Vector2(Z.x, Z.y + 1); let face = 0;
   function hit(x, z, dmg, src) {
     if (!st.started || st.phase === 'free' || st.phase === 'dying') return false;

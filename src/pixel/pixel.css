@@ -315,10 +315,10 @@ body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16
 #qlog > b { font-size: 19px; color: #7a3a10; letter-spacing: 1px; } #qlog .pct { margin-left: 10px; font: 12px 'Galmuri9'; color: #a07040; }
 #qlog .cols { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; margin-top: 10px; }
 #qlog ul { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow: auto; }
-#qlog li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
-#qlog li i { font-style: normal; text-align: center; color: #e07018; } #qlog li em { font: 11px 'Galmuri9'; font-style: normal; color: #a07a50; }
-#qlog li.on { background: #f4d9a8; box-shadow: inset 0 0 0 2px #e07018; }
-#qlog li.done { opacity: .45; } #qlog li.done span { text-decoration: line-through; } #qlog li.locked { color: #9a8a78; }
+#qlog ul li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; font-size: 14px; }
+#qlog ul li i { font-style: normal; text-align: center; color: #e07018; } #qlog ul li em { font: 11px 'Galmuri9'; font-style: normal; color: #a07a50; }
+#qlog ul li.on { background: #f4d9a8; box-shadow: inset 0 0 0 2px #e07018; }
+#qlog ul li.done { opacity: .45; } #qlog ul li.done span { text-decoration: line-through; } #qlog ul li.locked { color: #9a8a78; }
 #qlog .detail { background: #fff8ea; border-radius: 8px; padding: 10px 12px; border-left: 4px solid #e0a050; font: 12px/1.6 'Galmuri9'; max-height: 52vh; overflow: auto; }
 #qlog .detail h4 { margin: 0 0 4px; font: 700 15px 'Galmuri11'; color: #5a2a08; }
 #qlog .detail .where { color: #8a5a28; margin: 2px 0 6px; } #qlog .detail ol { margin: 4px 0 6px 18px; padding: 0; }
@@ -330,3 +330,6 @@ body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16
 
 .coinpop { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 20; font: 700 16px 'Galmuri11'; color: #ffd45a; text-shadow: 0 2px 0 #6a3a08, 0 0 8px rgba(255,200,80,.6); pointer-events: none; animation: coinup 1.3s ease-out forwards; }
 @keyframes coinup { from { opacity: 0; transform: translate(-50%, 10px); } 15% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -40px); } }
+
+#qlog .detail ol li { display: list-item; padding: 1px 0; }
+#qlog ul li.main span::before { content: '이야기'; margin-right: 6px; padding: 0 5px; border-radius: 4px; background: #e07018; color: #fff; font: 10px 'Galmuri9'; vertical-align: 2px; }

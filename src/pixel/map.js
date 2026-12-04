@@ -128,11 +128,13 @@ export function buildMap() {
 
   // the village road runs on east to 용머리 해안 (바다의 신당)
   for (const y of [21, 22]) for (let x = 50; x < W; x++) if (at(x, y) !== T.PATH && !walls.has(`${x},${y}`)) set(x, y, T.PATH);
+  for (let i = objects.length - 1; i >= 0; i--) { const o = objects[i]; if (o.x >= 50 && o.y >= 20.6 && o.y <= 23.4) objects.splice(i, 1); } // keep the road east clear (trees, signs)
   const M = { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down', label: '오름 들녘' },
     { tiles: [[55, 21], [55, 22]], to: 'cliff', spawn: [53, 21], dir: 'left', label: '용머리 해안' },
     { tiles: [[24, 3], [25, 3], [26, 3], [27, 3]], to: 'final', spawn: [28, 41], dir: 'up', label: '검은 숨의 섬', need: 'final' }] };
   const ps2 = shoreRow(6), bs2 = shoreRow(20);
   placeSigns(M, [
+    { x: 50, y: 19, title: '동쪽 길', lines: [['→ 용머리 해안 · 바다의 신당', ''], ['큰길을 따라 동쪽 끝으로 가면 바다 절벽이 나온다.', '']] },
     { x: 24, y: 24, title: '숨비마을', lines: [['어서 오세요, 숨비마을', ''], ['← 불턱 · 포구      ↑ 갯가      → 갈옷집 · 원담', ''], ['↓ 보리밭 · 오름 들녘', '']] },
     { x: 17, y: bs2 + 2, title: '불턱', lines: [['불턱 · 해녀들이 물질 전후로 불을 피워 몸을 녹이던 돌담 쉼터', ''], ['여기서 물질 기술도 배우고 마을 소식도 나눴어요.', '']] },
     { x: 5, y: ps2 + 2, title: '도대불', lines: [['도대불 · 밤바다에 나간 배가 돌아올 때 길을 밝혀 주던 옛 등대', ''], ['밤이 되면 불이 켜집니다.', '']] },

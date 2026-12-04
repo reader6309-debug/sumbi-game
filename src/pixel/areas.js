@@ -136,7 +136,7 @@ export function buildWindMap() {
   scatter(M, 'eoksae', T.GRASS, 0.3, 31, {}, (x, y) => y > 16 && y < 26 && x < 40);
   scatter(M, 'tuft', T.GRASS, 0.14, 32);
   M.exits.push({ tiles: [[0, 21], [0, 22]], to: 'yeongsil', spawn: [53, 34], dir: 'left', label: '영실' });
-  M.enemySpots = [[6, 20], [42, 14], [42, 28], [30, 12], [30, 29]];
+  M.enemySpots = [[16, 11], [42, 14], [42, 28], [30, 12], [30, 29]];
   M.spawnAt = [2, 21];
   placeSigns(M, [
     { x: 4, y: 18, title: '섭지코지', lines: [['섭지코지 · 바람의 신당', ''], ['바닷바람이 골짜기를 따라 거꾸로 분다.', '']] },
