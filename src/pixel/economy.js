@@ -330,6 +330,8 @@ export function createEconomy(ctx) {
   return {
     key, isOpen: () => !!panel, close: closePanel, market, eatMenu, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
     useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`돌하르방 부적이 막아 냈다!`, buffs.shield ? `남은 방패 ${buffs.shield}번` : '부적의 힘이 다했다'); return true; } return false; },
+    gearName: () => GEAR.weapon[bag.gear.weapon]?.name ?? '',
+    reward: (n) => { bag.don = (bag.don ?? 0) + n; ctx.hud(); ctx.coinToast?.(n); },
     holjjak, canFish, startFish, reel, stopFish: () => { if (fish.on) { stopFish(); ctx.toast('낚싯줄을 거뒀다.', ''); } }, fishing: () => fish.on, update, fx, buffs,
     fishSell: () => FISH.map(([name, price]) => ({ id: `fish:${name}`, name, price })),
   };

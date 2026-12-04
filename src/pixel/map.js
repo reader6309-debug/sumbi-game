@@ -10,7 +10,7 @@ export function shoreRow(x) { return Math.round(8 + Math.sin(x * 0.23) * 0.8 + M
 
 
 // 표지판: nudged onto the nearest free tile beside the given spot. lines = [[제주어/안내, 풀이], ...]
-function placeSigns(m, list) {
+export function placeSigns(m, list) {
   const taken = (x, y) => m.objects.some((o) => o.kind !== 'tuft' && o.kind !== 'eoksae' && Math.abs(o.x - x - 0.5) < 0.9 && Math.abs(o.y - y - 0.5) < 0.9);
   for (const sg of list) {
     let best = null;
@@ -126,7 +126,11 @@ export function buildMap() {
   // grass tufts and flowers scattered on open grass
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 13.1 + y * 7.7)) < 0.18) objects.push({ kind: 'tuft', x: x + 0.2 + Math.abs(r(x + y)) * 0.6, y: y + 0.3 + Math.abs(r(x * y + 1)) * 0.5 });
 
-  const M = { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down', label: '오름 들녘' }] };
+  // the village road runs on east to 용머리 해안 (바다의 신당)
+  for (const y of [21, 22]) for (let x = 50; x < W; x++) if (at(x, y) !== T.PATH && !walls.has(`${x},${y}`)) set(x, y, T.PATH);
+  const M = { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down', label: '오름 들녘' },
+    { tiles: [[55, 21], [55, 22]], to: 'cliff', spawn: [53, 21], dir: 'left', label: '용머리 해안' },
+    { tiles: [[24, 3], [25, 3], [26, 3], [27, 3]], to: 'final', spawn: [28, 41], dir: 'up', label: '검은 숨의 섬', need: 'final' }] };
   const ps2 = shoreRow(6), bs2 = shoreRow(20);
   placeSigns(M, [
     { x: 24, y: 24, title: '숨비마을', lines: [['어서 오세요, 숨비마을', ''], ['← 불턱 · 포구      ↑ 갯가      → 갈옷집 · 원담', ''], ['↓ 보리밭 · 오름 들녘', '']] },
@@ -188,7 +192,7 @@ export function buildOreumMap() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) heights[y * W + x] = oreumHeight(x, y);
 
   // lane from the village, branching west to the shrine and pasture, east to the oreum
-  rect(26, 0, 2, 30, T.PATH);
+  rect(26, 0, 2, H, T.PATH); // lane: village (north) → 영실 (south)
   rect(8, 12, 20, 2, T.PATH);
   rect(8, 12, 2, 10, T.PATH);
   // spiral trail up the oreum: heights rise gently along it
@@ -257,6 +261,7 @@ export function buildOreumMap() {
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' },
+      { y: H - 1, x0: 26, x1: 27, to: 'yeongsil', spawn: [26, 1], dir: 'down', label: '영실' },
       { tiles: [[48, 7], [49, 7]], to: 'cave', spawn: [7, 3], dir: 'down', label: '불의 신당' }] };
   placeSigns(M, [
     { x: 46, y: 9, title: '굴 입구 비석', lines: [['비석에 새긴 글: "거문오름 불길이 바다로 흘러간 길"', ''], ['오름에서 흘러나온 용암이 바다까지 흐르며 굴을 여럿 만들었다고 한다.', ''], ['땅 아래로 이어진 굴 입구. 불의 신당이 잠들어 있다고 한다.', '']] },

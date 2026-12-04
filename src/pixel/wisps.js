@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 
-export const WISP_COUNT = { village: 11, oreum: 14, cave: 8 };
+export const WISP_COUNT = { village: 8, oreum: 10, cave: 5, cliff: 3, yeongsil: 2, wind: 2 }; // + 할망 1 · 신당 4 · 오름 정상 1 · 보스 4 = 40
 export const WISP_TOTAL = Object.values(WISP_COUNT).reduce((a, b) => a + b, 0); // 33
 
 const START = { village: [20, 20], oreum: [26, 3], cave: [7, 5] };
@@ -17,7 +17,7 @@ export function createWisps(ctx) {
 
   // ---- choose spots once: BFS from a fixed start, prefer tucked-away tiles (many solid neighbours), spread apart
   if (n && !bag.wispPos[mapName]) {
-    const [sx, sy] = START[mapName] ?? [W >> 1, H >> 1];
+    const [sx, sy] = START[mapName] ?? map.spawnAt ?? [W >> 1, H >> 1];
     const seen = new Uint8Array(W * H), q = [[sx, sy]]; seen[sy * W + sx] = 1;
     const cand = [];
     for (let h = 0; h < q.length; h++) {

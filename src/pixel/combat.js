@@ -22,7 +22,7 @@ function icon(rows, pal) {
   rows.forEach((r, y) => [...r].forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
   return c.toDataURL();
 }
-const ICONS = {
+export const ICONS = {
   bulssi: icon([
     '................', '.......a........', '......aa........', '......aba.......', '.....abba..a....', '....abbba.aa....',
     '....abccbaba....', '...abcccbbba....', '...abcdccbba....', '..abccddcccba...', '..abcddddccba....', '..abcdddddcba....',

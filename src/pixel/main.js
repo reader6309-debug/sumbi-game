@@ -12,13 +12,15 @@ import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow } from './map.js';
 import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
-import { createCombat, FOE_LOOKS } from './combat.js';
+import { createCombat, FOE_LOOKS, ICONS as SKILL_ICONS } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
 import { createShrines, shrineSites } from './shrines.js';
 import { buildCaveMap, buildCaveWorld } from './cave.js';
 import { createBoss } from './boss.js';
+import { NEW_AREAS } from './areas.js';
+import { createBird, createGiant, createWhirl, createRoot } from './bosses2.js';
 import { createIntro, HALMANG } from './intro.js';
 import { sfx, unlock, toggleMute, ambience, music } from './audio.js';
 import { createSettings } from './settings.js';
@@ -39,8 +41,10 @@ const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
 const LOGIC = params.has('logic'); // test only: run the game logic at a fixed 60 Hz without drawing
 // quest routing between areas (defined early: the first frame runs before the rest of the module)
-const HOP = { village: { oreum: 'oreum', cave: 'oreum' }, oreum: { village: 'village', cave: 'cave' }, cave: { oreum: 'oreum', village: 'oreum' } };
-const AREA_KO = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴' };
+const LINKS = { village: ['oreum', 'cliff', 'final'], oreum: ['village', 'cave', 'yeongsil'], cave: ['oreum'], cliff: ['village'], yeongsil: ['oreum', 'wind'], wind: ['yeongsil'], final: ['village'] };
+const HOP = {}; // next area on the shortest way from → to
+for (const from of Object.keys(LINKS)) { HOP[from] = {}; const prev = { [from]: null }, q = [from]; while (q.length) { const a = q.shift(); for (const b of LINKS[a]) if (!(b in prev)) { prev[b] = a; q.push(b); } } for (const to of Object.keys(prev)) { if (to === from) continue; let c = to; while (prev[c] !== from) c = prev[c]; HOP[from][to] = c; } }
+const AREA_KO = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴', cliff: '용머리 해안', yeongsil: '영실', wind: '섭지코지', final: '검은 숨의 섬' };
 const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 
 // ---------------- renderer
@@ -77,15 +81,17 @@ const MAPNAME = params.get('map') ?? saved.map ?? 'village';
 const VILLAGE = MAPNAME === 'village';
 const CAVE = MAPNAME === 'cave';
 const INTRO = params.has('intro') || (!TEST && !TITLE && !!saved.newGame);
-const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : buildOreumMap();
+const NEWAREA = NEW_AREAS[MAPNAME];
+const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : NEWAREA ? NEWAREA.build() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
   map.objects = map.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1));
 }
 const world = buildWorld(scene, map, sky);
+if (!map.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.at(x, y) === T.CWALL) world.solids.add(`${x},${y}`); // 갈라진 땅
 const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
 // weather by region (Jeju in winter)
-const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE ? 'village' : 'oreum');
+const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE ? 'village' : NEWAREA ? MAPNAME : 'oreum');
 applySnow(voxMat); applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
 let lantern = null;
 if (CAVE) { // underground: no sun; the player carries a small warm lantern
@@ -239,6 +245,7 @@ const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 // ---------------- combat & 신당 능력
 function enemySpots() {
   if (VILLAGE) return null;
+  if (map.enemySpots) return map.enemySpots;
   if (CAVE) return [[27, 24], [32, 26], [38, 24], [11, 14], [17, 23]];
   const out = [];
   for (const [x0, y0] of [[16, 18], [21, 8], [13, 20], [44, 36], [49, 10], [22, 31], [36, 38]]) {
@@ -358,7 +365,68 @@ if (CAVE) {
     },
   });
 }
-const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+// ---------------- 새 던전의 보스들 (용머리 해안 · 영실 · 섭지코지 · 검은 숨의 섬)
+const BOSSDEF = {
+  cliff: { make: createBird, flag: 'birdDone', skill: 'heom', dex: 'bird', icon: 'heom', kicker: '바다의 신당을 정화했다 · 신당의 힘', title: '자맥질', desc: '이제 바다에 들어갈 수 있다 · 물속에서 C로 잠수 · 숨이 다하기 전에 나오자',
+    say: [['검은 깃털이 바람에 흩어지자, 큰 새는 하얀 바다새로 돌아왔다.', ''], ['"물질하던 할망덜이 바다에 숨을 남겼지. 이제 너도 그 숨을 쉴 수 있을 거다."', '물질하던 할머니들이 바다에 숨을 남겼지. 이제 너도 그 숨을 쉴 수 있을 거야.']] },
+  yeongsil: { make: createGiant, flag: 'giantDone', skill: 'dodam', dex: 'giant', icon: 'dodam', kicker: '돌의 신당을 정화했다 · 신당의 힘', title: '돌담 세우기', desc: 'C로 눈앞에 돌담을 세운다 · 길을 막고, 바람을 막는다 (셋까지)',
+    say: [['바위 거인이 무릎을 꿇더니, 다시 골짜기의 장군 바위로 돌아가 섰다.', ''], ['"설문대할망의 아들덜은 섬을 지키려 돌이 되었다. 돌 하나 쌓는 것도 지키는 일이여."', '설문대할망의 아들들은 섬을 지키려 돌이 되었단다. 돌 하나 쌓는 것도 지키는 일이란다.']] },
+  wind: { make: createWhirl, flag: 'windDone', skill: 'yeon', dex: 'whirl', icon: 'yeon', kicker: '바람의 신당을 정화했다 · 신당의 힘', title: '방패연', desc: 'C로 방패연을 타고 앞으로 세 칸까지 날아간다 · 갈라진 땅도 건넌다',
+    say: [['돌개바람이 잦아들자, 섭지코지에 다시 바닷바람이 순하게 불었다.', ''], ['"영등할망이 바람을 데리고 왔다 가는 철이여. 바람을 무서워 말고 타라."', '영등할망이 바람을 데리고 왔다 가는 철이란다. 바람을 무서워 말고 타거라.']] },
+  final: { make: createRoot, flag: 'finalDone', dex: 'root' },
+};
+const BD = BOSSDEF[MAPNAME];
+if (BD && map.zones.boss && !INTRO && !TITLE && !ENDING) {
+  const Z = map.zones.boss;
+  boss = BD.make({
+    scene, map, player, saved, zone: Z, done: !!saved[BD.flag],
+    spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+    title: (a, b) => cine.areaTitle(a, b, 3.6),
+    onStart: () => { dex.seen('foe', BD.dex); playMusic('boss', { fade: 0.6 }); },
+    onReset: () => playMusic(NEWAREA?.music ?? 'oreum', { fade: 3 }),
+    fakeOut: () => playMusic('fog', { fade: 1.5 }),
+    summon: (stage) => { const n = 2 + stage; const kinds = ['grunt', 'jar', 'brute']; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; combat.spawn(Z.x + Math.cos(a) * (Z.rx - 1.5), Z.y + Math.sin(a) * (Z.ry - 1.2), kinds[(i + stage) % 3]); } toast('검은 숨이 잡귀를 불러냈다!', ''); },
+    push: (vx, vy, dt) => { extPush.x += vx; extPush.y += vy; },
+    sheltered: (px, py, bx, by) => shelteredFrom(px, py, bx, by),
+    onDefeat: () => {
+      saved[BD.flag] = true; dex.found('foe', BD.dex); playMusic(NEWAREA?.music ?? 'oreum', { fade: 3 });
+      economy.reward?.(60);
+      if (MAPNAME === 'final') { finishGame(); return; }
+      setTimeout(() => say(AREA[0], BD.say, () => {
+        bag.sum = (bag.sum ?? 0) + 1; hud(); combat.learn(BD.skill); questKey = '';
+        cine.fanfare({ icon: SKILL_ICONS[BD.icon], kicker: BD.kicker, title: BD.title, desc: `${BD.desc} · 숨결 ${bag.sum} / 40` }, () => {
+          const left = MAIN_SKILLS.filter((k) => !combat.st.skills.includes(k)).length;
+          if (!left) setTimeout(() => cine.areaTitle('네 신당의 힘을 모두 얻었다', '이제 섬 어디든 자유롭게 · J 퀘스트 목록', 5), 600);
+        });
+      }), 900);
+    },
+  });
+}
+// the last boss falls: the ending plays back in the village
+function finishGame() {
+  setTimeout(() => say('검은 숨의 근원', [
+    ['검은 숨이 연기처럼 흩어지고, 그 자리에 작은 빛 한 줌이 남았다.', ''],
+    ['빛은 오래전 바다에서 돌아오지 못한 숨들이었다. 숨들은 바다 쪽으로 천천히 흘러갔다.', ''],
+  ], () => {
+    leaving = true;
+    const state = gatherState({ map: 'village', spawn: [50, 11], dir: 'down', ending: true, hours: 17.4, finalDone: true });
+    sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame({ ...state, ending: false, endingSeen: true }, true);
+    cine.irisClose(() => { location.href = location.pathname; }, 1.6);
+  }), 1200);
+}
+// wind pushing the player: the boss's suction, the gale gully. A 돌담 (or any solid) upwind shelters you.
+const extPush = { x: 0, y: 0 };
+// the lee of a wall: up to five tiles downwind of anything solid, one row either side
+function inLee(px, py) {
+  for (let x = Math.floor(px); x <= Math.floor(px + 5); x++) for (let y = Math.floor(py - 1); y <= Math.floor(py + 1); y++) if (world.solids.has(`${x},${y}`)) return true;
+  return false;
+}
+function shelteredFrom(px, py, sx, sy) { // is there something solid on the line from the source to you (within 3 tiles of you)?
+  const dx = sx - px, dy = sy - py, d = Math.hypot(dx, dy) || 1;
+  for (let k = 0.6; k <= Math.min(3, d); k += 0.4) { const x = Math.floor(px + (dx / d) * k), y = Math.floor(py + (dy / d) * k); if (world.solids.has(`${x},${y}`) || map.walls.has(`${x},${y}`)) return true; }
+  return false;
+}
+const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : NEWAREA ? NEWAREA.title : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 let wisps = null;
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } } });
 hud();
@@ -546,7 +614,7 @@ function stepActor(a, dt) {
 }
 let leaving = false;
 function gatherState(over = {}) {
-  return { map: MAPNAME, spawn: [player.tx, player.ty], dir: player.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, endingSeen: saved.endingSeen, sum1: sumTaken && VILLAGE ? true : saved.sum1, introDone: true, hero: HERO, world: WORLDNAME, ...combat.save(), ...over };
+  return { map: MAPNAME, spawn: [player.tx, player.ty], dir: player.dir, bag, talked, hours, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, birdDone: saved.birdDone, giantDone: saved.giantDone, windDone: saved.windDone, finalDone: saved.finalDone, endingSeen: saved.endingSeen, sum1: sumTaken && VILLAGE ? true : saved.sum1, introDone: true, hero: HERO, world: WORLDNAME, ...combat.save(), ...over };
 }
 function saveGame(state, quiet) {
   if (SLOT < 0 || TEST) return false;
@@ -589,7 +657,7 @@ function canStand(x, y) {
   return true;
 }
 const vel = { x: 0, y: 0 };
-let pushT = 0;
+let pushT = 0, galeT = 0, galeWarned = false;
 function inputVec() {
   if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || mapui.isOpen()) return [0, 0];
   const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
@@ -617,9 +685,18 @@ function updatePlayer(dt) {
   const k = 1 - Math.exp(-dt * (len ? 16 : 22)); // quick but soft start and stop
   vel.x += (ix * spd - vel.x) * k; vel.y += (iy * spd - vel.y) * k;
   if (Math.hypot(vel.x, vel.y) < 0.05) { vel.x = vel.y = 0; }
+  // 바람: the gale gully on 섭지코지 blows you back west unless something solid stands upwind
+  const GZ = map.zones?.gale;
+  if (GZ && player.fx + 0.5 >= GZ.x0 && player.fx + 0.5 <= GZ.x1 + 1 && player.fy + 0.5 >= GZ.y0 && player.fy + 0.5 <= GZ.y1 + 1) {
+    if (!inLee(player.fx + 0.5, player.fy + 0.5)) { extPush.x += 5.0 * GZ.dir; galeT += dt; if (galeT > 0.8 && !galeWarned) { galeWarned = true; toast('맞바람에 밀려난다!', combat.st.skills.includes('dodam') ? '돌담(C)을 세우고 그 뒤에서 숨을 고르자 · 달리면(Shift) 조금씩 나아간다' : '돌담 세우기가 있어야 건널 수 있다'); } }
+    else galeT = 0;
+    if (Math.random() < dt * 30) combat.fx(new THREE.Vector3(player.fx + 1 + Math.random() * 3, 0.4 + Math.random(), player.fy + 0.5 + (Math.random() - 0.5) * 2), 1, 'holy');
+  }
   const ox = player.fx, oy = player.fy;
   const stuck = !canStand(player.fx, player.fy); // e.g. something solid appeared under us: let any move free us
   // move each axis on its own so you slide along walls instead of sticking
+  const pvx = extPush.x, pvy = extPush.y; extPush.x = extPush.y = 0;
+  if (pvx || pvy) { const nx = player.fx + pvx * dt, ny = player.fy + pvy * dt; if (canStand(nx, player.fy)) player.fx = nx; if (canStand(player.fx, ny)) player.fy = ny; }
   if (vel.x) { const nx = player.fx + vel.x * dt; if (stuck || canStand(nx, player.fy)) player.fx = nx; else vel.x = 0; }
   if (vel.y) { const ny = player.fy + vel.y * dt; if (stuck || canStand(player.fx, ny)) player.fy = ny; else vel.y = 0; }
   // pushing a 먹돌: keep walking straight into it for a moment
@@ -644,6 +721,10 @@ function updatePlayer(dt) {
   // leaving the area: step onto an exit tile, or keep walking off the edge where a road leaves
   const ex = map.exits?.find((e) => e.tiles ? e.tiles.some(([x, y]) => x === player.tx && y === player.ty) : player.ty === e.y && player.tx >= e.x0 && player.tx <= e.x1 && ((e.y === 0 && iy < -0.5) || (e.y !== 0 && iy > 0.5)));
   if (ex && !leaving && INTRO) { if (!player.warned) { player.warned = true; toast('아직 갈 수 없다.', '튜토리얼을 먼저 마치자'); setTimeout(() => { player.warned = false; }, 2500); } }
+  else if (ex && !leaving && ex.need === 'final' && !MAIN_SKILLS.every((k) => combat.st.skills.includes(k))) {
+    if (!player.warned) { player.warned = true; toast('검은 바다 안개가 앞을 막는다.', `네 신당의 힘을 모두 얻어야 건널 수 있다 (${MAIN_SKILLS.filter((k) => combat.st.skills.includes(k)).length}/4)`); setTimeout(() => { player.warned = false; }, 2500); }
+    extPush.y += 6;
+  }
   else if (ex && !leaving) goTo(ex);
 }
 const stepSound = { d: 0 };
@@ -784,7 +865,7 @@ function exitGoal(to, label, todo) {
 function towards(area, label, todo) { // in the right area: null (caller gives the spot); elsewhere: the next exit on the way
   if (area === MAPNAME) return null;
   const hop = HOP[MAPNAME]?.[area]; if (!hop) return null;
-  return exitGoal(hop, `${AREA_KO[hop]}으로`, `${todo} · 먼저 ${AREA_KO[hop]}으로 가자`);
+  return exitGoal(hop, josa(AREA_KO[hop], '으로'), `${todo} · 먼저 ${josa(AREA_KO[hop], '으로')} 가자`);
 }
 function shrineDone() { return shrines.save() ?? {}; }
 function skillOf(id) { return combat.st.skills.includes(id); }
@@ -798,9 +879,18 @@ function questList() {
     { id: 'snake', main: true, title: '김녕굴 · 큰 뱀', area: 'cave', est: 15, where: '오름 들녘 북동쪽 굴 입구 → 굴 가장 깊은 곳', reward: '불씨',
       how: ['마을 남쪽 길 → 오름 들녘 → 북동쪽 굴 입구', '굴 미로와 용암 동굴을 지나 가장 안쪽 넓은 곳으로', '몸의 검은 갑옷을 빗창(X)으로 모두 부순다 → 뱀이 쓰러지면 머리의 검은 탈을 친다', '잡귀가 계속 불려 나온다 · 장터의 검·갑옷·몸국·황금 전복·돌하르방 부적을 챙기자'],
       done: B, target: () => CAVE ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '큰 뱀', todo: '굴 가장 깊은 곳의 큰 뱀에게 가자 · 검은 갑옷부터 부수자' } : null },
-    { id: 'bird', main: true, title: '바다 절벽 · 검은 숨의 큰 새', area: 'sea', est: 15, where: '준비 중', reward: '자맥질', how: ['다음 업데이트에서 열린다'], done: skillOf('heom') && saved.birdDone, locked: '다음 업데이트에서 열린다' },
-    { id: 'giant', main: true, title: '영실 · 오백장군 바위 거인', area: 'yeongsil', est: 15, where: '준비 중', reward: '돌담 세우기', how: ['다음 업데이트에서 열린다'], done: skillOf('dodam'), locked: '다음 업데이트에서 열린다' },
-    { id: 'wind', main: true, title: '바람의 신당 · 검은 돌개바람', area: 'wind', est: 15, where: '준비 중', reward: '방패연', how: ['다음 업데이트에서 열린다'], done: skillOf('yeon'), locked: '다음 업데이트에서 열린다' },
+    { id: 'bird', main: true, title: '용머리 해안 · 검은 숨의 큰 새', area: 'cliff', est: 12, where: '숨비마을 동쪽 끝 길 → 용머리 해안 끝', reward: '자맥질',
+      how: ['마을 큰길을 따라 동쪽 끝까지 → 용머리 해안', '바다의 신당을 지나 용머리 끝 모래밭으로', '날아다닐 때는 불씨(C)를 던진다 · 붉은 원이 생기면 피했다가 내려앉은 새를 빗창(X)으로 친다'],
+      done: !!saved.birdDone, locked: skillOf('bulssi') ? null : '먼저 김녕굴 큰 뱀에게서 불씨를 되찾자',
+      target: () => MAPNAME === 'cliff' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '큰 새의 둥지', todo: '용머리 끝 모래밭 · 날 때는 불씨, 내려앉으면 빗창' } : null },
+    { id: 'giant', main: true, title: '영실 · 오백장군 바위 거인', area: 'yeongsil', est: 12, where: '오름 들녘 남쪽 길 → 영실 → 얼음 내 건너 장군 바위 골', reward: '돌담 세우기',
+      how: ['오름 들녘 갈림길에서 남쪽 끝까지 → 영실', '얼음 내는 헤엄쳐 건넌다 (자맥질)', '바닥이 붉게 빛나면 피하고, 주먹이 땅에 박혔을 때 빗창으로 친다 · 날아오는 바위 그림자도 피하자'],
+      done: !!saved.giantDone, locked: skillOf('heom') ? null : '얼음 내를 건너려면 자맥질이 필요하다 · 용머리 해안의 큰 새를 먼저',
+      target: () => MAPNAME === 'yeongsil' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '장군 바위 골', todo: '얼음 내를 헤엄쳐 건너 남쪽 장군 바위 골로 · 주먹이 박혔을 때 친다' } : null },
+    { id: 'wind', main: true, title: '섭지코지 · 검은 돌개바람', area: 'wind', est: 12, where: '영실 동쪽 길 → 섭지코지 → 맞바람 골 건너', reward: '방패연',
+      how: ['영실 동쪽 길 끝 → 섭지코지', '맞바람 골: 돌담(C)을 세우고 그 뒤에서 숨을 고르며 달려(Shift) 나아간다', '돌개바람은 빨아들인다 · 돌담 뒤에 숨자', '숨을 크게 들이쉬고 내뱉은 뒤 잦아들 때 속을 친다'],
+      done: !!saved.windDone, locked: skillOf('dodam') ? null : '맞바람 골을 지나려면 돌담 세우기가 필요하다 · 영실의 바위 거인을 먼저',
+      target: () => MAPNAME === 'wind' ? (player.fx < (map.zones.gale?.x1 ?? 0) + 1 ? { x: (map.zones.gale.x1 ?? 36) + 1.5, y: 21.5, label: '맞바람 골 끝', todo: '돌담(C)을 세우고 그 뒤에서 쉬며 동쪽으로 · Shift로 달리면 나아간다' } : { x: map.zones.boss.x, y: map.zones.boss.y, label: '돌개바람', todo: '잦아들 때 속을 쳐라 · 빨려 들면 돌담 뒤로' }) : null },
     // ---- free quests (본편)
     { id: 'haesin', title: '해신당 · 먹돌 바치기', area: 'village', est: 4, where: '마을 북쪽 바닷가 해신당', how: ['제단 앞에서 E로 방법을 듣는다', '먹돌 쪽으로 걸어 밀어서 제단 앞 빈자리 두 곳에 채운다', '꼼짝 못 하게 되면 제단에서 E로 돌을 제자리에 되돌린다'], done: !!D.haesin,
       target: () => siteGoal('haesin', '해신당', '먹돌 두 개를 밀어 제단 앞 빈자리에 채우자') },
@@ -815,9 +905,12 @@ function questList() {
     { id: 'wisps', title: '흩어진 숨결 모으기', area: MAPNAME, est: 30, where: '섬 곳곳의 구석진 곳', progress: `숨결 ${bag.sum ?? 0} / 40 · 이 지역에 ${wisps?.remaining() ?? 0}줌 남음`, how: ['푸르게 빛나는 숨결이 집 뒤·바위 틈·숲 구석에 숨어 있다', '가까이 가면 저절로 모인다', '모은 숨결은 할망의 힘이 되어 체력이나 숨을 키울 수 있다'],
       done: (wisps?.remaining() ?? 0) === 0 && wisps?.elsewhere().length === 0,
       target: () => { const w = wisps?.nearest(); if (w) return { x: w.x + 0.5, y: w.y + 0.5, label: '흩어진 숨결', todo: '가장 가까운 숨결로' }; const other = wisps?.elsewhere()[0]; return other ? towards(other, '다른 지역', '이 지역의 숨결은 다 모았다') : null; } },
-    { id: 'final', main: false, title: '검은 숨의 근원', area: 'final', est: 20, where: '준비 중', how: ['네 던전의 힘을 모두 얻으면 길이 열린다'], done: false, locked: mainDone ? '다음 업데이트에서 열린다' : `네 던전의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)` },
+    { id: 'final', title: '검은 숨의 섬 · 검은 숨의 근원', area: 'final', est: 25, where: '숨비마을 앞바다를 헤엄쳐 북쪽 → 검은 숨의 섬 분화구',
+      how: ['마을 북쪽 바다로 헤엄쳐 나간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·황금 전복·방패 부적을 챙기자'],
+      done: !!saved.finalDone, locked: mainDone ? null : `네 신당의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)`,
+      progress: `숨결 ${bag.sum ?? 0} / 40 · 체력 ${combat.st.hpMax / 2}칸 · 무기: ${economy.gearName?.() ?? ''}`,
+      target: () => MAPNAME === 'final' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '분화구', todo: '갈라진 땅은 방패연(C)으로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'village' ? { x: 26, y: 3.5, label: '북쪽 바다', todo: '마을 북쪽 바다로 헤엄쳐 나가자' } : null },
   ];
-  for (const x of q) if (x.area !== 'final' && !['sea', 'yeongsil', 'wind'].includes(x.area) && !x.done && !x.locked && !mainDone && !x.main) x.free = true;
   return q;
 }
 function mainQuest() { return questList().find((q) => q.main && !q.done); }
@@ -1004,6 +1097,7 @@ function loop() {
   sky.hemi.groundColor.lerp(new THREE.Color(0.55, 0.45, 0.3), 0.5 * day); // warm bounce from the ground
   sky.hemi.intensity = Math.max(sky.hemi.intensity, 0.7 * day + 0.2);
   sky.hemi.color.lerp(new THREE.Color(0.62, 0.66, 0.78), st.night * 0.7);
+  boss?.update(dt, t);
   if (CAVE) {
     sky.sun.intensity = 0; sky.moon.intensity = 0;
     sky.hemi.intensity = 0.62; sky.hemi.color.set(0x7a8cb0); sky.hemi.groundColor.set(0x3a2a22);
@@ -1012,7 +1106,6 @@ function loop() {
     grade.uniforms.uNight.value = 0; grade.uniforms.uWarm.value = 0.35; grade.uniforms.uLift.value = 0.15;
     lantern.intensity = 9 * (0.92 + 0.08 * Math.sin(t * 11) * Math.sin(t * 6.3));
     caveFx.update(dt, t, player);
-    boss?.update(dt, t);
     for (const sl of seals) if (sl.on) sl.grp.children.forEach((m, i) => { if (m.material.opacity < 1) m.material.opacity = 0.7 + Math.sin(t * 3 + i) * 0.08; });
   }
   if (intro) intro.update(dt, t);
@@ -1028,7 +1121,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__intro = () => intro; window.__boss = boss; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__intro = () => intro; window.__boss = boss; window.__saved = saved; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),
@@ -1043,7 +1136,7 @@ const ending = ENDING ? playEnding({
   onDone: () => { saved.endingSeen = true; saved.ending = false; saveGame(gatherState({ endingSeen: true }), true); toast('엔딩을 보았다. 모험은 계속된다.', '저장했다'); playMusic('village'); },
 }) : null;
 // background music for where we are
-if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : 'oreum', { loop: !saved.arrived });
+if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : NEWAREA ? NEWAREA.music : 'oreum', { loop: !saved.arrived });
 if (saved.arrived) setTimeout(() => playMusic('village', { fade: 4 }), 70000);
 if (TITLE) {
   // start page over the living village
