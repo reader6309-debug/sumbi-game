@@ -778,8 +778,10 @@ function halmangMemory() {
   cut.play(async (c) => {
     c.bars(true);
     if (E) { // the pocket of air at the end of the 궤: her float, lit blue, slowly turning in the dark water
-      await c.shot([E.x + 4.2, E.y + 2.6, E.z + 5.0], [E.x, E.y + 0.6, E.z]);
-      c.shot([E.x + 3.0, E.y + 2.0, E.z + 3.8], [E.x, E.y + 0.5, E.z], 12, (k) => k);
+      player.fx = E.x - 0.5; player.fy = E.z - 0.5 + 1.5; player.dir = 'up'; player.place(); // facing her float
+      const P = player.group.position; // from behind her shoulder: the grandchild, and ahead of them the float glowing in the dark water
+      await c.shot([P.x + 1.8, P.y + 5.4, P.z + 7.2], [E.x, E.y + 0.2, E.z]);
+      c.shot([P.x + 1.2, P.y + 4.4, P.z + 5.8], [E.x, E.y + 0.2, E.z], 12, (k) => k);
       sfx('sumbi'); c.fade(0.32, 2.2, true); // the haze of remembering, never a blank white
     } else { sea.exit(true); await c.fade(0.6, 0.8, true); sfx('sumbi'); }
     await c.narr('궤 끝의 작은 숨구멍. 거기, 주황빛 테왁 하나와 손때 묻은 빗창이 있었다.', '', 4.2);

@@ -161,6 +161,7 @@ export function createUndersea(ctx) {
   }
   function storyEnd() {
     bag.halmangCave = true; cave.done = true; for (const m of cave.trail) m.visible = false;
+    for (const j of cave.jelly) j.g.visible = false; // her breath has cleared the 궤: the black jellies are gone
     ctx.onStory?.(); // main plays the memory scene and gives her 빗창
   }
 
@@ -175,7 +176,7 @@ export function createUndersea(ctx) {
       { const inside = st.on && story && Math.abs(player.fx - story.x) < 3 && player.fy < story.y + 1.5 && player.fy > story.y - 13; caveMat.opacity += ((inside ? 0.28 : 1) - caveMat.opacity) * Math.min(1, dt * 4); caveMat.depthWrite = caveMat.opacity > 0.95; }
       for (const [k, m] of cave.trail.entries()) { m.position.y = -0.3 + Math.sin(t * 2 + k) * 0.15; m.material.color.setScalar(1.2 + Math.sin(t * 3 + k * 0.5)); }
       if (cave.glow) cave.glow.intensity = st.on && Math.hypot(player.fx - cave.end[0], player.fy - cave.end[1]) < 16 ? 2 + Math.sin(t * 2) * 0.4 : 0;
-      for (const j of cave.jelly) { const y = j.y0 + Math.sin(t * 0.6 + j.ph) * 1.2, x = j.x + Math.cos(t * 0.4 + j.ph) * 0.8; j.g.position.set(x, depthAt(x - 0.5, y - 0.5) + 0.6 + Math.sin(t * 1.7 + j.ph) * 0.2, y); j.g.scale.y = 1 + Math.sin(t * 3 + j.ph) * 0.15;
+      for (const j of cave.jelly) { if (!j.g.visible) continue; if (cave.done) { j.g.visible = false; continue; } const y = j.y0 + Math.sin(t * 0.6 + j.ph) * 1.2, x = j.x + Math.cos(t * 0.4 + j.ph) * 0.8; j.g.position.set(x, depthAt(x - 0.5, y - 0.5) + 0.6 + Math.sin(t * 1.7 + j.ph) * 0.2, y); j.g.scale.y = 1 + Math.sin(t * 3 + j.ph) * 0.15;
         if (st.on && Math.hypot(player.fx + 0.5 - x, player.fy + 0.5 - y) < 0.55 && combat.st.inv <= 0) { combat.st.breath = Math.max(0, combat.st.breath - 30); combat.hurt(1); ctx.toast?.('검은 해파리에 쏘였다!', '숨이 확 빠져나간다'); } }
       if (st.on && !cave.done && Math.hypot(player.fx - cave.end[0], player.fy - cave.end[1]) < 1.6) storyEnd();
     }
