@@ -547,7 +547,8 @@ function shelteredFrom(px, py, sx, sy) { // is there something solid on the line
 }
 const AREA = ISLAND ? ['탐라', '제주 · 조선의 겨울'] : VILLAGE ? ['하도리', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : NEWAREA ? NEWAREA.title : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 let wisps = null;
-const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } } });
+const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } },
+  region: () => region, extraIcons: () => bossSites.map((b) => ({ x: b.Z.x, y: b.Z.y, t: saved[BOSSDEF[b.key]?.flag] ? 'done' : 'boss' })) });
 hud();
 
 // ---------------- time

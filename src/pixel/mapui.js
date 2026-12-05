@@ -2,6 +2,7 @@
 // 걸어 다닌 곳만 먹으로 드러나고, 지나온 길은 물빛 선으로 남는다. 오름 전망대에 오르면 그 지역 전체가
 // 먹물 번지듯 그려진다. 오른쪽 위 둥근 미니맵, 클릭하거나 M을 누르면 큰 지도.
 import { T, WATER } from './map.js';
+import { paintIsland, layoutLabels, badge, inkText, compass, PLACE_STYLE } from './islandmap.js';
 
 let PX = 8; // px per tile on the big map (1 on the open island)
 const INK = {
@@ -10,7 +11,7 @@ const INK = {
 };
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs = [], getEnemies = () => [], goal = () => null }) {
+export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs = [], getEnemies = () => [], goal = () => null, region = () => null, extraIcons = () => [] }) {
   PX = map.open ? 1 : 8;
   // ---------------------------------------------------------------- base drawing (hanji + ink)
   const base = document.createElement('canvas'); base.width = W * PX; base.height = H * PX;
@@ -79,7 +80,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   const sundeok = map.yards?.find((y) => y.id === 'sundeok'); if (sundeok) icon(sundeok.door.x, sundeok.door.y - 1, '집', '#3f7d8c', '할망 집');
   const GLYPH = { town: '城', village: '마', port: '포', oreum: '▲', beach: '해', forest: '숲', falls: '폭', cliff: '벼', sight: '★', beacon: '연', memorial: '·', valley: '골', maze: '미' };
   const COLOR = { town: '#7a2a1a', village: '#3f7d8c', port: '#2a6a78', oreum: '#6a5a2a', beach: '#b89a40', forest: '#2e5a32', falls: '#2a6aa8', cliff: '#5a4a3a', sight: '#a8324a', beacon: '#8a3a1a', memorial: '#555', valley: '#2e5a32', maze: '#7a5a2a' };
-  if (map.open) for (const p of map.places) if (!(p.kind === 'oreum' && p.h < 90)) icon(p.x, p.y, GLYPH[p.kind] ?? '·', COLOR[p.kind] ?? '#555', p.name);
+  // on the island the places are names on the paper (see drawIsland); the badges stay for the things you go to
   for (const ex of map.exits ?? []) if (!ex.tiles) icon((ex.x0 + ex.x1 + 1) / 2, ex.y + (ex.y === 0 ? 0.6 : 0.4), ex.y === 0 ? '↑' : '↓', '#2a6a78', ex.label); else icon(ex.tiles[0][0] + 1, ex.tiles[0][1] + 0.5, ex.tiles[0][1] < 5 ? '↑' : '↓', '#2a6a78', ex.label);
 
   // ---------------------------------------------------------------- fog (unvisited) and the teal trail
@@ -90,7 +91,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   const key = `map_${mapName}`;
   const mem = saved.maps?.[mapName] ?? {};
   const seen = new Uint8Array(W * H);
-  if (mem.seen) for (let i = 0; i < mem.seen.length; i++) seen[i] = mem.seen.charCodeAt(i) - 48;
+  if (mem.seen && !map.open) for (let i = 0; i < mem.seen.length; i++) seen[i] = mem.seen.charCodeAt(i) - 48;
   let full = !!mem.full || !!map.open; // the island map starts drawn (towers to reveal it come later)
   const path = mem.path ?? [];
   function drawFog() {
@@ -132,14 +133,16 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   document.body.appendChild(mini);
   const mg = mini.getContext('2d');
   const big = document.createElement('div'); big.id = 'bigmap'; big.className = 'hide';
-  big.innerHTML = `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망이 그린 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>Tab 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
+  big.innerHTML = map.open
+    ? `<div class="sheet isle"><div class="hd"><b>탐라 · 제주 전도</b><span>할망이 그린 물질 지도</span></div><div class="body"><canvas class="main"></canvas><div class="side"><div class="here"></div><canvas class="near"></canvas><div class="legend"></div></div></div><small>Tab 닫기 · 지나온 길은 물빛 선으로 남는다 · 붉은 별은 지금 할 일</small></div>`
+    : `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망이 그린 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>Tab 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
   document.body.appendChild(big);
   const bc = big.querySelector('canvas'); bc.width = base.width; bc.height = base.height;
   const bg = bc.getContext('2d');
   big.querySelector('.legend').innerHTML = [...new Map(icons.filter((i) => i.label && i.ch.length === 1 && !'↑↓'.includes(i.ch)).map((i) => [i.label, i])).values()]
     .map((i) => `<span><i style="background:${i.color}">${i.ch}</i>${i.label}</span>`).join('');
   const isOpen = () => !big.classList.contains('hide');
-  function open() { big.classList.remove('hide'); drawBig(); }
+  function open() { big.classList.remove('hide'); if (map.open) sizeIsland(); drawBig(); }
   function close() { big.classList.add('hide'); }
   mini.addEventListener('click', () => (isOpen() ? close() : open()));
   big.addEventListener('click', (e) => { if (e.target === big) close(); });
@@ -164,6 +167,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     ctx.restore();
   }
   function drawBig() {
+    if (map.open) { drawIsland(); return; }
     bg.clearRect(0, 0, bc.width, bc.height);
     bg.drawImage(base, 0, 0); bg.drawImage(fog, 0, 0); bg.drawImage(trail, 0, 0);
     // teal "water light" grid over the paper
@@ -226,6 +230,80 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     mg.fillStyle = '#2a4a58'; mg.font = '10px Galmuri9'; mg.textAlign = 'center'; mg.fillText('북', R, 15);
   }
 
+  // ---------------------------------------------------------------- 제주 전도 (열린 섬): 섬 전체 한 장 + 옆에 지금 있는 곳 크게
+  let isle = null; // { k, art, labels, w, h }
+  const ISLE_ICON = { home: ['집', '#3f7d8c', '할망 집'], dang: ['당', '#b8324a', '신당'], cave: ['굴', '#e04a1a', '굴 입구'], boss: ['鬼', '#4a2a6a', '검은 숨의 큰 것'], done: ['金', '#c8962a', '깨어난 신'], bulteok: ['불', '#d8742a', '불턱'], market: ['장', '#9a5a2a', '장터'] };
+  function sizeIsland() {
+    const mc = big.querySelector('canvas.main');
+    const availW = Math.max(600, innerWidth * 0.94 - 340), availH = Math.max(380, innerHeight * 0.88 - 90);
+    const k = Math.min(availW / W, availH / H), w = Math.round(W * k), h = Math.round(H * k);
+    if (isle && Math.abs(isle.k - k) < 1e-3) return;
+    const art = paintIsland(map, k);
+    mc.width = w; mc.height = h; mc.style.width = `${w}px`; mc.style.height = `${h}px`;
+    // 큰 글씨는 고을(제주목 · 정의현 · 대정현)과 한라산, 작은 글씨는 이름난 곳만 — 잔글씨로 덮지 않는다
+    const T2 = (lat, lon) => [(lon - 126.135) * 2324.1834, (33.575 - lat) * 2773.75];
+    const REG = [['제 주 목', 33.462, 126.56], ['정 의 현', 33.345, 126.83], ['대 정 현', 33.285, 126.30]];
+    const list = [{ text: '한 라 산', x: map.summit[0], y: map.summit[1] + 52, font: '700 18px Galmuri11', size: 18, color: '#3a2a1a', r: 2 }];
+    for (const [t, la, lo] of REG) { const [x, y] = T2(la, lo); list.push({ text: t, x, y, font: '700 22px Galmuri11', size: 22, color: 'rgba(92,64,34,.62)', r: 0, region: true }); }
+    const PRI = { town: 0, sight: 1, falls: 2, valley: 2, maze: 3, forest: 4, village: 5, oreum: 6 };
+    const FONT = { town: '700 12px Galmuri11', village: '11px Galmuri9', sight: '12px Galmuri11', oreum: '10px Galmuri9', forest: '11px Galmuri9' };
+    const COL = { town: '#5a1a10', village: '#1e4a58', sight: '#7a1a2a', oreum: '#5a4420', falls: '#1a4a7a', forest: '#2a4a2a', valley: '#2a4a2a', maze: '#5a3a1a' };
+    const near = (p) => Math.hypot(p.x - player.fx, p.y - player.fy) < 260;
+    for (const p of [...map.places].filter((q) => (PRI[q.kind] != null) && !(q.kind === 'oreum' && (q.h ?? 0) < 100) && !(q.kind === 'village' && !near(q) && !/하도|김녕/.test(q.name))).sort((a, b) => (PRI[a.kind] ?? 9) - (PRI[b.kind] ?? 9))) {
+      const f = FONT[p.kind] ?? '11px Galmuri9';
+      list.push({ text: p.name.split(' · ')[0], x: p.x, y: p.y + (p.kind === 'oreum' ? 3 : 0), font: f, size: parseInt(f.match(/(\d+)px/)[1], 10), color: COL[p.kind] ?? '#4a3a28', kind: p.kind === 'oreum' ? null : p.kind, r: p.kind === 'oreum' ? 2 : 4 });
+    }
+    for (const s2 of map.islets ?? []) list.push({ text: s2.name, x: s2.xy[0], y: s2.xy[1], font: '11px Galmuri9', size: 11, color: '#2a5058', r: 5 });
+    const tmp = document.createElement('canvas').getContext('2d');
+    const { out } = layoutLabels(tmp, list, k, w, h);
+    isle = { k, art, labels: out, w, h };
+  }
+  function islandIcons() { // the things you go to: home, shrines, the cave, the great ones (and the gold of the ones already woken)
+    const L = [];
+    const home = map.yards?.find((y) => y.id === 'sundeok'); if (home) L.push({ x: home.door.x, y: home.door.y - 1, t: 'home' });
+    for (const o of map.objects) { if (o.kind === 'sintree' || o.kind === 'altar') L.push({ x: o.x, y: o.y, t: 'dang' }); if (o.kind === 'bulteok') L.push({ x: o.x, y: o.y, t: 'bulteok' }); }
+    for (const e of map.exits ?? []) if (e.to === 'cave') { const [x, y] = e.tiles[0]; L.push({ x, y, t: 'cave' }); }
+    for (const q of extraIcons()) L.push(q);
+    return L;
+  }
+  function drawIsland() {
+    if (!isle) sizeIsland();
+    const { k, art, labels, w, h } = isle, mc = big.querySelector('canvas.main'), g2 = mc.getContext('2d');
+    g2.clearRect(0, 0, w, h); g2.drawImage(art, 0, 0);
+    // the teal water-light grid, like the village map
+    g2.strokeStyle = 'rgba(60,170,170,.10)'; g2.lineWidth = 1;
+    for (let x = 0; x <= w; x += 48) { g2.beginPath(); g2.moveTo(x + 0.5, 0); g2.lineTo(x + 0.5, h); g2.stroke(); }
+    for (let y = 0; y <= h; y += 48) { g2.beginPath(); g2.moveTo(0, y + 0.5); g2.lineTo(w, y + 0.5); g2.stroke(); }
+    g2.imageSmoothingEnabled = true; g2.drawImage(trail, 0, 0, w, h);
+    for (const L of labels) { // small ink dot at the place, its name beside it
+      if (L.region) { inkText(g2, L.text, L.x * k, L.y * k, L.font, L.color, 'rgba(244,234,210,.5)'); continue; }
+      if (L.kind) { g2.fillStyle = PLACE_STYLE[L.kind]?.c ?? '#4a3a28'; g2.beginPath(); g2.arc(L.x * k, L.y * k, L.kind === 'town' ? 3 : 2, 0, 6.3); g2.fill(); }
+      inkText(g2, L.text, L.X, L.Y, L.font, L.color);
+    }
+    const seenIcon = new Set();
+    for (const q of islandIcons()) { const key = `${q.t}${Math.round(q.x / 6)},${Math.round(q.y / 6)}`; if (seenIcon.has(key)) continue; seenIcon.add(key); const [ch, c] = ISLE_ICON[q.t]; badge(g2, q.x * k, q.y * k, ch, c, 8); }
+    compass(g2, w - 34, 40, 20);
+    const gl = goal();
+    if (gl) { const X = gl.x * k, Y = gl.y * k, b = Math.sin(performance.now() / 250) * 2; star(g2, X, Y - b, 10); inkText(g2, gl.label, X, Y - 18 - b, '12px Galmuri11', '#8a2a1a'); }
+    drawPlayer(g2, (player.fx + 0.5) * k, (player.fy + 0.5) * k, 8);
+    // where you are, larger
+    const nc = big.querySelector('canvas.near'), ng = nc.getContext('2d'), S = 4, N = 70;
+    if (nc.width !== N * S) { nc.width = nc.height = N * S; }
+    const cx = player.fx + 0.5, cy = player.fy + 0.5;
+    ng.imageSmoothingEnabled = false; ng.fillStyle = '#efe3c6'; ng.fillRect(0, 0, N * S, N * S);
+    ng.drawImage(base, cx - N / 2, cy - N / 2, N, N, 0, 0, N * S, N * S);
+    ng.imageSmoothingEnabled = true; ng.drawImage(trail, cx - N / 2, cy - N / 2, N, N, 0, 0, N * S, N * S);
+    drawIcons(ng, N * S / 2, N * S / 2, S, cx, cy, true);
+    for (const q of islandIcons()) { const X = (q.x - cx) * S + N * S / 2, Y = (q.y - cy) * S + N * S / 2; if (X > -10 && Y > -10 && X < N * S + 10 && Y < N * S + 10) { const [ch, c] = ISLE_ICON[q.t]; badge(ng, X, Y, ch, c, 8); } }
+    for (const n of npcs) { const X = (n.actor.fx + 0.5 - cx) * S + N * S / 2, Y = (n.actor.fy + 0.5 - cy) * S + N * S / 2; ng.fillStyle = '#f4b860'; ng.strokeStyle = '#5a4020'; ng.beginPath(); ng.arc(X, Y, 3.5, 0, 6.3); ng.fill(); ng.stroke(); }
+    drawPlayer(ng, N * S / 2, N * S / 2, 8);
+    const r = region(); const here = big.querySelector('.here');
+    const hv = r ? `<small>${r.county}</small><b>${r.name}</b>` : '';
+    if (here.dataset.v !== hv) { here.innerHTML = hv; here.dataset.v = hv; }
+    const leg = big.querySelector('.legend');
+    if (!leg.dataset.done) { leg.dataset.done = '1'; leg.innerHTML = Object.values(ISLE_ICON).map(([ch, c, n]) => `<span><i style="background:${c}">${ch}</i>${n}</span>`).join('') + '<span><i class="star">★</i>지금 할 일</span><span><i class="trail"></i>지나온 길</span>'; }
+  }
+
   let acc = 0;
   function update(dt) {
     const k = `${player.tx},${player.ty}`;
@@ -244,6 +322,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     if (acc > 0.1) { acc = 0; drawMini(); if (isOpen()) drawBig(); }
   }
   function save() {
+    if (map.open) return { ...(saved.maps ?? {}), [mapName]: { full: true, path: path.slice(-1500) } }; // the island is drawn whole: no fog to keep (a 2.6M-tile string would not fit in a save)
     let s = ''; for (let i = 0; i < seen.length; i++) s += seen[i];
     return { ...(saved.maps ?? {}), [mapName]: { seen: s, full, path: path.slice(-1500) } };
   }

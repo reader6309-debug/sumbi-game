@@ -514,3 +514,15 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 @keyframes wxTurn { 0% { transform: rotateX(90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 #hp .sh.half { width: 16px; overflow: hidden; } /* 반 칸짜리 껍데기: 왼쪽 반쪽만 */
 #hp .sh.e img { opacity: .9; }
+/* 제주 전도 (열린 섬): 섬 한 장 + 오른쪽에 지금 있는 곳 */
+#bigmap .sheet.isle { padding: 10px 14px 8px; }
+#bigmap .sheet.isle .body { display: flex; gap: 14px; align-items: flex-start; }
+#bigmap .sheet.isle canvas.main { width: auto; border: 1px solid #a8916a; box-shadow: inset 0 0 30px rgba(120,90,40,.25); background: #efe3c6; }
+#bigmap .sheet.isle .side { width: 290px; display: flex; flex-direction: column; gap: 8px; }
+#bigmap .sheet.isle canvas.near { width: 280px; height: 280px; image-rendering: pixelated; border: 1px solid #a8916a; border-radius: 50%; box-shadow: 0 0 0 3px #efe3c6, 0 0 0 5px #8a6a44; align-self: center; }
+#bigmap .sheet.isle .here { text-align: center; padding: 4px 0 2px; }
+#bigmap .sheet.isle .here small { display: block; font: 11px 'Galmuri9'; color: #8a6a48; letter-spacing: .25em; }
+#bigmap .sheet.isle .here b { display: block; font: 700 20px 'Galmuri11'; color: #2b1d12; letter-spacing: .08em; }
+#bigmap .sheet.isle .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin-top: 4px; }
+#bigmap .legend i.star { background: none !important; color: #ffb02e; font-size: 15px; text-shadow: 0 0 0 #8a3a10, 1px 1px 0 #8a3a10; }
+#bigmap .legend i.trail { width: 18px !important; height: 4px !important; border-radius: 2px !important; background: #2abebe !important; box-shadow: 0 0 4px #7ff; }

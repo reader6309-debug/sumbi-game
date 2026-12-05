@@ -29,7 +29,8 @@ export function placeSigns(m, list) {
 export function buildMap() {
   const g = new Uint8Array(W * H).fill(T.GRASS);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.GRASS : g[y * W + x];
+  const MW = W, MH = H; // this map's own size, kept: on the island W/H later mean the whole island
+  const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? T.GRASS : g[y * MW + x];
   const rect = (x0, y0, w, h, t) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, t); };
   const walls = new Set(); const wall = (x, y) => walls.add(`${x},${y}`); const unwall = (x, y) => walls.delete(`${x},${y}`);
   const objects = [];
@@ -188,7 +189,8 @@ export function trailDist(x, y) { let best = 1e9; if (!TRAIL_PTS) return best; f
 export function buildOreumMap() {
   const g = new Uint8Array(W * H).fill(T.GRASS);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? T.GRASS : g[y * W + x];
+  const MW = W, MH = H; // this map's own size, kept: on the island W/H later mean the whole island
+  const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? T.GRASS : g[y * MW + x];
   const rect = (x0, y0, w, h, t) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, t); };
   const walls = new Set(); const wall = (x, y) => walls.add(`${x},${y}`); const unwall = (x, y) => walls.delete(`${x},${y}`);
   const objects = [];
@@ -262,7 +264,7 @@ export function buildOreumMap() {
 
   const trailSet = new Set(trail.map((p) => p.key));
   const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, lookout, memorial,
-    height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
+    height: (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? 0 : heights[y * MW + x],
     surface: oreumSurface,
     exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '하도리' },
       { y: H - 1, x0: 26, x1: 27, to: 'yeongsil', spawn: [26, 1], dir: 'down', label: '영실' },

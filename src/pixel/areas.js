@@ -9,7 +9,8 @@ const hash = (x, y, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 7
 
 function base(name, fill) {
   const g = new Uint8Array(W * H).fill(fill);
-  const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? fill : g[y * W + x]);
+  const MW = W, MH = H; // kept: on the island W/H later mean the whole island
+  const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? fill : g[y * MW + x]);
   const set = (x, y, t) => { if (x >= 0 && y >= 0 && x < W && y < H) g[y * W + x] = t; };
   const rect = (x0, y0, w, h, t) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) set(x, y, t); };
   const disc = (cx, cy, rx, ry, t) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) set(x, y, t); };
