@@ -40,7 +40,7 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #wardrobe b { display: block; margin-bottom: 8px; color: #3f7d8c; }
 #wardrobe div { padding: 3px 0; } #wardrobe div.on { color: #d0503a; }
 #wardrobe small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #6a7a90; }
-#help { position: fixed; left: 18px; bottom: 14px; font: 12px 'Galmuri9'; color: #fff; text-shadow: 1px 1px 0 #1c2838; opacity: .8; }
+#help { position: fixed; left: 18px; bottom: 14px; font: 12px 'Galmuri9'; white-space: pre; color: #fff; text-shadow: 1px 1px 0 #1c2838; opacity: .8; }
 
 /* 체력 (전복 껍데기) and 숨 */
 #vital { position: fixed; left: 18px; top: 84px; }

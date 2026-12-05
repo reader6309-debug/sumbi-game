@@ -66,7 +66,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
   }
   function helpText() { // short, grouped, only what you need while playing
     const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
-    return `↑↓←→ 이동 · ${k.run} 달리기   ${k.act} 말 걸기·줍기 · ${k.attack} 공격 · ${k.skill} 힘 (${k.cycle} 바꾸기)   F 먹기 · H 말   Tab 메뉴 · Esc 설정`;
+    return `방향키로 걷고 ${k.run}로 달리기  ·  ${k.act} 말 걸기·줍기  ·  ${k.attack} 공격  ·  ${k.skill} 힘 쓰기 (${k.cycle} 바꾸기)  ·  F 먹기  ·  H 말 부르기  ·  Tab 메뉴  ·  Esc 설정`;
   }
   const keyLabel = (id) => (MOVE[id] ? label(MOVE[id]) : label(key(ACTIONS.find((a) => a.id === id))));
   return { open, close, isOpen, handle, remap, helpText, keyLabel };
