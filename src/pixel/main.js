@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createIslandLife } from './islandlife.js';
 import { createLandmarks } from './landmarks.js';
+import { createFauna, faunaModel } from './fauna.js';
 import { createUndersea } from './undersea.js';
 import { installSkin, weatherPic, paintSign } from './uiskin.js';
 import { PROJ } from './data/coast.js';
@@ -216,7 +217,10 @@ class Actor {
     let d = ((want - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     this.yaw += d * Math.min(1, dt * 16);
     this.model.rotation.y = this.yaw;
-    animateVox(this.model.userData.rig, dt, t, !!this.moving, !!this.run, talk);
+    // never walk in place: if nothing has actually moved for a moment, stand still (cutscenes, pushing against walls, held flags)
+    const gp = this.group.position, lp = this._lp ??= gp.clone();
+    if (Math.hypot(gp.x - lp.x, gp.z - lp.z) > 0.002) { this._still = 0; lp.copy(gp); } else this._still = (this._still ?? 0) + dt;
+    animateVox(this.model.userData.rig, dt, t, !!this.moving && this._still < 0.12, !!this.run, talk);
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
@@ -398,8 +402,8 @@ function shrineReward(site) { // every 당: a 숨결, and a choice — half a sh
   }
 }
 const shrines = {
-  tryAct: (x, y) => shrineSet.some((sh) => sh.tryAct(x, y)), tryPush: (...a) => { for (const sh of shrineSet) { const r = sh.tryPush(...a); if (r) return r; } return false; },
-  onEmber: (x, z) => shrineSet.some((sh) => sh.onEmber?.(x, z)), update: (dt, t) => shrineSet.forEach((sh) => sh.update(dt, t)),
+  tryAct: (x, y) => shrineSet.some((sh) => sh.tryAct?.(x, y)), tryPush: (...a) => { for (const sh of shrineSet) { const r = sh.tryPush?.(...a); if (r) return r; } return false; },
+  onEmber: (x, z) => shrineSet.some((sh) => sh.onEmber?.(x, z)), update: (dt, t) => shrineSet.forEach((sh) => sh.update?.(dt, t)),
   save: () => Object.assign({}, ...shrineSet.map((sh) => sh.save() ?? {})), wrongGates: () => shrineSet.flatMap((sh) => sh.wrongGates?.() ?? []),
 };
 
@@ -411,6 +415,7 @@ const dex = createDex({
   ownsAcc: (id) => closet.st.owned.has(`acc:${id}`),
   icon: (cat, id) => {
     if (cat === 'fish') return fishIcon(id);
+    if (cat === 'beast') return thumb(renderer, 'bst:' + id, () => faunaModel(id), { pad: 1.05 });
     if (cat === 'places') return BADGES.places(id);
     if (cat === 'foe') return BADGES[id] ? BADGES[id]() : thumb(renderer, 'foe:' + id, portrait(FOE_LOOKS[id].look, FOE_LOOKS[id].eyeZ));
     if (cat === 'people') return thumb(renderer, 'pp:' + id, portrait(NPC_LOOK[id]));
@@ -648,6 +653,14 @@ const sea = ISLAND && !INTRO && !TITLE && !ENDING ? createUndersea({ scene, map,
   weatherHide: (on) => { weather.hide(on); sky.dome.visible = !on; }, reward: (site) => shrineReward(site), breathMul: () => Math.max(0.3, 1 + (mergeFx(closet.fx(), economy.fx()).waterBreath ?? 0)),
   onStory: () => halmangMemory() }) : null;
 window.__sea = sea;
+// 숨탄것들: 노루 · 꿩 · 괭이갈매기 · 쇠백로 · 동박새 · 흑돼지 · 남방큰돌고래 · 숭어 · 숨빛 (모두 해치지 않는 것들)
+let nightNow = 0;
+const fauna = ISLAND && !INTRO && !TITLE && !ENDING ? createFauna({ scene, map, player, night: () => nightNow,
+  holy: [...(isleShrines?.sites ?? []).map((s) => [s.cx + 0.5, s.cy - 3.5]), ...(map.places ?? []).filter((p) => /당|신목|곶자왈|비자림/.test(p.name ?? '')).map((p) => [p.x, p.y])],
+  splash: (x, z) => { combat.fx(new THREE.Vector3(x, 0.15, z), 6, 'holy'); if (Math.hypot(x - player.fx, z - player.fy) < 14) sfx('splash'); },
+  sound: (k) => sfx(k),
+  onSee: (k) => { if (!bag.dex?.beast?.[k] || bag.dex.beast[k] < 2) { dex.found('beast', k); } } }) : null;
+window.__fauna = fauna;
 // 깨어난 신의 황금 상: 네 보스를 깨운 자리마다 그 모습이 금빛으로 남는다 (뱀은 김녕사굴 입구에)
 const GOLD = [0xb8862a, 0xd8a838, 0xf0c858, 0xffe08a];
 function goldStatue(kind) {
@@ -1171,11 +1184,18 @@ composer.addPass(tilt);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.86);
 composer.addPass(bloom);
 const grade = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 } },
+  uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 }, uTime: { value: 0 }, uMyst: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uNight, uWarm, uLift; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uNight, uWarm, uLift, uTime, uMyst, uAspect; varying vec2 vUv;
+    float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
     void main(){
+      // 숨결 필터 (the game's own look): the frame breathes. A faint prism at the edges, as if seen through sea water,
+      vec2 q0 = vUv - 0.5; float edge = dot(q0, q0);
+      vec2 ca = q0 * edge * (0.006 + uMyst * 0.01);
       vec4 c = texture2D(tDiffuse, vUv);
+      c.r = texture2D(tDiffuse, vUv + ca).r; c.b = texture2D(tDiffuse, vUv - ca).b;
       float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
       c.rgb = mix(vec3(l), c.rgb, 1.3);                                   // colour, but not neon
       float day = (1.0 - uNight) * uLift; // pastel lift is for daylight above ground
@@ -1190,6 +1210,19 @@ const grade = new ShaderPass({
       c.rgb = mix(c.rgb, mix(vec3(l2), c.rgb, 0.8) * 0.94 + 0.06, 0.15 * day);
       c.rgb = mix(c.rgb, c.rgb * vec3(0.85, 0.92, 1.12), uNight * 0.5);   // cool night, not blue-washed
       vec2 q = vUv - 0.5; c.rgb *= mix(0.7, 1.0, smoothstep(0.85, 0.3, length(q * vec2(1.0, 1.2))));
+      // ...a slow sea-mist that drifts across and rises and falls like a breath (숨비소리 rhythm, ~6 s)...
+      vec2 p = vec2(vUv.x * uAspect, vUv.y) * 2.2;
+      float mist = vn(p + vec2(uTime * 0.05, uTime * 0.018)) * 0.6 + vn(p * 2.3 - vec2(uTime * 0.03, 0.0)) * 0.4;
+      float breath = 0.5 + 0.5 * sin(uTime * 1.05);
+      float m = smoothstep(0.45, 0.95, mist) * (0.035 + uMyst * 0.09) * (0.7 + 0.3 * breath);
+      vec3 mistCol = mix(vec3(0.78, 0.92, 0.95), vec3(0.55, 0.95, 0.9), uMyst);
+      c.rgb = mix(c.rgb, c.rgb + mistCol * 0.6, m);
+      // ...near the gods (and at night) the edges glow a soft 청자 teal, the light 할망's breath is drawn in...
+      float rim = smoothstep(0.12, 0.42, edge) * uMyst * (0.55 + 0.45 * breath);
+      c.rgb += vec3(0.18, 0.42, 0.40) * rim * 0.32;
+      // ...and the whole thing sits on 한지: a fine paper fibre, still, never TV-static
+      float fib = vn(vUv * vec2(uAspect, 1.0) * 380.0) * 0.6 + vn(vUv * vec2(uAspect * 40.0, 900.0)) * 0.4;
+      c.rgb *= 0.985 + fib * 0.03;
       gl_FragColor = c;
     }`,
 });
@@ -1203,7 +1236,7 @@ composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-  tilt.uniforms.uRes.value.set(innerWidth, innerHeight);
+  tilt.uniforms.uRes.value.set(innerWidth, innerHeight); grade.uniforms.uAspect.value = innerWidth / innerHeight;
 });
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 // 자동 화질: if the machine can't hold ~50 fps, render fewer pixels (and lighter AO) so movement stays smooth
@@ -1526,6 +1559,8 @@ function dexWatch(dt) {
   if (map.memorial && near(map.memorial[0], map.memorial[1], 8)) dex.seen('places', 'memorial');
   if (map.lookout && near(map.lookout[0], map.lookout[1], 10)) dex.seen('places', 'lookout');
 }
+let mystGoal = 0;
+const mystSpots = [...(map.places ?? []).filter((p) => /당|굴|폭포|백록담/.test(p.name ?? '')).map((p) => p.xy ?? [p.x, p.y]).filter((q) => q && q[0] != null)];
 function loop() {
   const raw = clock.getDelta(), dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(raw, 0.05);
   adaptQuality(raw);
@@ -1545,7 +1580,7 @@ function loop() {
   updateQuest(t, dt);
   wisps?.update(dt, t);
   life?.update(dt, t);
-  updateFolk(dt);
+  updateFolk(dt); fauna?.update(dt, t);
   marks?.update(dt, t);
   sea?.update(dt, t);
   for (const st2 of statues) { st2.l.intensity = 1.8 + Math.sin(t * 2 + st2.g.position.x) * 0.5; st2.g.children[0].rotation.y = Math.sin(t * 0.3) * 0.08; }
@@ -1566,7 +1601,7 @@ function loop() {
   updateCamera(dt);
   xrayUniforms.uXP.value.set(player.group.position.x, player.group.position.y + 0.8, player.group.position.z); xrayUniforms.uXC.value.copy(camera.position);
   updateOccluders(dt);
-  const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
+  const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t); nightNow = st.night;
   world.water.userData.update(t);
   windClock.value = t;
   if (riding) {
@@ -1587,6 +1622,15 @@ function loop() {
   for (const it of items) if (!it.taken) it.mesh.position.y = 0.01;
   grade.uniforms.uNight.value = st.night;
   grade.uniforms.uWarm.value = Math.max(0.25, 1 - Math.abs(st.sunEl - 6) / 16) * (1 - st.night);
+  // 신비로움: thicker near a 당, a 신목, the sea's depths, at night
+  grade.uniforms.uTime.value = t;
+  if (frames % 10 === 0) {
+    let near = 0;
+    for (const sh of isleShrines?.sites ?? []) near = Math.max(near, 1 - Math.hypot(sh.cx - player.fx, sh.cy - player.fy) / 18);
+    for (const s2 of mystSpots) near = Math.max(near, 1 - Math.hypot(s2[0] - player.fx, s2[1] - player.fy) / 16);
+    mystGoal = Math.min(1, Math.max(0, near) * 0.9 + st.night * 0.35 + (sea?.active?.() ? 0.6 : 0) + (CAVE ? 0.4 : 0));
+  }
+  grade.uniforms.uMyst.value += (mystGoal - grade.uniforms.uMyst.value) * Math.min(1, dt * 1.5);
   renderer.toneMappingExposure = 1.05 + st.night * 0.7;
   const day = 1 - st.night;
   sky.sun.color.lerp(new THREE.Color(1.0, 0.82, 0.58), 0.55 * day);

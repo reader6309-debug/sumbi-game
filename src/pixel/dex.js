@@ -1,6 +1,7 @@
 // 섬 도감 (B): 만난 것들이 한 장씩 채워진다. 아직 못 만난 칸은 '???'.
 import { CATALOG, GRADES } from './wardrobe.js';
 import { sfx } from './audio.js';
+import { FAUNA_DEX } from './fauna.js';
 
 export const DEX = {
   fish: { name: '물고기', items: {
@@ -15,6 +16,7 @@ export const DEX = {
     붉은바다거북: '멸종위기종. 제주 바다를 오가는 거북. 잡지 않고 놓아준다.',
     상괭이: '멸종위기종. 웃는 얼굴을 닮은 작은 돌고래. 잡지 않고 놓아준다.',
   } },
+  beast: { name: '숨탄것', items: FAUNA_DEX },
   foe: { name: '검은 숨', items: {
     grunt: ['잡귀', '검은 숨이 사람 모양으로 엉긴 것. 웅크렸다가 일직선으로 덤벼든다.'],
     jar: ['항아리귀', '깨진 항아리를 뒤집어쓴 잡귀. 멀리서 느린 검은 구슬을 뱉는다. 빗창으로 벨 수 있다.'],
