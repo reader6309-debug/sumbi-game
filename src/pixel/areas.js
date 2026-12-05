@@ -127,6 +127,13 @@ export function buildWindMap() {
   for (let x = g0; x <= g1; x++) { M.walls.add(`${x},${gy0}`); M.walls.add(`${x},${gy1}`); }
   rect(g0, gy0 + 1, g1 - g0 + 1, gy1 - gy0 - 1, T.SAND);
   M.zones.gale = { x0: g0, x1: g1, y0: gy0 + 1, y1: gy1 - 1, dir: -1 }; // pushes toward -x (west)
+  // 바람막이 돌담 (real Jeju windbreaks): short stubs, staggered, far apart — the gust comes in beats (main.js),
+  // so you dash in the lull from the lee of one to the next, and raise your own 돌담 where the gap is too long
+  const breaks = [[17, 19], [17, 20], [23, 23], [23, 22], [31, 19], [31, 20]];
+  for (const [x, y] of breaks) M.walls.add(`${x},${y}`);
+  M.zones.galeRocks = breaks;
+  // 협자연대: the Joseon beacon platform that really stands on 섭지코지, at the gully's mouth; 방사탑 along the cliff
+  M.objects.push({ kind: 'bangsatap', x: g1 + 2.5, y: gy0 - 1.5 }, { kind: 'bangsatap', x: g1 + 2.5, y: gy1 + 2.5 });
   M.path([[1, 21], [g0, 21]], 2); M.path([[g1, 21], [40, 21]], 2);
   for (let y = 0; y < H; y++) if (y <= gy0 || y >= gy1) { M.walls.add(`${g1},${y}`); M.walls.add(`${g1 + 1},${y}`); } // cliffs: the gully is the only way east
   disc(45, 21, 7.6, 6.0, T.ROCK); disc(45, 21, 6.2, 4.8, T.SAND);
@@ -141,7 +148,7 @@ export function buildWindMap() {
   M.spawnAt = [2, 21];
   placeSigns(M, [
     { x: 4, y: 18, title: '섭지코지', lines: [['섭지코지 · 바람의 신당', ''], ['바닷바람이 골짜기를 따라 거꾸로 분다.', '']] },
-    { x: g0 - 2, y: 19, title: '맞바람 골', lines: [['바람에 밀려 앞으로 나아갈 수 없다!', ''], ['돌담(C)을 앞에 세우면 그 뒤에서는 바람이 잦아든다. 돌담에서 돌담으로 숨어 가자.', '']] },
+    { x: g0 - 2, y: 19, title: '맞바람 골', lines: [['바람이 숨을 쉬듯 몰아쳤다 잦아든다.', ''], ['억새가 눕기 시작하면 곧 돌풍이다. 잦아들 때 달려서(Shift) 바람막이 돌담 뒤로 숨자.', ''], ['돌담 사이가 너무 멀면, 내 돌담(C)을 세워 쉬어 가자.', '']] },
   ]);
   return M;
 }

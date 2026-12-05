@@ -538,3 +538,16 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 @keyframes motes { to { background-position: 30px -280px, -20px -180px; } }
 #undersea .gauge { position: absolute; left: 22px; top: 172px; padding: 4px 10px; background: rgba(8,40,52,.7); border: 2px solid rgba(140,230,240,.6); color: #dff8fa; font: 12px 'Galmuri11'; }
 #undersea .gauge b { margin-right: 6px; color: #8cf0ff; }
+/* 무기 칸 셋 — bottom-right, above the skill card */
+#arms { position: fixed; right: 18px; bottom: 92px; display: flex; gap: 6px; align-items: flex-end; pointer-events: none; z-index: 5; }
+#arms > div { width: 74px; padding: 5px 6px 6px; background: rgba(244,236,214,.94); border: 3px solid #6b4a2a; border-radius: 6px; box-shadow: 0 3px 0 rgba(0,0,0,.28); opacity: .78; transition: transform .15s, opacity .15s; }
+#arms > div.on { opacity: 1; transform: translateY(-4px); border-color: #b8862a; box-shadow: 0 0 0 2px #f4d88a, 0 4px 0 rgba(0,0,0,.3); }
+#arms > div.empty { background: rgba(60,48,36,.55); border-style: dashed; }
+#arms > div.empty b { color: #d8c8a8; font-weight: 400; }
+#arms small { font: 10px 'Galmuri9'; color: #8a6a4a; }
+#arms b { display: block; font: 700 11px 'Galmuri11'; line-height: 1.25; height: 28px; overflow: hidden; word-break: keep-all; }
+#arms i { display: block; height: 5px; margin-top: 3px; background: #3a2a1c; border-radius: 3px; overflow: hidden; }
+#arms i u { display: block; height: 100%; }
+#arms em { font: 10px 'Galmuri9'; color: #fff; text-shadow: 0 1px 2px #000; font-style: normal; align-self: center; writing-mode: vertical-rl; }
+.gr { font: 700 10px 'Galmuri9'; font-style: normal; margin-right: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; }
+body.cinema #arms, body.titling #arms { display: none !important; }

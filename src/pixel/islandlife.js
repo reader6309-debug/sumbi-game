@@ -115,7 +115,7 @@ export function createIslandLife(ctx) {
     const names = { deodeok: '더덕', pyogo: '표고버섯', omegi: '오메기떡', gyul: '진상 귤', bing: '빙떡' };
     hud(); ctx.stats?.inc('summits');
     if (c.halla) { // the top of the island: a whole shell more, for good
-      ctx.grow?.(); ctx.fanfare?.({ icon: ctx.icon, kicker: '한라산 꼭대기 · 백록담', title: '설문대할망의 보따리', desc: `엽전 ${don} · ${food.map((f) => names[f]).join(' · ')} · 체력 한 칸이 영원히 늘었다` });
+      ctx.grow?.(); ctx.onHalla?.(); ctx.fanfare?.({ icon: ctx.icon, kicker: '한라산 꼭대기 · 백록담', title: '설문대할망의 보따리', desc: `엽전 ${don} · ${food.map((f) => names[f]).join(' · ')} · 체력 한 칸이 영원히 늘었다 · 전설의 갑옷 「한라 산신의 숨결이 깃든 갑옷」을 입었다` });
     } else toast(`${c.name} 꼭대기의 보따리를 풀었다`, `엽전 ${don} · ${food.map((f) => names[f]).join(' · ')}`);
   }
   // ------------------------------------------------------------ 산비탈의 먹을거리 (표고는 숲 그늘, 더덕은 풀 비탈)

@@ -144,6 +144,7 @@ function placeDistricts() { // move each place's 3D pieces to where it now sits 
     const Z = {}; for (const [k, z] of Object.entries(L.zones ?? {})) Z[k] = Array.isArray(z) ? (typeof z[0] === 'number' ? [z[0] + d.ox, z[1] + d.oy] : z.map(([x, y]) => [x + d.ox, y + d.oy])) : { ...z, ...(z.x != null ? { x: z.x + d.ox, y: z.y + d.oy } : {}), ...(z.x0 != null ? { x0: z.x0 + d.ox, x1: z.x1 + d.ox, y0: z.y0 + d.oy, y1: z.y1 + d.oy } : {}), ...(z.door ? { door: z.door.map(([x, y]) => [x + d.ox, y + d.oy]) } : {}) };
     d.zones = Z;
     if (Z.gale) map.zones.gale = Z.gale;
+    if (Z.galeRocks) map.zones.galeRocks = Z.galeRocks;
     for (const e of L.exits ?? []) if (e.to === 'cave') map.exits.push({ ...e, tiles: (e.tiles ?? Array.from({ length: e.x1 - e.x0 + 1 }, (_, i) => [e.x0 + i, e.y])).map(([x, y]) => [x + d.ox, y + d.oy]), label: '김녕사굴' });
     const spots = L.enemySpots ?? (d.name === 'oreum' ? [[16, 18], [21, 8], [13, 20], [44, 36], [49, 10], [22, 31], [36, 38]] : []);
     for (const [x, y] of spots) map.enemySpots.push([x + d.ox, y + d.oy]);
@@ -351,7 +352,7 @@ const combat = createCombat({
     get dmg() { const n = powerN(); return (CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0); },
   },
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => { stats.inc('swings'); economy.wear('weapon'); }, onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => { stats.inc('hurt', n); economy.wear('armor', n); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => { if (!boss) return false; const g = mergeFx(closet.fx(), economy.fx()); const m = d * (1 + (g.atk ?? 0)); return boss.hit(x, z, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0), src); }, // a better weapon cracks armor faster
@@ -390,6 +391,11 @@ if (isleShrines) shrineSet.push(isleShrines);
 function shrineReward(site) { // every 당: a 숨결, and a choice — half a shell more, or a longer breath
   sfx('chime'); bag.sum = (bag.sum ?? 0) + 1; bag.dang = (bag.dang ?? 0) + 1; hud(); questKey = '';
   cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결 네 줌마다 체력이나 숨을 키울 수 있다' });
+  // 섬의 일곱 당을 모두 깨우면: 설문대할망의 창 (살 수 없는 전설의 무기)
+  if (isleShrines && isleShrines.sites.every((s) => isleShrines.save()[s.id]) && !bag.gear.owned.includes('weapon:seolmun') && !bag.seolmunGot) {
+    bag.seolmunGot = 1;
+    setTimeout(() => { economy.giveWeapon('seolmun', true); cine.fanfare({ icon: SHRINE_ICON, kicker: '섬의 신당을 모두 깨웠다 · 전설', title: '설문대할망의 숨결이 깃든 창', desc: '공격 +130% · 범위 +50% · 닳기 700 · R이나 1/2/3으로 바꿔 쥔다' }); }, 3200);
+  }
 }
 const shrines = {
   tryAct: (x, y) => shrineSet.some((sh) => sh.tryAct(x, y)), tryPush: (...a) => { for (const sh of shrineSet) { const r = sh.tryPush(...a); if (r) return r; } return false; },
@@ -549,10 +555,15 @@ function finishGame() {
 // wind pushing the player: the boss's suction, the gale gully. A 돌담 (or any solid) upwind shelters you.
 const extPush = { x: 0, y: 0 };
 // the lee of a wall: up to five tiles downwind of anything solid, one row either side
+let galeRockSet = null;
 function inLee(px, py) {
-  for (let x = Math.floor(px); x <= Math.floor(px + 5); x++) for (let y = Math.floor(py - 1); y <= Math.floor(py + 1); y++) if (world.solids.has(`${x},${y}`)) return true;
+  galeRockSet ??= new Set((map.zones?.galeRocks ?? []).map(([x, y]) => `${x},${y}`));
+  for (let x = Math.floor(px); x <= Math.floor(px + 5); x++) for (let y = Math.floor(py - 1); y <= Math.floor(py + 1); y++) if (world.solids.has(`${x},${y}`) || galeRockSet.has(`${x},${y}`)) return true;
   return false;
 }
+// the gale breathes: a lull, a warning (the 억새 lie down), then a gust nothing on foot can walk into
+let galeClock = 0, galeBeat = 0;
+function galePhase() { const p = galeClock % 5.0; return p < 2.0 ? 0 : p < 2.9 ? 1 : 2; }
 function shelteredFrom(px, py, sx, sy) { // is there something solid on the line from the source to you (within 3 tiles of you)?
   const dx = sx - px, dy = sy - py, d = Math.hypot(dx, dy) || 1;
   for (let k = 0.6; k <= Math.min(3, d); k += 0.4) { const x = Math.floor(px + (dx / d) * k), y = Math.floor(py + (dy / d) * k); if (world.solids.has(`${x},${y}`) || map.walls.has(`${x},${y}`)) return true; }
@@ -585,7 +596,7 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
 // 섬의 삶: 들판의 검은 숨(높이 따라), 꼭대기 보따리, 산비탈의 표고·더덕
 const BUNDLE_ICON = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const R = ['......cc........', '.....c..c.......', '....aaaaaa......', '..aaabaaabaa....', '.aabaaaaaabaa...', '.aaaaaaaaaaaa...', '.abaaaabaaaba...', '.aaaaaaaaaaaa...', '..aabaaaabaa....', '...aaaaaaaa.....', '....dddddd......', '...dddddddd.....']; const P = { a: '#8a2a3a', b: '#c84a5a', c: '#d8a030', d: '#4c515c' }; R.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y + 2, 1, 1); } })); return c.toDataURL(); })();
 const life = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandLife({ scene, map, world, player, combat, bag, toast, hud, stats, home: [vx(17), vy(22)], icon: BUNDLE_ICON,
-  late: () => MAIN_SKILLS.every((k) => combat.st.skills.includes(k)), grow: () => combat.bless(2, 0), fanfare: (o) => cine.fanfare(o), spark: (p, n, k) => combat.fx(p, n, k) }) : null;
+  late: () => MAIN_SKILLS.every((k) => combat.st.skills.includes(k)), grow: () => combat.bless(2, 0), onHalla: () => { const G = bag.gear; if (!G.owned.includes('armor:halla')) G.owned.push('armor:halla'); G.dura.halla = economy.GEAR.armor.halla.dura; G.armor = 'halla'; economy.drawArms(); }, fanfare: (o) => cine.fanfare(o), spark: (p, n, k) => combat.fx(p, n, k) }) : null;
 // 길의 사람들: 섬의 길을 오가는 나그네와 마을 어귀의 장돌뱅이 (가까이 가면 나타나고, 말을 걸면 소식을 들려준다)
 const FOLK_LOOKS = ['bobu', 'moksa', 'samchon', 'otjip', 'yut', 'okja'];
 const FOLK_LINES = [
@@ -675,7 +686,7 @@ function halmangMemory() {
     await c.narr('호오이—', '물 위로 떠오르며, 할망의 숨비소리를 처음으로 따라 불렀다.', 4);
     await c.fade(0, 1.2, true);
   }).then(() => {
-    bag.gear.owned = bag.gear.owned ?? []; if (!bag.gear.owned.includes('weapon:halmang')) bag.gear.owned.push('weapon:halmang'); bag.gear.weapon = 'halmang';
+    economy.giveWeapon('halmang', true);
     bag.sum = (bag.sum ?? 0) + 1; hud(); stats.inc('story');
     cine.fanfare({ icon: SKILL_ICONS.heom, kicker: '할망의 마지막 물질', title: '순덕 할망의 빗창', desc: `공격 +90% · 물속에서 숨이 덜 찬다 · 숨결 ${bag.sum} / 40` });
   });
@@ -805,6 +816,8 @@ addEventListener('keydown', (ev) => {
     if (e.code === 'KeyX') combat.attack();
     if (e.code === 'KeyC') combat.useSkill();
     if (e.code === 'KeyQ') combat.cycleSkill();
+    if (e.code === 'KeyR') economy.cycleArms();
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') economy.pickSlot(+e.code.slice(5) - 1);
   }
 });
 addEventListener('keyup', (ev) => {
@@ -1056,7 +1069,9 @@ function updatePlayer(dt) {
   // 바람: the gale gully on 섭지코지 blows you back west unless something solid stands upwind
   const GZ = map.zones?.gale;
   if (GZ && player.fx + 0.5 >= GZ.x0 && player.fx + 0.5 <= GZ.x1 + 1 && player.fy + 0.5 >= GZ.y0 && player.fy + 0.5 <= GZ.y1 + 1) {
-    if (!inLee(player.fx + 0.5, player.fy + 0.5)) { extPush.x += 5.0 * GZ.dir; galeT += dt; if (galeT > 0.8 && !galeWarned) { galeWarned = true; toast('맞바람에 밀려난다!', combat.st.skills.includes('dodam') ? '돌담(C)을 세우고 그 뒤에서 숨을 고르자 · 달리면(Shift) 조금씩 나아간다' : '돌담 세우기가 있어야 건널 수 있다'); } }
+    galeClock += dt; const ph = galePhase(); if (ph !== galeBeat) { galeBeat = ph; if (ph === 2) { sfx('glide'); shakeV.a = Math.max(shakeV.a, 0.12); } }
+    for (let i = 0, n = [1, 4, 14][ph]; i < n; i++) if (Math.random() < dt * 6) combat.fx(new THREE.Vector3(GZ.x0 + Math.random() * (GZ.x1 - GZ.x0), 0.3 + Math.random() * 1.6 + (map.surface ? map.surface(player.fx, player.fy) : 0), GZ.y0 + Math.random() * (GZ.y1 - GZ.y0 + 1)), 1, 'holy');
+    if (!inLee(player.fx + 0.5, player.fy + 0.5)) { extPush.x += [1.0, 3.0, 9.5][ph] * GZ.dir; if (ph === 2) galeT += dt; if (galeT > 0.8 && !galeWarned) { galeWarned = true; toast('돌풍에 밀려난다!', '바람은 몰아쳤다 잦아든다 · 잦아들 때 달려서(Shift) 바람막이 돌담 뒤로' + (combat.st.skills.includes('dodam') ? ' · 멀면 내 돌담(C)을 세우자' : '')); } }
     else galeT = 0;
     if (Math.random() < dt * 30) combat.fx(new THREE.Vector3(player.fx + 1 + Math.random() * 3, 0.4 + Math.random(), player.fy + 0.5 + (Math.random() - 0.5) * 2), 1, 'holy');
   }

@@ -13,18 +13,18 @@ import { josa } from './saves.js';
 // ---------------------------------------------------------------- 장터 물건
 export const GEAR = {
   weapon: {
-    bitchang: { name: '할망의 빗창', price: 0, fx: {}, desc: '물질할 때 전복을 따던 쇠꼬챙이. 손에 익는다.' },
-    sword: { name: '바람의 숨결이 깃든 검', price: 45, fx: { atk: 0.35, reach: 0.2 }, desc: '공격 +35% · 범위 +20% · 휘두르면 바람이 따른다' },
-    bow: { name: '한라의 숨결이 깃든 활', price: 60, fx: { bow: 1 }, desc: '화살을 쏜다 · 멀리서 잡귀를 맞힌다 (3연사 마지막 화살은 관통)' },
-    hwal_gold: { name: '용왕의 숨결이 깃든 작살', price: 120, fx: { atk: 0.6, reach: 0.4, thirdPlus: 1 }, desc: '공격 +60% · 범위 +40% · 3연타 마지막 일격 +1' },
-    halmang: { name: '순덕 할망의 빗창', price: null, fx: { atk: 0.9, reach: 0.35, thirdPlus: 1, waterBreath: -0.4 }, desc: '공격 +90% · 범위 +35% · 물속에서 숨이 덜 찬다 · 할망이 마지막 물질에 들고 간 빗창 · 사고팔 수 없다' },
-    seolmun: { name: '설문대할망의 숨결이 깃든 창', price: 320, fx: { atk: 1.3, reach: 0.5, thirdPlus: 1 }, desc: '공격 +130% · 범위 +50% · 섬을 빚은 거인 할망의 창 · 큰 싸움을 위한 무기' },
+    bitchang: { name: '할망의 빗창', price: 0, grade: 0, dura: null, fx: {}, desc: '물질할 때 전복을 따던 쇠꼬챙이. 손에 익는다.' },
+    sword: { name: '바람의 숨결이 깃든 검', price: 45, grade: 1, dura: 160, fx: { atk: 0.35, reach: 0.2 }, desc: '공격 +35% · 범위 +20% · 휘두르면 바람이 따른다' },
+    bow: { name: '한라의 숨결이 깃든 활', price: 60, grade: 1, dura: 120, fx: { bow: 1 }, desc: '화살을 쏜다 · 멀리서 잡귀를 맞힌다 (3연사 마지막 화살은 관통)' },
+    hwal_gold: { name: '용왕의 숨결이 깃든 작살', price: 120, grade: 2, dura: 280, fx: { atk: 0.6, reach: 0.4, thirdPlus: 1 }, desc: '공격 +60% · 범위 +40% · 3연타 마지막 일격 +1' },
+    halmang: { name: '순덕 할망의 빗창', price: null, grade: 3, dura: null, fx: { atk: 0.9, reach: 0.35, thirdPlus: 1, waterBreath: -0.4 }, desc: '공격 +90% · 범위 +35% · 물속에서 숨이 덜 찬다 · 할망이 마지막 물질에 들고 간 빗창 · 사고팔 수 없다' },
+    seolmun: { name: '설문대할망의 숨결이 깃든 창', price: null, from: '섬 곳곳의 신당 일곱 곳을 모두 깨우면', grade: 3, dura: 700, fx: { atk: 1.3, reach: 0.5, thirdPlus: 1 }, desc: '공격 +130% · 범위 +50% · 섬을 빚은 거인 할망의 창 · 큰 싸움을 위한 무기' },
   },
   armor: {
     none: { name: '평상복', price: 0, fx: {}, desc: '' },
-    leather: { name: '흑우 가죽의 숨결이 깃든 갑옷', price: 40, fx: { def: -0.25 }, desc: '받는 피해 -25%' },
-    stone: { name: '돌하르방의 숨결이 깃든 갑옷', price: 90, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
-    halla: { name: '한라 산신의 숨결이 깃든 갑옷', price: 260, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
+    leather: { name: '흑우 가죽의 숨결이 깃든 갑옷', price: 40, grade: 1, dura: 60, fx: { def: -0.25 }, desc: '받는 피해 -25%' },
+    stone: { name: '돌하르방의 숨결이 깃든 갑옷', price: 90, grade: 2, dura: 120, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
+    halla: { name: '한라 산신의 숨결이 깃든 갑옷', price: null, from: '한라산 백록담에서', grade: 3, dura: 320, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
   },
   // heal: 체력 (반 칸 단위) · sta: 숨 · extra: 기운 (숨 막대 위에 금빛으로 더 쌓이는 숨) — 음식마다 다르다
   food: {
@@ -70,6 +70,38 @@ const DRAW_PRICE = 30;
 export function createEconomy(ctx) {
   const { scene, bag, player, map, world } = ctx;
   bag.gear = bag.gear ?? { weapon: 'bitchang', armor: 'none', owned: ['weapon:bitchang', 'armor:none'] };
+  // 무기 칸 셋 · 갑옷 하나 · 닳는 정도 (좋은 것일수록 오래 간다 · 전설의 것은 퀘스트로만)
+  const G0 = bag.gear; G0.slots ??= [G0.weapon ?? 'bitchang', null, null]; G0.sel ??= Math.max(0, G0.slots.indexOf(G0.weapon)); G0.dura ??= {};
+  for (const [k, id] of G0.owned.map((q) => q.split(':'))) { const it = GEAR[k]?.[id]; if (it?.dura && G0.dura[id] == null) G0.dura[id] = it.dura; if (k === 'weapon' && !G0.slots.includes(id) && G0.slots.includes(null)) G0.slots[G0.slots.indexOf(null)] = id; }
+  G0.weapon = G0.slots[G0.sel] ?? 'bitchang';
+  const GRADE = [['보통', '#6a6a6a'], ['좋음', '#2a7a4a'], ['귀함', '#2a5aa8'], ['전설', '#b8862a']];
+  const gradeTag = (it) => `<i class="gr" style="color:${GRADE[it.grade ?? 0][1]}">${GRADE[it.grade ?? 0][0]}</i>`;
+  function giveWeapon(id, quiet) { // into an empty slot (three at most)
+    const G = bag.gear; if (!G.owned.includes(`weapon:${id}`)) G.owned.push(`weapon:${id}`); const it = GEAR.weapon[id]; if (it?.dura) G.dura[id] = it.dura;
+    if (!G.slots.includes(id)) { let i = G.slots.indexOf(null); if (i < 0) { i = G.sel; const old = GEAR.weapon[G.slots[i]]; if (!quiet) ctx.toast(`${josa(old.name, '을를')} 보따리에 넣었다`, '무기 칸은 셋 · 장터에서 다시 바꿔 쥘 수 있다'); } G.slots[i] = id; G.sel = i; }
+    else G.sel = G.slots.indexOf(id);
+    G.weapon = G.slots[G.sel]; ctx.onGear(); drawArms(); if (!quiet) ctx.toast(`${josa(it.name, '을를')} 쥐었다`, it.desc); return true;
+  }
+  function pickSlot(i) { const G = bag.gear; if (i < 0 || i > 2 || !G.slots[i]) return; G.sel = i; G.weapon = G.slots[i]; ctx.onGear(); drawArms(); sfx('blip'); }
+  function cycleArms() { const G = bag.gear; for (let k = 1; k <= 3; k++) { const i = (G.sel + k) % 3; if (G.slots[i]) { pickSlot(i); return; } } }
+  function wear(kind, n = 1) { // a blow given (weapon) or taken (armour) wears the thing down; at nothing it breaks
+    const G = bag.gear, id = kind === 'weapon' ? G.weapon : G.armor, it = GEAR[kind]?.[id]; if (!it?.dura) return;
+    G.dura[id] = (G.dura[id] ?? it.dura) - n;
+    if (G.dura[id] === Math.floor(it.dura * 0.15)) ctx.toast(`${it.name}이 많이 닳았다`, '곧 부러질 것 같다');
+    if (G.dura[id] <= 0) {
+      delete G.dura[id]; G.owned.splice(G.owned.indexOf(`${kind}:${id}`), 1); sfx('hurt');
+      if (kind === 'weapon') { G.slots[G.sel] = null; if (!G.slots.includes('bitchang')) { const i = G.slots.indexOf(null); G.slots[i] = 'bitchang'; } G.sel = G.slots.indexOf('bitchang'); G.weapon = 'bitchang'; } else G.armor = 'none';
+      ctx.toast(`${it.name}이 부러졌다!`, kind === 'weapon' ? '할망의 빗창으로 돌아간다' : '맨몸이다'); ctx.onGear();
+    }
+    drawArms();
+  }
+  const arms = document.createElement('div'); arms.id = 'arms'; document.body.appendChild(arms);
+  function drawArms() {
+    const G = bag.gear;
+    arms.innerHTML = G.slots.map((id, i) => { const it = id && GEAR.weapon[id]; const d = it?.dura ? Math.max(0, (G.dura[id] ?? it.dura) / it.dura) : 1;
+      return `<div class="${i === G.sel ? 'on' : ''} ${it ? '' : 'empty'}"><small>${i + 1}</small>${it ? `<b style="color:${GRADE[it.grade ?? 0][1]}">${it.name.replace(/의 숨결이 깃든 /, ' ').replace('순덕 ', '')}</b><i><u style="width:${d * 100}%;background:${d < 0.2 ? '#d84a3a' : d < 0.5 ? '#e8b030' : '#5ab87a'}"></u></i>` : '<b>빈 칸</b>'}</div>`; }).join('') + `<em>R 바꾸기</em>`;
+  }
+  drawArms();
   bag.food = bag.food ?? {};
   bag.fish = bag.fish ?? {};
   bag.bounty = bag.bounty ?? { kills: 0, level: 0 };
@@ -115,8 +147,8 @@ export function createEconomy(ctx) {
         const [slot] = TABS[tab];
         if (slot === 'resell') { // half price back for gear you no longer use, and spare food
           const L = [];
-          for (const k of bag.gear.owned) { const [sl, id] = k.split(':'); const it = GEAR[sl]?.[id]; if (!it || !it.price || bag.gear[sl] === id) continue; const p = Math.floor(it.price / 2);
-            L.push({ label: it.name, right: `${p} 엽전`, detail: `산 값의 절반에 되판다 · ${it.desc}`, on: () => { bag.gear.owned.splice(bag.gear.owned.indexOf(k), 1); bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
+          for (const k of [...bag.gear.owned]) { const [sl, id] = k.split(':'); const it = GEAR[sl]?.[id]; if (!it || !it.price || bag.gear[sl] === id) continue; const wornOut = it.dura ? (bag.gear.dura[id] ?? it.dura) / it.dura : 1, p = Math.max(1, Math.floor(it.price / 2 * wornOut));
+            L.push({ label: it.name, right: `${p} 엽전`, detail: `산 값의 절반 (닳은 만큼 덜) · ${it.desc}`, on: () => { bag.gear.owned.splice(bag.gear.owned.indexOf(k), 1); if (sl === 'weapon') { const si = bag.gear.slots.indexOf(id); if (si >= 0) bag.gear.slots[si] = null; drawArms(); } delete bag.gear.dura[id]; bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
           for (const [id, it] of Object.entries(GEAR.food)) if ((bag.food[id] ?? 0) > 0 && it.price) { const p = Math.max(1, Math.floor(it.price / 2));
             L.push({ label: `${it.name} <em>${bag.food[id]}개</em>`, right: `${p} 엽전`, detail: '음식은 절반 값에 되판다', on: () => { bag.food[id]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(it.name, '을를')} 되팔았다.`, `+${p} 엽전`); } }); }
           return L.length ? L : [{ label: '되팔 물건이 없다', dim: true, detail: '쓰지 않는 무기·갑옷과 남는 음식을 절반 값에 되판다 (지금 쓰는 것은 못 판다)' }];
@@ -126,9 +158,11 @@ export function createEconomy(ctx) {
         return Object.entries(GEAR[slot]).filter(([, it]) => it.price > 0 || slot !== 'food').map(([id, it]) => {
           if (slot === 'food') return { label: `${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: `${gives(it)} · ${it.desc}`, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; ctx.stats?.inc('bought'); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } };
           const have = owned(slot, id), worn = bag.gear[slot] === id;
-          return { label: it.name, right: worn ? '착용 중' : have ? '보유 · E 착용' : `${it.price} 엽전`, detail: it.desc, on: () => {
-            if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); ctx.stats?.inc('bought'); sfx('get'); }
-            bag.gear[slot] = id; ctx.onGear(); ctx.toast(`${josa(it.name, '을를')} ${slot === 'weapon' ? '손에 쥐었다' : '입었다'}.`, it.desc);
+          if (it.price == null && !have) return { label: `${gradeTag(it)}${it.name}`, right: '살 수 없다', dim: true, detail: `${it.from ?? '특별한 일을 해내면'} 얻는다 · ${it.desc}` };
+          return { label: `${gradeTag(it)}${it.name}`, right: worn ? '착용 중' : have ? '보유 · E 쥐기' : `${it.price} 엽전`, detail: `${it.dura ? `닳기 ${have ? (bag.gear.dura[id] ?? it.dura) : it.dura} / ${it.dura} · ` : '닳지 않는다 · '}${it.desc}`, on: () => {
+            if (slot === 'weapon') { if (!have) { if (bag.gear.slots.every(Boolean)) { ctx.toast('무기 칸이 가득 찼다 (세 자루)', '되팔기로 하나 비우고 사자'); return; } if (!pay(it.price)) return; ctx.stats?.inc('bought'); sfx('get'); } giveWeapon(id); return; }
+            if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); if (it.dura) bag.gear.dura[id] = it.dura; ctx.stats?.inc('bought'); sfx('get'); }
+            bag.gear[slot] = id; ctx.onGear(); ctx.toast(`${josa(it.name, '을를')} 입었다.`, it.desc);
           } };
         });
       },
@@ -227,10 +261,9 @@ export function createEconomy(ctx) {
   }
 
   // ---------------------------------------------------------------- 도박: 투전 (높다/낮다), 윷 (패 맞히기)
-  // 투전: 1~10 패 하나가 펼쳐지고, 다음 패가 높은지 낮은지 건다. 같으면 판이 먹는다. 맞히면 ×1.9.
-  //   (같은 패 1/10 + 판 수수료 → 기대값 약 0.86, 오래 하면 잃는다)
-  // 윷: 막대 하나가 등(평평한 면)으로 떨어질 확률 0.6. 도 15% ×5.8 · 개 35% ×2.6 · 걸 35% ×2.6 · 윷 13% ×7 · 모 2.6% ×35
-  //   (모든 판의 기대값 약 0.9 — 가끔 크게 따지만 오래 하면 판이 이긴다)
+  // 노름판은 손님 편이다 (Henry: 따는 쪽으로). 투전: 같은 패면 판돈을 돌려준다 · 맞히면 ×2 (쉬운 쪽에 걸면 기대값 1.1 남짓)
+  // 홀짝: 주모 손이 서툴러 어느 쪽에 걸든 58% 맞는다 · ×1.9 → 기대값 1.10
+  // 윷: 막대 하나가 등으로 떨어질 확률 0.6. 도 15% ×7 · 개 35% ×3.2 · 걸 35% ×3.2 · 윷 13% ×8.5 · 모 2.6% ×42 (기대값 1.07~1.11)
   const BETS = [5, 10, 30, 100];
   const BROKE = '엽전이 모자라 걸 수 없다 · 낚시·현상금·장터에 물고기를 팔아 벌자';
   const fit = (bet) => { while (bet > 0 && BETS[bet] > (bag.don ?? 0)) bet--; return bet; }; // never sit on a stake you can't afford
@@ -242,26 +275,27 @@ export function createEconomy(ctx) {
       if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
       bag.don -= BETS[bet]; ctx.hud(); ctx.stats?.bet(BETS[bet]);
       const next = 1 + Math.floor(Math.random() * 10);
-      const win = next !== card && (high ? next > card : next < card);
+      if (next === card) { bag.don += BETS[bet]; ctx.hud(); sfx('blip'); msg = `${card} → ${next}  같은 패 · 판돈을 돌려받았다`; return; }
+      const win = high ? next > card : next < card;
       const pick = high ? '높다' : '낮다';
-      if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx('pick'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  땄다! +${w}`; }
-      else { sfx('hurt'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  ${next === card ? '같은 패, 판이 먹었다' : '잃었다'}`; }
+      if (win) { const w = BETS[bet] * 2; bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx('pick'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  땄다! +${w}`; }
+      else { sfx('hurt'); msg = `「${pick}」에 ${BETS[bet]} · ${card} → ${next}  잃었다`; }
       card = next; bet = fit(bet);
     };
     openPanel({
       title: '주막 투전판', footer: '←→ 판돈 · ↑↓ 고르기 · E 걸기 · Esc 일어나기',
-      top: () => `<div class="cardbox"><i>${card}</i><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '지금 패보다 다음 패가 높을지 낮을지 건다. 같은 패는 판이 먹는다.')}</span></div>${stakes(bet)}`,
+      top: () => `<div class="cardbox"><i>${card}</i><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '지금 패보다 다음 패가 높을지 낮을지 건다. 같은 패면 판돈을 돌려준다.')}</span></div>${stakes(bet)}`,
       key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = moveBet(bet, c); return true; } return false; },
-      rows: () => [{ label: '다음 패가 더 높다', right: '×1.9', dim: card === 10, on: () => play(true) }, { label: '다음 패가 더 낮다', right: '×1.9', dim: card === 1, on: () => play(false) }],
+      rows: () => [{ label: '다음 패가 더 높다', right: '×2', dim: card === 10, on: () => play(true) }, { label: '다음 패가 더 낮다', right: '×2', dim: card === 1, on: () => play(false) }],
     });
   }
-  // 홀짝: 주모가 엽전을 한 움큼 쥐고, 홀인지 짝인지 맞힌다. ×1.9 (판의 몫 5%)
+  // 홀짝: 주모가 엽전을 한 움큼 쥐고, 홀인지 짝인지 맞힌다. ×1.9 (손님에게 조금 기운 판)
   function holjjak() {
     let bet = fit(1), msg = '';
     const play = (odd) => {
       if ((bag.don ?? 0) < BETS[bet]) { msg = BROKE; sfx('blip'); return; }
       bag.don -= BETS[bet]; ctx.hud(); ctx.stats?.bet(BETS[bet]);
-      const n = 1 + Math.floor(Math.random() * 12), win = (n % 2 === 1) === odd;
+      const win = Math.random() < 0.58, n = 2 * (1 + Math.floor(Math.random() * 6)) - ((win === odd) ? 1 : 0);
       if (win) { const w = Math.round(BETS[bet] * 1.9); bag.don += w; ctx.hud(); ctx.stats?.won(w); sfx('pick'); msg = `「${odd ? '홀' : '짝'}」에 ${BETS[bet]} · 손을 펴니 엽전 ${n}닢!  땄다 +${w}`; }
       else { sfx('hurt'); msg = `「${odd ? '홀' : '짝'}」에 ${BETS[bet]} · 손을 펴니 엽전 ${n}닢… 잃었다`; }
       bet = fit(bet);
@@ -273,7 +307,7 @@ export function createEconomy(ctx) {
       rows: () => [{ label: '홀 (엽전 수가 홀수)', right: '×1.9', on: () => play(true) }, { label: '짝 (엽전 수가 짝수)', right: '×1.9', on: () => play(false) }],
     });
   }
-  const YUT = [['도', 5.8], ['개', 2.6], ['걸', 2.6], ['윷', 7], ['모', 35]];
+  const YUT = [['도', 7], ['개', 3.2], ['걸', 3.2], ['윷', 8.5], ['모', 42]];
   function yut() {
     let bet = fit(1), msg = '';
     const throwYut = (pickI) => {
@@ -385,7 +419,7 @@ export function createEconomy(ctx) {
     return out;
   }
   return {
-    key, isOpen: () => !!panel, close: closePanel, market, eatMenu, gukbap, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
+    key, isOpen: () => !!panel, close: closePanel, market, giveWeapon, pickSlot, cycleArms, wear, drawArms, GEAR, eatMenu, gukbap, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
     useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`돌하르방 부적이 막아 냈다!`, buffs.shield ? `남은 방패 ${buffs.shield}번` : '부적의 힘이 다했다'); return true; } return false; },
     gearName: () => GEAR.weapon[bag.gear.weapon]?.name ?? '',
     reward: (n) => { bag.don = (bag.don ?? 0) + n; ctx.hud(); ctx.coinToast?.(n); },
