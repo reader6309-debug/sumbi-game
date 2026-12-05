@@ -513,3 +513,4 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 #weather.turn { animation: wxTurn .7s ease; }
 @keyframes wxTurn { 0% { transform: rotateX(90deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
 #hp .sh.half { width: 16px; overflow: hidden; } /* 반 칸짜리 껍데기: 왼쪽 반쪽만 */
+#hp .sh.e img { opacity: .9; }

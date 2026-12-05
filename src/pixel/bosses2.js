@@ -62,6 +62,7 @@ function shots(scene, ctx) {
 }
 // a common frame: HP, start / leave / death reset, flashing on hit
 function frame(ctx, { name, sub, hp, zone, onReset }) {
+  hp = Math.round(hp * (ctx.power ?? 1)); // later bosses (more powers back) are sturdier
   const st = { phase: ctx.done ? 'free' : 'sleep', mt: 0, hp, hpMax: hp, flash: 0, away: 0, started: false };
   const bar = makeBar(name, sub);
   const tg = telegraphs(ctx.scene), sh = shots(ctx.scene, ctx);
@@ -188,7 +189,7 @@ function wingVox(side) {
 }
 export function createBird(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: '용머리 해안을 맴도는 바다새의 왕', hp: 64, zone: Z });
+  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: '용머리 해안을 맴도는 바다새의 왕', hp: 50, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(birdVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);
@@ -271,7 +272,7 @@ function giantVox() {
 function armVox() { const v = new Vox(); v.box(-2, -14, -2, 2, 0, 2, (x, y, z) => (h3(x, y, z) < 0.3 ? 0x3e424a : 0x5e626c)); v.box(-3, -19, -3, 3, -14, 3, 0x4a4e58); v.box(-3, -19, 3, 3, -17, 3, 0x9a4ad8); return v; }
 export function createGiant(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const F = frame(ctx, { name: '오백장군 바위 거인', sub: '검은 숨에 깨어난 장군 바위', hp: 72, zone: Z });
+  const F = frame(ctx, { name: '오백장군 바위 거인', sub: '검은 숨에 깨어난 장군 바위', hp: 58, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(giantVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);
@@ -403,8 +404,8 @@ function rootVox(form) {
 function handVox(form) { const v = new Vox(); v.ball(0, 0, 0, 3.4, 2.4, 4, (x, y, z) => (h3(x, y, z) < 0.15 ? (form === 2 ? 0xff7a2a : 0x6a3aa8) : 0x140e1c)); for (let i = -2; i <= 2; i++) v.box(i * 1.4 | 0, -1, 3, i * 1.4 | 0, 0, 6, 0x0e0a14); return v; }
 export function createRoot(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const HP = [45, 45, 60];
-  const F = frame(ctx, { name: '검은 숨의 근원', sub: '섬을 덮은 모든 검은 숨의 뿌리', hp: HP[0], zone: Z });
+  const HP = [45, 45, 60].map((h) => Math.round(h * (ctx.power ?? 1)));
+  const F = frame({ ...ctx, power: 1 }, { name: '검은 숨의 근원', sub: '섬을 덮은 모든 검은 숨의 뿌리', hp: HP[0], zone: Z });
   const { st, bar, tg, sh } = F;
   st.stage = 0; // 0: 첫 모습 · 1: 각성 · 2: 다른 모습 (최종)
   const g = new THREE.Group(); scene.add(g);

@@ -339,7 +339,11 @@ if (!INTRO && !TITLE) stats.add('areas', MAPNAME);
 function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] ?? 0) + v; return o; }
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
-  tough: VILLAGE || INTRO ? null : CAVE ? { hp: 1.7, dmg: 1.5 } : NEWAREA ? { hp: 2, dmg: 2 } : { hp: 1.3, dmg: 1 }, // 던전일수록 질기고 아프다
+  tough: VILLAGE || INTRO ? null : { // 던전일수록 질기고, 신당의 힘을 되찾을수록(이야기가 갈수록) 세상의 검은 숨도 세진다
+    // 난이도 곡선: 네 힘을 찾기 전에는 쉬움~보통(잘 피하면 평이하게), 힘을 되찾을수록 · 엔딩에 가까울수록 단단하고 아프게
+    get hp() { const n = powerN(); return (CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0); },
+    get dmg() { const n = powerN(); return (CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0); },
+  },
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
@@ -430,8 +434,8 @@ if (CAVE) {
   const door = makeSeal(map.zones.boss.door), lakeSeal = makeSeal(map.zones.seal);
   door.set(false); lakeSeal.set(!saved.bossDone);
   boss = createBoss({
-    scene, map, player, saved,
-    spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+    scene, map, player, saved, power: bossPower(),
+    spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(bossBlow('snake', n)), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 4.2),
     seal: (on) => { door.set(on); if (on) dex.seen('foe', 'snake'); playMusic(on ? 'boss' : 'cave', { fade: on ? 0.6 : 3 }); },
     summon: (wave) => { // waves grow as the fight goes on; never more than 7 at once
@@ -468,12 +472,17 @@ const BOSSDEF = {
 };
 const BD = BOSSDEF[MAPNAME];
 // On the island each boss lives at its own place; it is made when you come near, and only the one you are near takes turns.
+// 난이도 곡선: 앞의 네 신당 보스는 체력은 많아도 잘 피하면 평이하게 깰 수 있게, 뒤로 갈수록 세게
+const BOSS_BLOW = { snake: 0.6, bird: 0.65, giant: 0.75, wind: 0.8, final: 1 };
+function powerN() { let sk; try { sk = combat.st.skills; } catch (e) { sk = saved.skills ?? []; } return sk.filter((k) => MAIN_SKILLS.includes(k)).length; } // how many of the four powers are back
+function bossPower() { return 0.85 + powerN() * 0.12; } // a boss fought later (with more powers back) is sturdier and hits harder
+function bossBlow(key, n) { const m = n * (BOSS_BLOW[key] ?? 1) * bossPower(); return Math.max(1, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0)); }
 function makeBoss(key, Z, base = 0) {
   const BD = BOSSDEF[key];
   const grp = new THREE.Group(); grp.position.y = base; scene.add(grp); // a boss up a mountain stands on its own floor
   return BD.make({ W, H, ground: ISLAND ? (x, z) => map.surface(x, z) - base : null,
-    scene: grp, map, player, saved, zone: Z, done: !!saved[BD.flag],
-    spark: (p, n, k) => combat.fx(base ? p.clone().setY(p.y + base) : p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+    scene: grp, map, player, saved, zone: Z, done: !!saved[BD.flag], power: bossPower(),
+    spark: (p, n, k) => combat.fx(base ? p.clone().setY(p.y + base) : p, n, k), hurt: (n) => combat.hurt(bossBlow(key, n)), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 3.6),
     onStart: () => { dex.seen('foe', BD.dex); playMusic('boss', { fade: 0.6 }); },
     onReset: () => playMusic(ISLAND ? 'village' : NEWAREA?.music ?? 'oreum', { fade: 3 }),

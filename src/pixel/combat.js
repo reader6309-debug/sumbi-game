@@ -92,10 +92,13 @@ export function createCombat(ctx) {
   function drawHp() {
     if (lastHp === st.hp) return; lastHp = st.hp;
     let h = '';
-    for (let i = 0; i < st.hpMax / 2; i++) {
-      const v = st.hp - i * 2, half = i * 2 + 1 === st.hpMax; // an odd maximum ends in half a shell — a half shell, not a whole one half-dark
-      h += `<span class="sh${half ? ' half' : ''}"><img src="${SHELL_EMPTY}">${v > 0 ? `<img src="${SHELL_FULL}" style="clip-path:inset(0 ${v >= 2 || half ? 0 : 50}% 0 0)">` : ''}</span>`;
-    }
+    // 껍데기 세기: 두 칸이 껍데기 하나, 남은 한 칸은 처음부터 반쪽 껍데기. 반쯤 어두운 통짜 껍데기는 없다.
+    const hp = Math.max(0, Math.round(st.hp)), full = Math.floor(hp / 2), half = hp % 2;
+    for (let i = 0; i < full; i++) h += `<span class="sh"><img src="${SHELL_FULL}"></span>`;
+    if (half) h += `<span class="sh half"><img src="${SHELL_FULL}"></span>`;
+    let empty = st.hpMax - hp - half; // the bitten-off half of a half shell is simply gone
+    for (; empty >= 2; empty -= 2) h += '<span class="sh e"><img src="' + SHELL_EMPTY + '"></span>';
+    if (empty === 1) h += `<span class="sh half e"><img src="${SHELL_EMPTY}"></span>`;
     vital.querySelector('#hp').innerHTML = h;
   }
   let wallCd = 0; // 돌담 cooldown (seconds)
@@ -217,14 +220,17 @@ export function createCombat(ctx) {
     if (e.hp <= 0) { e.dying = 0.001; sfx('dissolve'); ctx.onKill?.(e.kind); }
   }
   const heals = [];
-  function dropHeal(x, y) { // a little 전복 to eat: half a shell of health — bobs, glows, and rolls to you when you come close
-    const v = new Vox(); v.ball(0, 1, 0, 3.2, 1.5, 2.5, (X, Y, Z) => (Y > 1 ? ((X + Z) & 1 ? 0x5a6a48 : 0x6e7e56) : (X * X + Z * Z < 3 ? 0xf6e8cc : 0xd8c8a8)));
-    for (const [a, b] of [[-2, 1], [0, 2], [2, 1]]) v.set(a, 3, b, 0xa8d8c8); // the shell's mother-of-pearl holes
+  // 잡귀가 흩어지며 남긴 먹을거리: 큰 것은 전복(체력 한 칸), 작은 것은 오분자기(반 칸). 배가 부르면 보따리에 넣는다.
+  const DROP = { jeonbok: { name: '전복', amt: 2, r: 3.4, top: [0x5a6a48, 0x6e7e56], rim: 0xd8c8a8, halo: 0xffa08a }, obunjagi: { name: '오분자기', amt: 1, r: 2.4, top: [0x7a5a3a, 0x8e6a44], rim: 0xe0c8a8, halo: 0xffc8a0 } };
+  function dropHeal(x, y, kind = 'obunjagi') { // bobs, glows, and rolls to you when you come close
+    const D = DROP[kind];
+    const v = new Vox(); v.ball(0, 1, 0, D.r, 1.5, D.r * 0.78, (X, Y, Z) => (Y > 1 ? D.top[(X + Z) & 1] : (X * X + Z * Z < 3 ? 0xf6e8cc : D.rim)));
+    for (const [a, b] of kind === 'jeonbok' ? [[-2, 1], [0, 2], [2, 1]] : [[-1, 1], [1, 1]]) v.set(a, 3, b, 0xa8d8c8); // the shell's mother-of-pearl holes
     const m = new THREE.Group(); m.add(voxMesh(v, 1 / 14, [0, 0, 0]));
-    const halo = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.36, 24).rotateX(-Math.PI / 2), glowMat(0xff8a8a, 1.6)); halo.material.opacity = 0.55; halo.position.y = -0.32; m.add(halo);
-    const hl = new THREE.PointLight(0xffb0a0, 1.4, 2.4, 2); hl.position.y = 0.3; m.add(hl);
+    const halo = new THREE.Mesh(new THREE.RingGeometry(0.2, kind === 'jeonbok' ? 0.42 : 0.33, 24).rotateX(-Math.PI / 2), glowMat(D.halo, 1.6)); halo.material.opacity = 0.55; halo.position.y = -0.32; m.add(halo);
+    const hl = new THREE.PointLight(D.halo, 1.4, 2.4, 2); hl.position.y = 0.3; m.add(hl);
     m.position.set(x, surf(x, y) + 0.35, y); scene.add(m);
-    heals.push({ m, x, y, t: 0, halo });
+    heals.push({ m, x, y, t: 0, halo, kind });
   }
   const shards = [];
   function dropShard(x, y) {
@@ -434,7 +440,7 @@ export function createCombat(ctx) {
 
   // ---------------------------------------------------------------- damage & death
   let hitsTaken = 0, gyulUsed = false, revived = false;
-  const foeDmg = (n) => Math.round(n * (ctx.tough?.dmg ?? 1)); // field foes in dungeons hit harder
+  const foeDmg = (n) => { const m = n * (ctx.tough?.dmg ?? 1); return Math.max(1, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0)); }; // ×1.3 really means a third of the blows bite deeper; never 0
   function hurtPlayer(n, from) {
     if (st.inv > 0 || st.dead || dive > 0) return;
     const g = G();
@@ -670,7 +676,7 @@ export function createCombat(ctx) {
         e.model.scale.setScalar(e.K.scale * (1 - k * 0.8)); e.model.position.y = k * 0.5; e.mat.emissiveIntensity = 0.6 * (1 - k);
         if (Math.random() < dt * 60) spark(new THREE.Vector3(e.x + rnd(-0.3, 0.3), surf(e.x, e.y) + rnd(0.2, 1.0), e.y + rnd(-0.3, 0.3)), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.8, 2.0), rnd(-0.4, 0.4)), life: 1.0, size: 0.1, grow: 2.5 });
         e.lane.material.opacity = e.ring.material.opacity = e.disc.material.opacity = 0;
-        if (k >= 1) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); dropShard(e.x, e.y); if (!st.noHeal && Math.random() < (st.hp <= 2 ? 0.7 : 0.4)) dropHeal(e.x + 0.4, e.y); }
+        if (k >= 1) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); dropShard(e.x, e.y); if (!st.noHeal && (e.kind === 'brute' || Math.random() < 0.8)) dropHeal(e.x + 0.4, e.y, e.kind === 'brute' ? 'jeonbok' : 'obunjagi'); }
         continue;
       }
       e.flash = Math.max(0, e.flash - dt); e.mat.emissiveIntensity = e.flash > 0 ? 1.6 : 0;
@@ -775,10 +781,14 @@ export function createCombat(ctx) {
     for (let i = heals.length - 1; i >= 0; i--) {
       const h = heals[i]; h.t += dt; h.m.rotation.y += dt * 1.6;
       const hd = Math.hypot(h.x - p.x, h.y - p.y);
-      if (hd < 2.2 && hd > 0.05 && st.hp < st.hpMax) { const k = Math.min(1, dt * 5 / hd); h.x += (p.x - h.x) * k; h.y += (p.y - h.y) * k; } // rolls to you
+      if (hd < 2.2 && hd > 0.05) { const k = Math.min(1, dt * 5 / hd); h.x += (p.x - h.x) * k; h.y += (p.y - h.y) * k; } // rolls to you
       h.m.position.set(h.x, surf(h.x, h.y) + 0.35 + Math.sin(h.t * 3) * 0.07, h.y); h.halo.material.opacity = 0.35 + 0.25 * Math.sin(h.t * 4);
       if (h.t > 26) h.m.visible = Math.floor(h.t * 8) % 2 === 0; // blinks before it fades
-      if (Math.hypot(h.x - p.x, h.y - p.y) < 0.8 && st.hp < st.hpMax) { scene.remove(h.m); heals.splice(i, 1); st.hp = Math.min(st.hpMax, st.hp + 1); drawHp(); sfx('pick'); ctx.toast('전복을 먹었다.', '체력 반 칸 회복'); }
+      if (Math.hypot(h.x - p.x, h.y - p.y) < 0.8) {
+        scene.remove(h.m); heals.splice(i, 1); sfx('pick'); const D = DROP[h.kind] ?? DROP.obunjagi;
+        if (st.hp < st.hpMax) { st.hp = Math.min(st.hpMax, st.hp + D.amt); drawHp(); ctx.stats?.add('food', D.name); ctx.toast(`${D.name}${D.amt === 2 ? '을' : '를'} 먹었다.`, D.amt === 2 ? '체력 한 칸 회복' : '체력 반 칸 회복'); }
+        else { const id = h.kind === 'jeonbok' ? 'rawJeonbok' : 'obunjagi'; ctx.bag.food = ctx.bag.food ?? {}; ctx.bag.food[id] = (ctx.bag.food[id] ?? 0) + 1; ctx.toast(`${D.name}${D.amt === 2 ? '을' : '를'} 보따리에 넣었다.`, '배가 부르다 · 다치면 F로 먹자'); }
+      }
       else if (h.t > 30) { scene.remove(h.m); heals.splice(i, 1); }
     }
     // shards: bob and get picked up

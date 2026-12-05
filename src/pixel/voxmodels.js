@@ -223,8 +223,8 @@ export function jeongnangPost() { const v = new Vox(); v.box(-1, 0, -1, 1, 7, 1,
 export function pole() { const v = new Vox(); v.box(-9, 0, 0, 9, 0, 0, (x) => (x % 4 === 0 ? 0x6a4a2e : 0x8a6644)); return v; }
 export function signVox() {
   const v = new Vox();
-  v.box(0, 0, 0, 0, 5, 0, 0x6a4228);
-  v.box(-4, 5, 0, 4, 9, 0, (x, y) => (y === 9 || y === 5 || Math.abs(x) === 4) ? 0x4a2e1c : 0xa8744a);
+  v.box(0, 0, 0, 0, 6, 0, 0x6a4228); // a wider board so the words read from where the camera stands
+  v.box(-6, 6, 0, 6, 11, 0, (x, y) => (y === 11 || y === 6 || Math.abs(x) === 6) ? 0x4a2e1c : 0xa8744a);
   return v;
 }
 export function dodaebul() {

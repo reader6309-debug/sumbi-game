@@ -320,7 +320,7 @@ export function buildWorld(scene, map, sky) {
       }
       case 'sign': { // the board carries its words (the place it stands for), burnt into the wood
         m = new THREE.Group(); m.add(voxMesh(VM.signVox(), E, [0, 0, 0]));
-        if (o.title) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshStandardMaterial({ map: paintSign(THREE, o.title), roughness: 0.9 })); face.position.set(E / 2, 7.5 * E, E + 0.004); m.add(face); }
+        if (o.title) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.56), new THREE.MeshStandardMaterial({ map: paintSign(THREE, o.title), roughness: 0.9 })); face.position.set(E / 2, 9 * E, E + 0.004); m.add(face); }
         block(o.x, o.y); break;
       }
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }

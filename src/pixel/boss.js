@@ -39,7 +39,7 @@ export function createBoss(ctx) {
   const Z = map.zones.boss;
   const done = !!ctx.saved.bossDone;
   const N = 16, SP = 0.62;
-  const ARMORED = [2, 4, 6, 8, 10, 12], AHP = 6, MASK = 9; // the first dungeon's guardian: six armour plates and a hard mask
+  const PW = ctx.power ?? 1, ARMORED = [2, 4, 6, 8, 10, 12], AHP = Math.max(3, Math.round(4.5 * PW)), MASK = Math.round(7.5 * PW); // the first guardian: six plates and a mask — firm, but fair for someone with no powers yet
   const g = new THREE.Group(); scene.add(g);
   const mat = voxMat.clone(); mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0;
   const segs = [];
