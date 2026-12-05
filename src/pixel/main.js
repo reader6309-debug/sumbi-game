@@ -583,6 +583,52 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
 const BUNDLE_ICON = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const R = ['......cc........', '.....c..c.......', '....aaaaaa......', '..aaabaaabaa....', '.aabaaaaaabaa...', '.aaaaaaaaaaaa...', '.abaaaabaaaba...', '.aaaaaaaaaaaa...', '..aabaaaabaa....', '...aaaaaaaa.....', '....dddddd......', '...dddddddd.....']; const P = { a: '#8a2a3a', b: '#c84a5a', c: '#d8a030', d: '#4c515c' }; R.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y + 2, 1, 1); } })); return c.toDataURL(); })();
 const life = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandLife({ scene, map, world, player, combat, bag, toast, hud, stats, home: [vx(17), vy(22)], icon: BUNDLE_ICON,
   late: () => MAIN_SKILLS.every((k) => combat.st.skills.includes(k)), grow: () => combat.bless(2, 0), fanfare: (o) => cine.fanfare(o), spark: (p, n, k) => combat.fx(p, n, k) }) : null;
+// 길의 사람들: 섬의 길을 오가는 나그네와 마을 어귀의 장돌뱅이 (가까이 가면 나타나고, 말을 걸면 소식을 들려준다)
+const FOLK_LOOKS = ['bobu', 'moksa', 'samchon', 'otjip', 'yut', 'okja'];
+const FOLK_LINES = [
+  [['날 춥수다. 한라산엔 눈이 하영 왔댄 헙디다.', '날이 춥네요. 한라산엔 눈이 많이 왔다더군요.']],
+  [['검은 숨 따문에 밤길은 안 댕겨마씸.', '검은 숨 때문에 밤길은 안 다녀요.']],
+  [['오일장 가는 길이우다. 귤 팔앙 쌀 사젠마씸.', '오일장 가는 길이에요. 귤 팔아서 쌀 사려고요.']],
+  [['오름 꼭대기에 누게가 보따리 놔뒀댄 헙디다. 높은 디일수록 좋은 게 있댄.', '오름 꼭대기에 누가 보따리를 놔뒀다더군요. 높은 곳일수록 좋은 게 있대요.']],
+  [['당에 가믄 머리 써사 헙니다. 신덜이 시험을 낸댄 마씸.', '당에 가면 머리를 써야 해요. 신들이 시험을 낸대요.']],
+  [['물허벅 지엉 물 길레 감수다. 용천수가 따뜻허우다.', '물허벅 지고 물 길으러 가요. 용천수가 따뜻해요.']],
+  [['말 몰앙 목장 가는 중이우다. 말은 해치지 맙서예.', '말 몰고 목장 가는 중이에요. 말은 해치지 마세요.']],
+  [['비탈에 표고버섯이영 더덕이 숨어 이수다. 배고프믄 캐 먹읍서.', '비탈에 표고버섯이랑 더덕이 숨어 있어요. 배고프면 캐 드세요.']],
+  [['산에 올라갈수록 검은 숨이 짙어마씸. 조심헙서.', '산에 올라갈수록 검은 숨이 짙어요. 조심하세요.']],
+];
+const folk = [];
+let folkT = 0;
+const folkMarts = ISLAND && !INTRO && !TITLE && !ENDING ? (map.places ?? []).filter((p) => (p.kind === 'village' || p.kind === 'port') && !map.distMask?.[map.idx(Math.round(p.x), Math.round(p.y))]).map((p) => {
+  let best = null, bd = 99; for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) { const x = Math.round(p.x) + dx, y = Math.round(p.y) + dy; if (!map.inb(x, y) || !map.road[map.idx(x, y)]) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x + 1, y]; } }
+  return best ? { x: best[0], y: best[1], name: p.name, a: null } : null; }).filter(Boolean) : [];
+function updateFolk(dt) {
+  if (!ISLAND || INTRO || TITLE || ENDING) return;
+  for (const f of folk) { // walk on along the road
+    const a = f.a, dx = f.to[0] - a.fx, dy = f.to[1] - a.fy, d = Math.hypot(dx, dy);
+    if (talkingTo === f || d < 0.05) {
+      if (talkingTo !== f) { const opts = []; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = f.to[0] + ox, y = f.to[1] + oy; if (map.inb(x, y) && map.road[map.idx(x, y)] && !f.seen.includes(`${x},${y}`)) opts.push([x, y]); } f.to = opts.length ? opts[Math.floor(Math.random() * opts.length)] : f.seen.length ? f.seen.shift().split(',').map(Number) : f.to; f.seen.push(`${f.to[0]},${f.to[1]}`); if (f.seen.length > 10) f.seen.shift(); }
+      a.moving = 0;
+    } else { const st = Math.min(d, dt * 1.5); a.fx += dx / d * st; a.fy += dy / d * st; a.tx = Math.round(a.fx); a.ty = Math.round(a.fy); a.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); a.moving = 1; a.place(); }
+    a.update(dt, t, talkingTo === f ? 1 : 0);
+  }
+  for (const m of folkMarts) if (m.a) m.a.update(dt, t, talkingTo === m ? 1 : 0);
+  folkT -= dt; if (folkT > 0) return; folkT = 1;
+  for (let i = folk.length - 1; i >= 0; i--) if (Math.hypot(folk[i].a.fx - player.fx, folk[i].a.fy - player.fy) > 70 && talkingTo !== folk[i]) { scene.remove(folk[i].a.group); folk.splice(i, 1); }
+  if (folk.length < 6) for (let k = 0; k < 30; k++) { // a new traveller somewhere on the road ahead, out of sight
+    const a = Math.random() * 6.283, r = 24 + Math.random() * 22, x = Math.round(player.fx + Math.cos(a) * r), y = Math.round(player.fy + Math.sin(a) * r);
+    if (!map.inb(x, y) || !map.road[map.idx(x, y)] || map.distMask?.[map.idx(x, y)]) continue;
+    const look = FOLK_LOOKS[Math.floor(Math.random() * FOLK_LOOKS.length)];
+    folk.push({ a: new Actor(LOOKS[look], x, y, 'down'), to: [x, y], seen: [`${x},${y}`], lines: FOLK_LINES[Math.floor(Math.random() * FOLK_LINES.length)], name: '길 가는 사람' }); break;
+  }
+  for (const m of folkMarts) { const d = Math.hypot(m.x - player.fx, m.y - player.fy); if (!m.a && d < 60) m.a = new Actor(LOOKS.jangdol, m.x, m.y, 'down'); else if (m.a && d > 90) { scene.remove(m.a.group); m.a = null; } }
+}
+function talkFolk(fx, fy) {
+  const f = folk.find((q) => Math.abs(q.a.fx - fx) < 0.8 && Math.abs(q.a.fy - fy) < 0.8);
+  if (f) { talkingTo = f; f.a.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir]; say(f.name, f.lines, () => { talkingTo = null; stats.inc('talks'); }); return true; }
+  const m = folkMarts.find((q) => q.a && Math.abs(q.x - fx) < 0.8 && Math.abs(q.y - fy) < 0.8);
+  if (m) { talkingTo = m; m.a.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir]; say(`장돌뱅이 · ${m.name.split(' · ')[0]} 어귀`, [['어서 옵서. 먼 길 가는 사람헌티 필요한 건 다 이수다.', '어서 오세요. 먼 길 가는 사람에게 필요한 건 다 있어요.']], () => { talkingTo = null; economy.market(); }); return true; }
+  return false;
+}
 const marks = ISLAND && !INTRO && !TITLE && !ENDING ? createLandmarks({ scene, map, world, player, paintSign }) : null; // 명소
 window.__life = life; window.__marks = marks; setTimeout(() => { window.__isle = isleShrines; }, 0);
 // 흩어진 숨결
@@ -781,6 +827,7 @@ function act() {
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   if (life?.tryAct(fx, fy)) return;
+  if (talkFolk(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
   if (it) { it.taken = true; scene.remove(it.mesh); scene.remove(it.glint); bag[it.kind]++; stats.add('picks', it.kind); hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
@@ -1421,6 +1468,7 @@ function loop() {
   updateQuest(t, dt);
   wisps?.update(dt, t);
   life?.update(dt, t);
+  updateFolk(dt);
   marks?.update(dt, t);
   // 숨결 4줌마다 할망의 힘: 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
   if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 4) > (bag.growthGiven ?? 0)) {
