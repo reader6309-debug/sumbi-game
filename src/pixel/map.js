@@ -121,7 +121,7 @@ export function buildMap() {
   const r = (n) => (Math.sin(n * 91.7) * 43758.5) % 1;
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
     const edge = x < 2 || x > W - 3 || y > H - 3;
-    if (edge && at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 7 + y)) > 0.25) objects.push({ kind: 'pine', x: x + 0.5 + (r(x + y * 3) * 0.3), y: y + 0.6 });
+    if (edge && at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && Math.abs(r(x * 7 + y)) > 0.85 && (x + y) % 3 === 0) objects.push({ kind: 'pine', x: x + 0.5 + (r(x + y * 3) * 0.3), y: y + 0.6 }); // (the village now opens onto the whole island: only a few pines at its edge, never a wall of trunks)
   }
   for (const [x, y] of [[33, 11], [36, 11], [46, 11], [50, 12], [12, 11], [2, 11], [52, 18], [22, 27], [32, 28], [53, 26]]) if (at(x, y) === T.GRASS) objects.push({ kind: 'pine', x: x + 0.5, y: y + 0.6 });
   for (const [x, y] of [[22, 15], [31, 15], [12, 20], [41, 19], [22, 29], [41, 28], [53, 21]]) if (at(x, y) === T.GRASS && !walls.has(`${x},${y}`)) objects.push({ kind: 'camellia', x: x + 0.5, y: y + 0.6, big: true });
@@ -249,7 +249,7 @@ export function buildOreumMap() {
   for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) {
     const edge = x < 2 || x > W - 3 || y > H - 3;
     const free = at(x, y) === T.GRASS && !walls.has(`${x},${y}`) && heights[y * W + x] === 0;
-    if (edge && free && r(x * 7 + y) > 0.25 && !(y < 2 && x > 23 && x < 30)) objects.push({ kind: 'pine', x: x + 0.5, y: y + 0.6 });
+    if (edge && free && r(x * 7 + y) > 0.8 && (x + y) % 3 === 0 && !(y < 2 && x > 23 && x < 30)) objects.push({ kind: 'pine', x: x + 0.5, y: y + 0.6 });
     else if (free && !edge && drift(x, y) > 0.62 && at(x, y) === T.GRASS && !(x > px0 - 1 && x < px0 + pw && y > py0 - 1 && y < py0 + ph)) {
       for (let k = 0; k < 2; k++) objects.push({ kind: 'eoksae', x: x + 0.1 + r(x + y + k * 9) * 0.8, y: y + 0.1 + r(x * y + 1 + k * 5) * 0.8 });
     }

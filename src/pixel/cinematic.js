@@ -55,10 +55,11 @@ export function createCinematic({ scene, player }) {
   pillar.visible = rays.visible = false; scene.add(pillar, rays);
   let fan = null;
   function fanfare({ icon, kicker, title, desc }, done) {
+    if (fan) { const old = fan; fan = null; old.T.forEach(clearTimeout); old.off(); old.done?.(); } // a new fanfare closes the one still showing (it never leaves its skip behind)
     st.busy = 1; const T = [setTimeout(() => sfx('get'), 1000)];
     $('#lb').classList.add('on');
-    fan = { t: 0, done, T };
-    fan.off = skippable(() => { if (!fan) return; fan.T.forEach(clearTimeout); fan.t = 5.79; const gg = $('#get'); gg.classList.remove('on', 'off'); $('#lb').classList.remove('on'); });
+    const me = fan = { t: 0, done, T };
+    fan.off = skippable(() => { if (!fan) return; fan.T.forEach(clearTimeout); fan.t = 5.79; const gg = $('#get'); gg.classList.remove('on', 'off'); $('#lb').classList.remove('on'); }, () => fan === me);
     player.dir = 'down';
     const g = $('#get');
     g.querySelector('img').src = icon; g.querySelector('small').textContent = kicker;

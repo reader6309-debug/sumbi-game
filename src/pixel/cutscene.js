@@ -130,7 +130,7 @@ export function createCutscene({ camera, fill = (t) => t }) {
   // ---- run a script
   async function play(script, { onSkip, noSkip } = {}) {
     st.active = true; st.skip = false; st.hold = 0; jobs = []; advance = null;
-    const offSkip = noSkip ? () => {} : skippable(skipNow); // a few moments are meant to be lived through, not skipped
+    const offSkip = noSkip ? () => {} : skippable(skipNow, () => st.active); // a few moments are meant to be lived through, not skipped
     el.classList.remove('hide'); document.body.classList.add('cinema', 'cutting');
     cam.pos.copy(camera.position); cam.look.set(0, 0, 0);
     const c = { wait, tween, shot, follow, walk, face, say, narr, fade, bars, chapter, cards, place, get skipping() { return st.skip; } };

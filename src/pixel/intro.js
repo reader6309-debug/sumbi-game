@@ -48,7 +48,7 @@ export function createIntro(ctx) {
   function caption(lines, ms = 2600) {
     return new Promise((res) => {
       let i = 0, h = 0, over = false;
-      const off = skippable(() => { over = true; clearTimeout(h); cap.classList.remove('on'); res('skip'); });
+      const off = skippable(() => { over = true; clearTimeout(h); cap.classList.remove('on'); res('skip'); }, () => !over);
       const next = () => {
         if (over) return;
         if (i >= lines.length) { over = true; off(); cap.classList.remove('on'); setTimeout(res, 600); return; }

@@ -12,9 +12,9 @@ function ensure() {
   document.body.appendChild(el);
 }
 function show() { el?.classList.toggle('on', stack.length > 0); }
-export function skippable(fn) {
+export function skippable(fn, alive = null) { // alive(): optional check — once it says no, the entry quietly leaves (no stale hint over gameplay)
   ensure();
-  const h = { fn }; stack.push(h); show();
+  const h = { fn, alive }; stack.push(h); show();
   return () => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); show(); };
 }
 export const skipActive = () => stack.length > 0;
@@ -35,6 +35,7 @@ addEventListener('blur', () => { holding = false; });
 
 function tick(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  for (let i = stack.length - 1; i >= 0; i--) { let ok = true; try { ok = !stack[i].alive || stack[i].alive(); } catch (e) { ok = false; } if (!ok) { stack.splice(i, 1); show(); } }
   if (stack.length && el) {
     hold = holding ? hold + dt / HOLD : Math.max(0, hold - dt * 3);
     el.querySelector('b').style.width = `${Math.min(1, hold) * 100}%`;

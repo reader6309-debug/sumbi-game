@@ -177,7 +177,8 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
       const inside = x >= 0 && y >= 0 && x < d.LW && y < d.LH;
       if (inside) {
         const t = L.at(x, y); typ[i] = t; distMask[i] = d.k + 1;
-        if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
+        if (WATER(t) && d.base > 0.8) { typ[i] = T.LIME; land[i] = 1; elev[i] = d.base + Math.max(0, lh(x, y)) - 0.12; } // a stream up in the hills (영실's 얼음 내) is frozen over: flat ice you walk straight across, never a pit to fall into
+        else if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
         else { land[i] = 1; elev[i] = d.base + lh(x, y); }
         if (L.walls.has(`${x},${y}`)) walls0.push(i);
       } else if (land[i]) {
@@ -289,6 +290,8 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
     for (let c = goal; c >= 0 && prev[c] !== c; c = prev[c]) { const cx = c % W, cy = (c / W) | 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!inb(cx + dx, cy + dy)) continue; const n = idx(cx + dx, cy + dy); if (typ[n] === T.DEEP) { typ[n] = T.SEA; elev[n] = Math.max(elev[n], -6.5); } } }
   }
+  // nor box in a village: no field wall right along a hand-made place's edge, so its lanes open onto the island
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = idx(x, y); if (!walls[i] || distMask[i]) continue; if (distMask[i - 1] || distMask[i + 1] || distMask[i - W] || distMask[i + W] || distMask[i - W - 1] || distMask[i - W + 1] || distMask[i + W - 1] || distMask[i + W + 1]) walls[i] = 0; }
   // field walls never cut a road
   for (let i = 0; i < N; i++) if (road[i] && !distMask[i]) walls[i] = 0;
 

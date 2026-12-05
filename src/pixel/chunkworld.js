@@ -14,9 +14,9 @@ const PAL = {
   [T.DEEP]: [0x40586a, 0x3a5062], [T.SEA]: [0x8a9a8a, 0x7e8e80], [T.SHALLOW]: [0xd9cfa2, 0xcfc596], [T.SAND]: [0xf4e8c4, 0xece0b6],
   [T.ROCK]: [0x545a66, 0x4a505c], [T.GRASS]: [0x8cbd68, 0x80b25e], [T.PATH]: [0xdcc28e, 0xd2b884], [T.YARD]: [0xd8bf8a, 0xceb47e],
   [T.SOIL]: [0x6e4e36, 0x664830], [T.FIELD]: [0x9a8a4e, 0x8e7e44], [T.FOREST]: [0x4e6a3a, 0x445e32], [T.MEADOW]: [0xb4a860, 0xaa9e56],
-  [T.ALPINE]: [0x86906a, 0x7a8460],
+  [T.ALPINE]: [0x86906a, 0x7a8460], [T.LIME]: [0xcfe2ec, 0xbcd2e0], // (LIME on the island = frozen stream ice)
 };
-const RANK = { [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.MEADOW]: 6, [T.YARD]: 6, [T.PATH]: 7, [T.GRASS]: 7, [T.FOREST]: 8, [T.ALPINE]: 8 };
+const RANK = { [T.LIME]: 3, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.MEADOW]: 6, [T.YARD]: 6, [T.PATH]: 7, [T.GRASS]: 7, [T.FOREST]: 8, [T.ALPINE]: 8 };
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 
 export function createIslandWorld(scene, map, sky, { snow } = {}) {
@@ -135,15 +135,17 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
       if (map.keep?.[i]) continue; // a 당's swept ground: its own 돌담 and 신목, nothing else
       if (map.wallBits[i]) { VM.addWallTile(wallV, x, y, { base: Math.round(map.rawH(x, y) * 8) - 2, courses: 3 }); walls++; continue; }
       if (map.solidBits[i] || map.road[i]) { if (map.road[i] && t !== T.SAND && r < 0.03) put(G.tuft[r2 * 4 | 0], wx, wz, 0.8); continue; }
+      // no tree trunk may stand where people pass: beside a road, or on the edge of a village (its lanes run out into the island here)
+      let open = false; for (let dy = -3; dy <= 3 && !open; dy++) for (let dx = -3; dx <= 3 && !open; dx++) { if (!map.inb(x + dx, y + dy)) continue; const j = (y + dy) * W + x + dx; if (map.distMask?.[j] || (Math.abs(dx) <= 1 && Math.abs(dy) <= 1 && map.road[j])) open = true; }
       if (t === T.FOREST) {
-        const m = map.rawH(x, y) * 40, dense = m > 1100 ? 0.12 : 0.3;
-        if (r < dense) { const big = r2 < 0.5; put(m > 900 || r2 < 0.3 ? G.pine[(r2 * 4) | 0] : G.broad[(r2 * 3) | 0], wx, wz, big ? 1.5 + r * 2 : 1.0 + r * 1.5, r2 * 6.28); if (big) treeSolid[i] = 1; }
+        const m = map.rawH(x, y) * 40, dense = (m > 1100 ? 0.12 : 0.3) * (open ? 0.35 : 1);
+        if (r < dense) { const big = r2 < 0.5; put(m > 900 || r2 < 0.3 ? G.pine[(r2 * 4) | 0] : G.broad[(r2 * 3) | 0], wx, wz, big ? 1.5 + r * 2 : 1.0 + r * 1.5, r2 * 6.28); if (big && !open) treeSolid[i] = 1; }
         else if (r < dense + 0.12) put(G.tuft[(r2 * 4) | 0], wx, wz, 1.2);
       } else if (t === T.MEADOW) {
         if (r < 0.32) put(G.eoksae[(r2 * 4) | 0], wx, wz, 1.1 + r2 * 0.4, r * 6.28, windMat);
         else if (r < 0.34) put(G.rock[(r2 * 3) | 0], wx, wz, 0.6 + r2 * 0.6, r2 * 6);
       } else if (t === T.GRASS) {
-        if (r < 0.06) put(G.tuft[(r2 * 4) | 0], wx, wz, 1); else if (r < 0.075 && map.dCoast[i] > 6) { put(G.pine[(r2 * 4) | 0], wx, wz, 1.3 + r2, r * 6); treeSolid[i] = 1; }
+        if (r < 0.06) put(G.tuft[(r2 * 4) | 0], wx, wz, 1); else if (r < 0.075 && map.dCoast[i] > 6 && !open) { put(G.pine[(r2 * 4) | 0], wx, wz, 1.3 + r2, r * 6); treeSolid[i] = 1; }
       } else if (t === T.SOIL) { if (r < 0.5) put(G.radish[(r2 * 2) | 0], x + 0.5, y + 0.5, 1, r * 6); }
       else if (t === T.ROCK) { if (r < 0.1) put(G.rock[(r2 * 3) | 0], wx, wz, 0.5 + r2 * 0.9, r2 * 6); }
       else if (t === T.ALPINE) { if (r < 0.12) put(G.tuft[(r2 * 4) | 0], wx, wz, 0.9); else if (r < 0.15) put(G.pine[(r2 * 4) | 0], wx, wz, 0.7 + r2 * 0.5, r * 6); else if (r < 0.17) put(G.rock[(r2 * 3) | 0], wx, wz, 0.6 + r2 * 0.5, r * 6); }
