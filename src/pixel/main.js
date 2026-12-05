@@ -1402,7 +1402,7 @@ function adaptQuality(rawDt) {
   if (cut?.active() || cine.busy()) { perf.good = 0; return; } // a cutscene's one-off hitch (streaming the far shore) must not cost the whole game its sharpness
   // the cheap things go first (ambient occlusion, shadow detail), the picture's sharpness last — and it all comes back when the frame rate does
   const LV = [
-    () => ao.setQualityMode('Medium'), () => ao.setQualityMode('Low'), () => { ao.enabled = false; },
+    () => ao.setQualityMode('Medium'), () => ao.setQualityMode('Low'), () => ao.setQualityMode('Performance'), // (never switch the AO pass off: it is also what draws the scene)
     () => { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; },
   ];
   const maxPr = Math.min(devicePixelRatio, 2), minPr = fps < 26 ? 0.75 : Math.min(1, devicePixelRatio);
@@ -1418,7 +1418,7 @@ function adaptQuality(rawDt) {
     if (perf.good >= 3) { // steady and smooth for a while: give back one step
       perf.good = 0;
       if (perf.pr < maxPr) setPr(Math.min(maxPr, perf.pr + 0.25));
-      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(4096, 4096); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } if (perf.lv === 2) ao.enabled = true; perf.lv--; LV[Math.min(perf.lv, 1)](); }
+      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(4096, 4096); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
     }
   } else perf.good = 0;
 }
