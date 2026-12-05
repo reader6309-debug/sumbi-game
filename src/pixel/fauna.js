@@ -19,13 +19,13 @@ const R = (a, b) => a + Math.random() * (b - a);
 // ------------------------------------------------------------ models (one tile = 16 voxels)
 function noru() {
   const v = new Vox(), C = 0x8a6a48, D = 0x6a4e34, L = 0xb89a78;
-  v.ball(0, 10, 0, 2.6, 2.8, 5.2, (x, y, z) => (z < -3 && y < 12 ? 0xf4f0e6 : y > 11 ? D : C)); // white rump patch
-  for (const [x, z] of [[-2, -4], [1, -4], [-2, 3], [1, 3]]) { v.box(x, 0, z, x + 1, 8, z, D); v.set(x, 0, z, 0x2a1e14); v.set(x + 1, 0, z, 0x2a1e14); }
-  for (let i = 0; i < 5; i++) v.box(-1, 11 + i, 4 + Math.round(i * 0.5), 0, 12 + i, 5 + Math.round(i * 0.5), C); // neck
-  v.ball(-0.5, 17, 8, 1.6, 1.6, 2.4, C); v.box(-1, 16, 10, 0, 16, 11, 0x1e1610); // head, black nose
-  v.set(-2, 18, 8, 0x0c0a08); v.set(1, 18, 8, 0x0c0a08);
-  v.box(-3, 19, 7, -2, 20, 7, L); v.box(1, 19, 7, 2, 20, 7, L); // ears
-  v.box(-1, 20, 8, -1, 23, 8, 0x5a4430); v.box(0, 20, 8, 0, 23, 8, 0x5a4430); v.set(-2, 22, 8, 0x5a4430); v.set(1, 22, 8, 0x5a4430); // small winter antlers
+  v.ball(0, 8, 0, 3, 3, 5.6, (x, y, z) => (z < -3 && y < 12 ? 0xf4f0e6 : y > 11 ? D : C)); // white rump patch
+  for (const [x, z] of [[-2, -4], [1, -4], [-2, 3], [1, 3]]) { v.box(x, 0, z, x + 1, 6, z, D); v.set(x, 0, z, 0x2a1e14); v.set(x + 1, 0, z, 0x2a1e14); }
+  for (let i = 0; i < 4; i++) v.box(-1, 9 + i, 4 + i, 0, 10 + i, 5 + i, C); // neck, leaning forward
+  v.ball(-0.5, 14, 9, 1.7, 1.7, 2.6, C); v.box(-1, 13, 11, 0, 13, 12, 0x1e1610); // head, black nose
+  v.set(-2, 15, 9, 0x0c0a08); v.set(1, 15, 9, 0x0c0a08);
+  v.box(-3, 16, 8, -2, 17, 8, L); v.box(1, 16, 8, 2, 17, 8, L); // ears
+  v.box(-1, 17, 9, -1, 19, 9, 0x5a4430); v.box(0, 17, 9, 0, 19, 9, 0x5a4430); v.set(-2, 19, 9, 0x5a4430); v.set(1, 19, 9, 0x5a4430); // small winter antlers
   return v;
 }
 function kkwong() { // 장끼: copper body, blue-green neck, white collar, red face, long barred tail
@@ -55,9 +55,15 @@ function egret() {
   v.box(-1, 0, 0, -1, 8, 0, 0x1e1e22); v.box(1, 0, 0, 1, 8, 0, 0x1e1e22); v.set(-1, 0, 1, 0xd8c040); v.set(1, 0, 1, 0xd8c040); // black legs, yellow feet (쇠백로)
   return v;
 }
-function dongbak() {
+function dongbak() { // built big and drawn small: olive back, yellow throat, white belly, the white eye ring
   const v = new Vox();
-  v.ball(0, 1, 0, 1, 1, 1.5, (x, y) => (y < 0.5 ? 0xe8e4c8 : 0x8aa83a)); v.set(-1, 2, 1, 0xffffff); v.set(1, 2, 1, 0xffffff); v.set(0, 1, 2, 0x2a2a2e); v.box(0, 1, -2, 0, 1, -3, 0x6a8a2a);
+  v.ball(0, 4, 0, 3, 3, 4.2, (x, y, z) => (y > 4.5 ? 0x7a9a2a : z > 1.5 && y > 2.5 ? 0xe8d040 : 0xece8d8));
+  v.ball(0, 7, 3, 2.4, 2.4, 2.4, (x, y) => (y > 6 ? 0x8aaa30 : 0xe8d040));
+  for (const sx of [-1, 1]) { v.set(sx * 2, 8, 4, 0xffffff); v.set(sx * 2, 7, 4, 0xffffff); v.set(sx * 2, 8, 5, 0xffffff); v.set(sx * 3, 7, 4, 0xffffff); v.set(sx * 2, 7, 5, 0x0c0a08); }
+  v.box(0, 7, 5, 0, 7, 7, 0x3a3a3e);
+  for (const sx of [-1, 1]) v.box(sx * 3, 4, -2, sx * 3, 6, 2, 0x5a7a22); // wings
+  v.box(-1, 4, -6, 1, 5, -4, 0x5a7a22); // tail
+  v.box(-1, 0, 0, -1, 1, 0, 0x6a6a72); v.box(1, 0, 0, 1, 1, 0, 0x6a6a72);
   return v;
 }
 function pig() {
@@ -77,12 +83,35 @@ function dolphin() {
   v.box(0, -1, 15, 0, 0, 17, G); v.set(-2, 1, 10, 0x0c0a08); v.set(2, 1, 10, 0x0c0a08);
   return v;
 }
-function mullet() { const v = new Vox(); v.ball(0, 0, 0, 0.9, 1.1, 3.4, (x, y) => (y > 0.3 ? 0x5a6a7a : 0xd8dce0)); v.box(0, -1, -4, 0, 1, -4, 0x5a6a7a); return v; }
+function mullet() { // 숭어: long and silver, a blue-grey back, faint stripes, forked tail
+  const v = new Vox();
+  v.ball(0, 0, 0, 2, 2.4, 8, (x, y, z) => (y > 1.2 ? 0x5a6a7e : (y + 1) % 2 === 0 && y > -1 ? 0xa8b0b8 : 0xdde2e6));
+  for (let i = 0; i < 3; i++) { v.box(0, 0 + i, -9 - i, 0, 1 + i, -9 - i, 0x5a6a7e); v.box(0, -1 - i, -9 - i, 0, -i, -9 - i, 0x5a6a7e); }
+  v.box(0, 3, -1, 0, 4, 1, 0x5a6a7e); v.box(0, 3, -4, 0, 3, -3, 0x5a6a7e);
+  v.set(-2, 1, 5, 0x0c0a08); v.set(2, 1, 5, 0x0c0a08); v.set(-2, 1, 6, 0xe8d890); v.set(2, 1, 6, 0xe8d890);
+  return v; }
 
 // ---- under the sea
-function doldom() { const v = new Vox(); v.ball(0, 0, 0, 1, 2.6, 3.4, (x, y, z) => (((z + 8) >> 1) % 2 ? 0x2a2a30 : 0xd8d4c4)); v.box(0, -1, -5, 0, 1, -4, 0x2a2a30); v.box(0, 3, -1, 0, 3, 2, 0x2a2a30); v.set(-1, 1, 2, 0x0c0a08); v.set(1, 1, 2, 0x0c0a08); return v; } // 돌돔: black bands on silver
-function jwichi() { const v = new Vox(); v.ball(0, 0, 0, 0.8, 2.4, 3, (x, y) => (y > 0 ? 0x8a7a5a : 0xb8a878)); v.box(0, 3, 0, 0, 4, 0, 0x6a5a3a); v.box(0, -1, -4, 0, 1, -4, 0x8a7a5a); v.set(0, 0, 3, 0xd8b878); v.set(-1, 1, 2, 0x0c0a08); v.set(1, 1, 2, 0x0c0a08); return v; } // 쥐치: flat, a spine on top, a tiny mouth
-function beng() { const v = new Vox(); v.ball(0, 0, 0, 1, 2, 3.2, 0x1e2630); v.box(0, -1, -4, 0, 1, -5, 0x1e2630); v.set(-1, 1, 2, 0x3a6a8a); v.set(1, 1, 2, 0x3a6a8a); return v; } // 벵에돔
+function doldom() { // 돌돔: a deep silver body with seven black bands
+  const v = new Vox();
+  v.ball(0, 0, 0, 2, 5, 6.5, (x, y, z) => ([-5, -3, -1, 1, 3, 5].some((b) => Math.abs(z - b) < 0.6) || z > 5.4 ? 0x24242a : y > 3 ? 0xb8b8b0 : 0xdcdad0));
+  for (let i = 0; i < 4; i++) v.box(0, -i, -7 - i, 0, i, -7 - i, 0x24242a);
+  for (let z = -4; z <= 3; z++) v.set(0, 5 + (z % 2 === 0 ? 1 : 0), z, 0x24242a);
+  v.set(-2, 2, 4, 0xffffff); v.set(2, 2, 4, 0xffffff); v.set(-2, 2, 5, 0x0c0a08); v.set(2, 2, 5, 0x0c0a08); v.box(0, -1, 7, 0, 0, 7, 0x8a8a80);
+  return v; } // 돌돔: black bands on silver
+function jwichi() { // 쥐치: flat, sandy, a single spine on the head, a tiny pursed mouth
+  const v = new Vox();
+  v.ball(0, 0, 0, 1.6, 4.6, 6, (x, y, z) => ((x + y * 3 + z) % 5 === 0 ? 0x6a5a3a : y > 2 ? 0x9a8a5a : 0xc8b88a));
+  v.box(0, 5, 2, 0, 8, 2, 0x5a4a2a); v.box(0, 3, -6, 0, 4, -2, 0x8a7a4a); v.box(0, -4, -5, 0, -3, -2, 0x8a7a4a);
+  for (let i = 0; i < 3; i++) v.box(0, -1 - i, -7 - i, 0, 1 + i, -7 - i, 0x8a7a4a);
+  v.box(0, 0, 6, 0, 0, 8, 0xd8b878); v.set(-2, 2, 3, 0x0c0a08); v.set(2, 2, 3, 0x0c0a08);
+  return v; } // 쥐치: flat, a spine on top, a tiny mouth
+function beng() { // 벵에돔: blue-black, blue eyes
+  const v = new Vox();
+  v.ball(0, 0, 0, 1.8, 3.8, 6.2, (x, y) => (y > 2 ? 0x161c24 : 0x222a36));
+  for (let i = 0; i < 3; i++) v.box(0, -1 - i, -7 - i, 0, 1 + i, -7 - i, 0x161c24);
+  v.box(0, 4, -3, 0, 4, 2, 0x161c24); v.set(-2, 1, 4, 0x4a9aca); v.set(2, 1, 4, 0x4a9aca);
+  return v; } // 벵에돔
 function muneo() { // 문어: a round head, eight curling arms on the rock
   const v = new Vox(), C = 0x9a4a3a, D = 0x7a3428;
   v.ball(0, 5, -1, 3, 3.5, 3.4, (x, y, z) => ((x * 3 + y + z * 5) % 4 === 0 ? D : C)); v.set(-2, 4, 2, 0xe8d8a0); v.set(2, 4, 2, 0xe8d8a0); v.set(-2, 4, 3, 0x0c0a08); v.set(2, 4, 3, 0x0c0a08);
@@ -119,8 +148,9 @@ export function faunaModel(id) {
     for (let i = 0; i < 10; i++) { const tt = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.36, 0.008), new THREE.MeshBasicMaterial({ color: 0xe8eef0, transparent: true, opacity: 0.5 })); tt.position.set(Math.cos(i * 0.63) * 0.27, -0.17, Math.sin(i * 0.63) * 0.27); g.add(tt); } return g; }
   if (id === 'gull') { const { b, w } = birdParts(0x9aa0a8, 0x9aa0a8, 0xe8c040); const g = new THREE.Group(); g.add(voxMesh(b, S)); const l = voxMesh(w, S); l.position.x = 0.08; g.add(l); const r = voxMesh(w, S); r.scale.x = -1; r.position.x = -0.08; g.add(r); return g; }
   if (id === 'sumbit') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9af0e0 }))); return g; }
-  const g = new THREE.Group(); g.add(voxMesh(MODEL[id](), S)); return g;
+  const g = new THREE.Group(); g.add(voxMesh(MODEL[id](), S * (SMALL[id] ?? 1))); return g;
 }
+const SMALL = { dongbak: 0.4, mullet: 0.45, doldom: 0.42, jwichi: 0.4, beng: 0.42 };
 
 export function createFauna(ctx) {
   const { scene, map, player } = ctx;
