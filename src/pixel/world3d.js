@@ -58,7 +58,7 @@ function cardField(imgs, spots, scale = 1) {
 }
 
 // ---------------------------------------------------------------- water
-function buildWater(ground, sky) {
+export function buildWater(ground, sky) {
   const { typ, PW, PH } = ground;
   // pixel-resolution mask: R = material, G = distance to land (px)
   const data = new Uint8Array(PW * PH * 4);

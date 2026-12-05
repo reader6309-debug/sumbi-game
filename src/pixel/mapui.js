@@ -3,7 +3,7 @@
 // 먹물 번지듯 그려진다. 오른쪽 위 둥근 미니맵, 클릭하거나 M을 누르면 큰 지도.
 import { T, WATER } from './map.js';
 
-const PX = 8; // px per tile on the big map
+let PX = 8; // px per tile on the big map (1 on the open island)
 const INK = {
   [T.DEEP]: '#8fbcc0', [T.SEA]: '#a8cec8', [T.SHALLOW]: '#c4ddd0', [T.SAND]: '#eadcb4', [T.ROCK]: '#a89c88',
   [T.GRASS]: '#cfcfa0', [T.PATH]: '#b89c74', [T.YARD]: '#dccca4', [T.SOIL]: '#8c7a62', [T.FIELD]: '#a8986e',
@@ -11,14 +11,29 @@ const INK = {
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs = [], getEnemies = () => [], goal = () => null }) {
+  PX = map.open ? 1 : 8;
   // ---------------------------------------------------------------- base drawing (hanji + ink)
   const base = document.createElement('canvas'); base.width = W * PX; base.height = H * PX;
   const g = base.getContext('2d');
   // hanji: warm paper with fibres
   g.fillStyle = '#efe3c6'; g.fillRect(0, 0, base.width, base.height);
   for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${150 + hash(i, 1) * 60},${120 + hash(i, 2) * 50},${80 + hash(i, 3) * 40},${0.05 + hash(i, 4) * 0.08})`; g.fillRect(hash(i, 5) * base.width, hash(i, 6) * base.height, 1 + hash(i, 7) * 5, 1); }
+  if (map.open) { // the whole island in one pass: ink washes by ground, darker with height, coast inked
+    const img = g.getImageData(0, 0, W, H), d = img.data;
+    const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const C = {}; for (const [k, v] of Object.entries(INK)) C[k] = hex(v); C[T.FOREST] = hex('#9aaa7c'); C[T.MEADOW] = hex('#d8cc98'); C[T.ALPINE] = hex('#b8b8a0');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, t = map.typ[i], c = C[t] ?? C[T.GRASS], o = i * 4, e = map.elev[i];
+      const coast = !WATER(t) && (WATER(map.at(x + 1, y)) || WATER(map.at(x - 1, y)) || WATER(map.at(x, y + 1)) || WATER(map.at(x, y - 1)));
+      let k = WATER(t) ? 1 : 1 - Math.min(0.35, Math.max(0, e) * 0.008);
+      if (!WATER(t) && Math.floor(e * 40 / 100) !== Math.floor(map.rawH(x + 1, y) * 40 / 100)) k *= 0.8; // 등고선 every 100 m
+      if (coast) k = 0.45;
+      if (map.road[i]) { d[o] = 150; d[o + 1] = 110; d[o + 2] = 70; } else { d[o] = d[o] * 0.15 + c[0] * 0.85 * k; d[o + 1] = d[o + 1] * 0.15 + c[1] * 0.85 * k; d[o + 2] = d[o + 2] * 0.15 + c[2] * 0.85 * k; }
+    }
+    g.putImageData(img, 0, 0);
+  }
   // tiles as soft ink washes
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  if (!map.open) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = map.at(x, y); g.globalAlpha = 0.85; g.fillStyle = INK[t] ?? '#cfcfa0';
     g.fillRect(x * PX, y * PX, PX, PX);
     if (t === T.FIELD) { g.fillStyle = 'rgba(90,70,40,.35)'; g.fillRect(x * PX, y * PX + 3, PX, 2); }
@@ -26,9 +41,9 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   g.globalAlpha = 1;
   // shoreline ink stroke
   g.strokeStyle = 'rgba(60,70,70,.55)'; g.lineWidth = 1.2;
-  for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (WATER(map.at(x, y)) !== WATER(map.at(x, y - 1))) { g.beginPath(); g.moveTo(x * PX, y * PX); g.lineTo(x * PX + PX, y * PX); g.stroke(); }
+  if (!map.open) for (let y = 1; y < H; y++) for (let x = 0; x < W; x++) if (WATER(map.at(x, y)) !== WATER(map.at(x, y - 1))) { g.beginPath(); g.moveTo(x * PX, y * PX); g.lineTo(x * PX + PX, y * PX); g.stroke(); }
   // contour lines for hills (등고선)
-  if (map.surface) {
+  if (map.surface && !map.open) {
     g.strokeStyle = 'rgba(110,70,40,.55)'; g.lineWidth = 1;
     for (let lv = 0.6; lv < 6; lv += 0.8) {
       for (let y = 0; y < H * 2; y++) for (let x = 0; x < W * 2; x++) {
@@ -62,6 +77,9 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   for (const o of map.objects) if (o.kind === 'cavemouth') icon(o.x, o.y, '굴', '#e04a1a', '불의 신당 입구');
   if (map.cave) { icon(map.zones.column.x + 0.5, map.zones.column.y + 0.5, '火', '#e04a1a', '용암석주의 방'); icon(map.zones.boss.x, map.zones.boss.y, '蛇', '#6a2a8a', '김녕굴'); icon(map.zones.lake.x, map.zones.lake.y, '水', '#2a7a98', '용천동굴 호수'); }
   const sundeok = map.yards?.find((y) => y.id === 'sundeok'); if (sundeok) icon(sundeok.door.x, sundeok.door.y - 1, '집', '#3f7d8c', '할망 집');
+  const GLYPH = { town: '城', village: '마', port: '포', oreum: '▲', beach: '해', forest: '숲', falls: '폭', cliff: '벼', sight: '★', beacon: '연', memorial: '·', valley: '골', maze: '미' };
+  const COLOR = { town: '#7a2a1a', village: '#3f7d8c', port: '#2a6a78', oreum: '#6a5a2a', beach: '#b89a40', forest: '#2e5a32', falls: '#2a6aa8', cliff: '#5a4a3a', sight: '#a8324a', beacon: '#8a3a1a', memorial: '#555', valley: '#2e5a32', maze: '#7a5a2a' };
+  if (map.open) for (const p of map.places) if (!(p.kind === 'oreum' && p.h < 90)) icon(p.x, p.y, GLYPH[p.kind] ?? '·', COLOR[p.kind] ?? '#555', p.name);
   for (const ex of map.exits ?? []) if (!ex.tiles) icon((ex.x0 + ex.x1 + 1) / 2, ex.y + (ex.y === 0 ? 0.6 : 0.4), ex.y === 0 ? '↑' : '↓', '#2a6a78', ex.label); else icon(ex.tiles[0][0] + 1, ex.tiles[0][1] + 0.5, ex.tiles[0][1] < 5 ? '↑' : '↓', '#2a6a78', ex.label);
 
   // ---------------------------------------------------------------- fog (unvisited) and the teal trail
@@ -73,7 +91,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   const mem = saved.maps?.[mapName] ?? {};
   const seen = new Uint8Array(W * H);
   if (mem.seen) for (let i = 0; i < mem.seen.length; i++) seen[i] = mem.seen.charCodeAt(i) - 48;
-  let full = !!mem.full;
+  let full = !!mem.full || !!map.open; // the island map starts drawn (towers to reveal it come later)
   const path = mem.path ?? [];
   function drawFog() {
     fg.globalCompositeOperation = 'source-over'; fg.clearRect(0, 0, fog.width, fog.height);

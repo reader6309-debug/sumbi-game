@@ -2,8 +2,10 @@
 // Layout follows 구좌읍 하도리: basalt foreshore with a 불턱 and a small 포구 (도대불) to the west,
 // a white-sand beach to the east, stone-walled yards on both sides of the village road,
 // the 폭낭 plaza in the middle, and carrot / 월동무 fields to the south.
-export const W = 56, H = 44;
-export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9, CAVE: 10, CWALL: 11, LIME: 12 };
+// W, H are live: the open island (jeju.js) resizes them before anything else reads them
+export let W = 56, H = 44;
+export function setDims(w, h) { W = w; H = h; }
+export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9, CAVE: 10, CWALL: 11, LIME: 12, FOREST: 13, MEADOW: 14, ALPINE: 15 };
 export const WATER = (t) => t <= T.SHALLOW;
 
 export function shoreRow(x) { return Math.round(8 + Math.sin(x * 0.23) * 0.8 + Math.sin(x * 0.07 + 1) * 1.0); }

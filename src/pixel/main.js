@@ -41,6 +41,8 @@ import { voxMat } from './voxel.js';
 import { createCutscene } from './cutscene.js';
 import { createStory } from './story.js';
 import { buildSkirt } from './skirt.js';
+import { buildJejuMap } from './jeju.js';
+import { createIslandWorld } from './chunkworld.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -87,18 +89,20 @@ const VILLAGE = MAPNAME === 'village';
 const CAVE = MAPNAME === 'cave';
 const INTRO = params.has('intro') || (!TEST && !TITLE && !!saved.newGame);
 const NEWAREA = NEW_AREAS[MAPNAME];
-const map = VILLAGE ? buildMap() : CAVE ? buildCaveMap() : NEWAREA ? NEWAREA.build() : buildOreumMap();
+const ISLAND = MAPNAME === 'jeju'; // the one big island (open world)
+const map = ISLAND ? buildJejuMap() : VILLAGE ? buildMap() : CAVE ? buildCaveMap() : NEWAREA ? NEWAREA.build() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
   map.objects = map.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1));
 }
-const world = buildWorld(scene, map, sky);
+const world = ISLAND ? createIslandWorld(scene, map, sky, { snow: applySnow }) : buildWorld(scene, map, sky);
+if (ISLAND) { map.enemySpots = []; scene.fog.near = 70; scene.fog.far = 260; camera.far = 700; camera.updateProjectionMatrix(); }
 if (!map.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.at(x, y) === T.CWALL) world.solids.add(`${x},${y}`); // 갈라진 땅
 const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
 // weather by region (Jeju in winter)
-const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE ? 'village' : NEWAREA ? MAPNAME : 'oreum');
-const skirt = buildSkirt(scene, map); if (skirt) applySnow(skirt.material, 'ground');
-applySnow(voxMat); applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
+const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE || ISLAND ? 'village' : NEWAREA ? MAPNAME : 'oreum');
+const skirt = ISLAND ? null : buildSkirt(scene, map); if (skirt) applySnow(skirt.material, 'ground');
+applySnow(voxMat); if (!ISLAND) applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
 let lantern = null;
 if (CAVE) { // underground: no sun; the player carries a small warm lantern
   sky.sun.castShadow = false; sky.dome.visible = false;
@@ -147,10 +151,10 @@ class Actor {
   }
 }
 const DIRYAW = { down: 0, right: Math.PI / 2, up: Math.PI, left: -Math.PI / 2 };
-const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : ENDING ? new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), 26, 9, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? [25, 22]), params.get('dir') ?? saved.dir ?? 'down');
+const player = INTRO ? new Actor(HALMANG, 26, 12, 'up') : ENDING ? new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), 26, 9, 'up') : new Actor(lookFrom(saved.wear ?? { head: 'hair', top: 'padding', bottom: 'jeans', acc: 'pack' }, HERO.gender), ...(params.get('spawn')?.split(',').map(Number) ?? saved.spawn ?? (ISLAND ? map.spawnAt : [25, 22])), params.get('dir') ?? saved.dir ?? 'down');
 if (CAVE) { lantern = new THREE.PointLight(0xffc08a, 9, 14, 1.3); lantern.position.set(0.3, 1.25, 0.2); player.group.add(lantern); }
 const bs = shoreRow(20);
-const npcs = CAVE || INTRO ? [] : !VILLAGE ? [{ id: 'bobu', name: '보부상 덕삼', actor: new Actor(LOOKS.bobu, 30, 14, 'down') }, { id: 'yut', name: '윷쟁이 영감', actor: new Actor(LOOKS.yut, 33, 15, 'left') }, { id: 'moksa', name: '목자 만석', actor: new Actor(LOOKS.moksa, 11, 23, 'down') }] : [
+const npcs = CAVE || INTRO || ISLAND ? [] : !VILLAGE ? [{ id: 'bobu', name: '보부상 덕삼', actor: new Actor(LOOKS.bobu, 30, 14, 'down') }, { id: 'yut', name: '윷쟁이 영감', actor: new Actor(LOOKS.yut, 33, 15, 'left') }, { id: 'moksa', name: '목자 만석', actor: new Actor(LOOKS.moksa, 11, 23, 'down') }] : [
   { id: 'jangdol', name: '장돌뱅이 철수', actor: new Actor(LOOKS.jangdol, 14, 21, 'down') },
   { id: 'jumo', name: '주막 주모', actor: new Actor(LOOKS.jumo, 31, 21, 'down') },
   { id: 'okja', name: '옥자 삼춘', actor: new Actor(LOOKS.okja, 22, bs + 2, 'left') },
@@ -301,7 +305,7 @@ const closet = createWardrobe({
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
 const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), stats, unlocked: (f) => !!saved[f], scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
-const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
+const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => { dex.found('places', id); combat.bless(1, 8); setTimeout(() => toast('신당의 가호 · 체력 반 칸 · 숨 +8', '신당을 하나 깨울 때마다 몸이 조금씩 강해진다'), 6500); }, onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 
 // ---------------------------------------------------------------- 도감 (B)
 const portrait = (look, eyeZ) => () => { const m = buildCharacter(look); if (eyeZ) { const S = 1 / 16, em = new THREE.MeshBasicMaterial({ color: 0xff6a8a }); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(S, S, S * 0.4), em); e.position.set(s * 1.3 * S - S * 0.2, 4 * S, eyeZ * S); m.userData.rig.headG.add(e); } } return m; };
@@ -440,7 +444,7 @@ function shelteredFrom(px, py, sx, sy) { // is there something solid on the line
   for (let k = 0.6; k <= Math.min(3, d); k += 0.4) { const x = Math.floor(px + (dx / d) * k), y = Math.floor(py + (dy / d) * k); if (world.solids.has(`${x},${y}`) || map.walls.has(`${x},${y}`)) return true; }
   return false;
 }
-const AREA = VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : NEWAREA ? NEWAREA.title : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
+const AREA = ISLAND ? ['탐라', '제주 · 조선의 겨울'] : VILLAGE ? ['숨비마을', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : NEWAREA ? NEWAREA.title : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 let wisps = null;
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } } });
 hud();
@@ -467,7 +471,7 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
   const sealed = new Set([...(map.zones?.boss?.door ?? []), ...(map.zones?.seal ?? [])].map(([x, y]) => `${x},${y}`));
   const exitTile = (x, y) => map.exits?.some((e) => e.tiles ? e.tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) <= 2) : Math.abs(y - e.y) <= 2 && x >= e.x0 - 2 && x <= e.x1 + 2);
   const Z = map.zones?.boss;
-  wisps = INTRO || TITLE || ENDING ? null : createWisps({
+  wisps = INTRO || TITLE || ENDING || ISLAND ? null : createWisps({
     scene, map, world, W, H, bag, mapName: MAPNAME, player, hud, toast, onCollect: () => stats.add('picks', 'wisp'), spark: (p, n, k) => combat.fx(p, n, k),
     passable: (x, y, fx, fy) => x >= 0 && y >= 0 && x < W && y < H && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && !sealed.has(`${x},${y}`) && !WATER(map.at(x, y)) && Math.abs(map.height(x, y) - map.height(fx, fy)) <= 0.55,
     forbidden: (x, y) => exitTile(x, y) || items.some((i) => i.x === x && i.y === y) || (Z && ((x - Z.x) / Z.rx) ** 2 + ((y - Z.y) / Z.ry) ** 2 < 1.2),
@@ -824,10 +828,10 @@ function updateCamera(dt) {
   if (cut?.cam.on) { camera.position.copy(cut.cam.pos); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
     if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.5; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.5; }
     return; }
-  const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
+  const goal = new THREE.Vector3(player.fx + 0.5, (params.has('close') ? 0.9 : 0.4) + (map.open ? player.group.position.y : 0), player.fy + 0.5);
   // the frame stops short of the map's edge so the void beyond stays hidden — but never so far that you walk out of the picture,
   // and not at all on the road out of an area
-  if (!params.has('close') && !walkAuto && !nearExit(player.fx, player.fy)) { goal.x = Math.max(7.5, Math.min(W - 7.5, goal.x)); goal.z = Math.max(2, Math.min(H - 5.5, goal.z)); }
+  if (!params.has('close') && !map.open && !walkAuto && !nearExit(player.fx, player.fy)) { goal.x = Math.max(7.5, Math.min(W - 7.5, goal.x)); goal.z = Math.max(2, Math.min(H - 5.5, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
   camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom); camera.position.y += cine.cam.lift;
   camera.lookAt(camTarget);
@@ -886,7 +890,7 @@ const grade = new ShaderPass({
 composer.addPass(grade);
 // 컷신과 이야기 장면
 cut = createCutscene({ camera, fill: N });
-function camGoal() { const g = new THREE.Vector3(player.fx + 0.5, 0.4, player.fy + 0.5); if (!nearExit(player.fx, player.fy)) { g.x = Math.max(7.5, Math.min(W - 7.5, g.x)); g.z = Math.max(2, Math.min(H - 5.5, g.z)); } return g; }
+function camGoal() { const g = new THREE.Vector3(player.fx + 0.5, 0.4 + (map.open ? player.group.position.y : 0), player.fy + 0.5); if (!map.open && !nearExit(player.fx, player.fy)) { g.x = Math.max(7.5, Math.min(W - 7.5, g.x)); g.z = Math.max(2, Math.min(H - 5.5, g.z)); } return g; }
 const story = createStory({ scene, cut, player, grade, inWater: () => WATER(map.at(player.tx, player.ty)), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; } });
 composer.addPass(new OutputPass());
@@ -1143,6 +1147,7 @@ function loop() {
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
   if (!cut.active()) updatePlayer(dt);
+  world.update?.(player.fx + 0.5, player.fy + 0.5);
   if (!TITLE && !INTRO && !cut.active()) stats.tick(dt);
   player.update(dt, t);
   combat.update(dt, t);

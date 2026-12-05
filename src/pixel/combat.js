@@ -15,7 +15,7 @@ export const SKILLS = {
     use: ['자맥질을 얻으면 바다에 들어가 헤엄칠 수 있다', '【물에서】 C: 잠수 (숨 25) · 잠수하는 동안 공격이 닿지 않고 1.6배 빨리 헤엄친다 · 바닥에서 보말 · 구쟁기 · 메역을 따 온다', '【물에서】 물 위로 솟구칠 때 물기둥 · 넓은 둘레 (3칸)에 큰 피해 3', '【땅에서】 C: 숨비소리 파동 (숨 30) · 둘레 2칸 적에게 피해 2 · 멀리 밀쳐 내고, 날아오는 검은 구슬을 터뜨리고, 잠깐 아무것도 닿지 않는다 (공격 겸 방어)'],
     tip: '둘러싸였을 때 쓰는 기술. 물가에서 싸우면 잠수로 피하고, 올라오면서 반격하자.' },
   dodam: { name: '돌담 세우기', shrine: '영실 · 바위 거인', cost: 15, desc: '눈앞에 돌담을 세워 길을 막는다',
-    use: ['C: 바라보는 칸과 그 옆 칸, 두 칸 너비 돌담을 세운다 (숨 15 · 한 번에 세 벌까지)', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
+    use: ['C: 바라보는 칸과 그 옆 칸, 두 칸 너비 돌담을 세운다 (숨 15) · 돌담은 30초 동안 서 있고, 한 번 쓰면 12초 쉬어야 다시 쓸 수 있다', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
     tip: '바람이 부는 쪽에 돌담을 세우면 그 뒤에서는 밀리지 않는다.' },
   yeon: { name: '방패연', shrine: '섭지코지 · 돌개바람', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다',
     use: ['C: 바라보는 쪽으로 몇 칸을 날아간다 (숨 25)', '갈라진 땅 · 낭떠러지를 건넌다', '날아가는 동안 공격이 닿지 않는다 · 돌진을 피하는 데 쓴다'],
@@ -98,11 +98,13 @@ export function createCombat(ctx) {
     }
     vital.querySelector('#hp').innerHTML = h;
   }
+  let wallCd = 0; // 돌담 cooldown (seconds)
   function drawSlot() {
     if (!st.skills.length) { slot.innerHTML = '<div class="none">아직 얻은 힘이 없다</div>'; slot.classList.add('empty'); return; }
     slot.classList.remove('empty');
     const id = st.skills[st.sel], s = SKILLS[id];
-    slot.innerHTML = `<img src="${ICONS[id]}"><div><b>${s.name}</b><small>C 쓰기${st.skills.length > 1 ? ' · Q 바꾸기' : ''} · I 설명</small></div><button class="info" title="기술 설명 (I)">i</button>` +
+    const cd = id === 'dodam' && wallCd > 0 ? `<i class="cd">${Math.ceil(wallCd)}</i>` : '';
+    slot.innerHTML = `${cd}<img src="${ICONS[id]}" class="${cd ? 'cooling' : ''}"><div><b>${s.name}</b><small>C 쓰기${st.skills.length > 1 ? ' · Q 바꾸기' : ''} · I 설명</small></div><button class="info" title="기술 설명 (I)">i</button>` +
       `<div class="dots">${st.skills.map((k, i) => `<img class="${i === st.sel ? 'on' : ''}" src="${ICONS[k]}">`).join('')}</div>`;
   }
   drawHp(); drawSlot();
@@ -137,6 +139,7 @@ export function createCombat(ctx) {
   const hAt = (x, y) => map.height(x, y);
   const surf = (x, y) => (map.surface ? map.surface(x, y) : 0);
   const placed = []; // 돌담 쌓기 walls
+  const WALL_LIFE = 30, WALL_CD = 12; // a wall stands for 30 s; the power rests 12 s after each use
   const tileFree = (x, y, fromX, fromY) => {
     if (x < 0 || y < 0 || x >= W || y >= H) return false;
     if ((WATER(map.at(x, y)) && !ctx.waterFoes) || map.walls.has(`${x},${y}`) || world.solids.has(`${x},${y}`)) return false;
@@ -326,6 +329,7 @@ export function createCombat(ctx) {
       const side = [-ay, ax];
       const ok = (x, y) => tileFree(x, y) && !enemies.some((e) => !e.dying && Math.floor(e.x) === x && Math.floor(e.y) === y) && !world.horses.some((h) => h.tx === x && h.ty === y) && !(x === player.tx && y === player.ty);
       const spots = [[tx, ty], [tx + side[0], ty + side[1]]].filter(([x, y]) => ok(x, y));
+      if (wallCd > 0) { ctx.toast('돌담의 힘이 아직 돌아오지 않았다.', `${Math.ceil(wallCd)}초 뒤에 다시 쓸 수 있다`); return; }
       if (!spots.length) { ctx.toast('여기에는 돌담을 세울 수 없다.'); return; }
       if (!useBreath(SKILLS.dodam.cost)) return;
       for (const [wx, wy] of spots) {
@@ -333,10 +337,10 @@ export function createCombat(ctx) {
         const m = voxMesh(V, 1 / 8, [0, 0, 0]); m.castShadow = m.receiveShadow = true;
         m.position.set(wx, surf(wx + 0.5, wy + 0.5) - 0.5, wy); scene.add(m);
         world.solids.add(`${wx},${wy}`);
-        placed.push({ m, tx: wx, ty: wy, rise: 0, sink: 0, y0: surf(wx + 0.5, wy + 0.5) });
+        placed.push({ m, tx: wx, ty: wy, rise: 0, sink: 0, y0: surf(wx + 0.5, wy + 0.5), life: WALL_LIFE });
         for (let i = 0; i < 10; i++) spark(new THREE.Vector3(wx + 0.5 + rnd(-0.5, 0.5), placed.at(-1).y0 + 0.05, wy + 0.5 + rnd(-0.5, 0.5)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 1.2), rnd(-0.8, 0.8)), life: 0.6, size: 0.09 });
       }
-      sfx('wall');
+      sfx('wall'); wallCd = WALL_CD; drawSlot();
       while (placed.filter((w) => !w.sink).length > 6) { const old = placed.find((w) => !w.sink); old.sink = 0.001; world.solids.delete(`${old.tx},${old.ty}`); }
       ctx.shake(0.08);
     } else if (id === 'yeon') {
@@ -621,10 +625,12 @@ export function createCombat(ctx) {
       }
     }
 
+    if (wallCd > 0) { const before = Math.ceil(wallCd); wallCd = Math.max(0, wallCd - dt); if (Math.ceil(wallCd) !== before) drawSlot(); }
     // walls rising / crumbling
     for (let i = placed.length - 1; i >= 0; i--) {
       const w = placed[i];
       if (w.rise < 1) { w.rise = Math.min(1, w.rise + dt * 5); w.m.position.y = w.y0 - 0.5 * (1 - w.rise) ** 2; }
+      if (!w.sink && w.life != null) { w.life -= dt; if (w.life <= 0) { w.sink = 0.001; world.solids.delete(`${w.tx},${w.ty}`); } }
       if (w.sink) { w.sink += dt; w.m.position.y = w.y0 - w.sink * 1.2; if (w.sink > 0.45) { scene.remove(w.m); placed.splice(i, 1); } }
     }
 
@@ -785,6 +791,7 @@ export function createCombat(ctx) {
     st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, skills: st.skills, skillSel: st.sel }),
+    bless: (hp, br) => { st.hpMax += hp; st.hp = Math.min(st.hpMax, st.hp + hp); st.baseBreath = (st.baseBreath ?? st.breathMax) + br; st.breathMax += br; st.breath = st.breathMax; lastHp = -1; drawHp(); }, // each shrine: a little more of both
     grow: (kind) => { if (kind === 'hp') { st.hpMax += 2; st.hp = st.hpMax; } else { st.breathMax += 25; st.breath = st.breathMax; } lastHp = -1; drawHp(); },
   };
 }
