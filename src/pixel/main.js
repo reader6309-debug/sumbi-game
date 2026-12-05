@@ -41,6 +41,7 @@ import { voxMat } from './voxel.js';
 import { createCutscene } from './cutscene.js';
 import { createStory } from './story.js';
 import { buildSkirt } from './skirt.js';
+import { applyXray, xrayUniforms } from './xray.js';
 import { buildJejuMap } from './jeju.js';
 import { createIslandWorld } from './chunkworld.js';
 
@@ -102,7 +103,7 @@ const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
 // weather by region (Jeju in winter)
 const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE || ISLAND ? 'village' : NEWAREA ? MAPNAME : 'oreum');
 const skirt = ISLAND ? null : buildSkirt(scene, map); if (skirt) applySnow(skirt.material, 'ground');
-applySnow(voxMat); if (!ISLAND) applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
+applySnow(voxMat); applyXray(voxMat); if (!ISLAND) applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
 let lantern = null;
 if (CAVE) { // underground: no sun; the player carries a small warm lantern
   sky.sun.castShadow = false; sky.dome.visible = false;
@@ -940,8 +941,35 @@ const clock = new THREE.Clock();
 let t = 0, frames = 0;
 updateCamera(1);
 const wchip = document.createElement('div'); wchip.id = 'weather';
-wchip.innerHTML = `<b>${weather.W.icon} ${weather.W.name}</b> · ${weather.W.feel}${weather.W.note ? `<small>${weather.W.note}</small>` : ''}`;
+const drawWchip = () => { wchip.innerHTML = `<b>${weather.W.icon} ${weather.W.name}</b> · ${weather.W.feel}${weather.W.note ? `<small>${weather.W.note}</small>` : ''}`; };
+drawWchip();
 document.body.appendChild(wchip);
+// 열린 섬의 기후: 어디에 있느냐에 따라 날씨가 바뀐다 (한라산 눈보라 · 중산간 함박눈 · 곶자왈 안개 · 남쪽 볕과 겨울비 · 동쪽 비바람 · 북쪽 북서풍)
+function climateAt(x, y) {
+  if (!map.open) return null;
+  const i = map.idx(Math.max(0, Math.min(W - 1, Math.round(x))), Math.max(0, Math.min(H - 1, Math.round(y)))), m = map.elev[i] * 40, t = map.typ[i];
+  if (m > 1350) return 'blizzard';
+  if (m > 380) return 'midsnow';
+  if (t === T.FOREST) return 'humid';
+  if (x > 1690) return 'storm';
+  if (y > map.summit[1] + 120) return x > 720 && x < 1260 ? 'mild' : 'rain';
+  return 'coast';
+}
+const flashEl = document.createElement('div'); flashEl.id = 'lightning'; document.body.appendChild(flashEl);
+let climateT = 0, lastFlash = 0;
+function updateClimate(dt) {
+  if (!map.open) return;
+  climateT -= dt;
+  if (climateT <= 0) {
+    climateT = 1;
+    const k = climateAt(player.fx, player.fy);
+    if (k && weather.set(k)) { drawWchip(); toast(`${weather.W.icon} ${weather.W.name}`, weather.W.note); }
+  }
+  const [n0, f0] = weather.W.fog ?? [70, 260];
+  scene.fog.near += (n0 - scene.fog.near) * Math.min(1, dt * 0.4); scene.fog.far += (f0 - scene.fog.far) * Math.min(1, dt * 0.4);
+  const fl = weather.flash?.() ?? 0; flashEl.style.opacity = String(fl * 0.55);
+  if (fl > 0.95 && t - lastFlash > 1) { lastFlash = t; setTimeout(() => sfx('thunder'), 300 + Math.random() * 900); }
+}
 const SIJIN = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
 function clockText() { // 조선의 시각: 열두 시진 (자시 = 밤 11시~1시), 초·정
   const i = Math.floor(((hours + 1) % 24) / 2), half = ((hours + 1) % 2) >= 1 ? '정' : '초';
@@ -1173,6 +1201,7 @@ function loop() {
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
   cut.update(dt); story.update(dt);
   updateCamera(dt);
+  xrayUniforms.uXP.value.set(player.group.position.x, player.group.position.y + 0.8, player.group.position.z); xrayUniforms.uXC.value.copy(camera.position);
   updateOccluders(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
   world.water.userData.update(t);
@@ -1219,7 +1248,7 @@ function loop() {
   if (ending) ending.update(dt, t);
   if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; player.place(); } // slow drift along the shore behind the start page
   ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt, weather.W.gust + weather.W.wind.length() * 0.2);
-  weather.update(dt, t, camTarget);
+  weather.update(dt, t, camTarget); updateClimate(dt);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
   if (!LOGIC || frames % 120 === 0) composer.render();

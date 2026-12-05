@@ -424,3 +424,4 @@ body.cutting #toast, body.cutting #goal, body.cutting #quest, body.cutting #dlg,
 #skill { position: fixed; }
 #skill img.cooling { filter: grayscale(1) brightness(.6); }
 #skill .cd { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font: 700 20px 'Galmuri11'; font-style: normal; color: #fff; text-shadow: 0 2px 0 #000; z-index: 1; pointer-events: none; }
+#lightning { position: fixed; inset: 0; background: #f4f8ff; opacity: 0; pointer-events: none; z-index: 7; mix-blend-mode: screen; }

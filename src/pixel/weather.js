@@ -20,6 +20,21 @@ export const WEATHER = {
     mods: { regen: 0.9, run: 1.2, atk: 1.0, def: 1.05, ember: 0.7 }, note: '거꾸로 부는 바람 · 불씨가 짧게 날아감 · 달리면 숨이 빨리 참' },
   final: { name: '검은 안개', feel: '서늘함', icon: '🌫', snow: 0.15, wind: new THREE.Vector2(0.6, 0.3), cover: 0.1, gust: 0.3,
     mods: { regen: 1.0, run: 1.0, atk: 1.0, def: 1.1, ember: 1.0 }, note: '검은 숨이 짙다 · 조금 더 아프게 맞음' },
+  // ---- 열린 섬의 기후 (지역마다 다르다)
+  coast: { name: '북서풍 · 눈발', feel: '쌀쌀함', icon: '🌬', snow: 0.5, wind: new THREE.Vector2(2.6, 1.6), cover: 0.42, gust: 1.0, fog: [70, 260],
+    mods: { regen: 0.85, run: 1.15, atk: 1.0, def: 1.0, ember: 0.8 }, note: '제주 북쪽 바닷가의 겨울 · 숨 회복 조금 느림 · 불씨가 바람에 짧게 날아감' },
+  midsnow: { name: '함박눈', feel: '추움', icon: '❄', snow: 1.0, wind: new THREE.Vector2(0.8, 0.5), cover: 0.72, gust: 0.4, fog: [40, 170],
+    mods: { regen: 0.7, run: 1.3, atk: 0.9, def: 1.2, ember: 1.0 }, note: '중산간의 눈 · 숨 회복 느림 · 손이 곱아 공격 약해짐 · 몸국을 먹으면 추위를 잊는다' },
+  blizzard: { name: '눈보라', feel: '몹시 추움', icon: '❄', snow: 1.5, wind: new THREE.Vector2(3.0, 1.0), cover: 0.95, gust: 1.2, fog: [16, 80],
+    mods: { regen: 0.55, run: 1.5, atk: 0.85, def: 1.3, ember: 0.9 }, note: '한라산 높은 곳 · 앞이 잘 안 보인다 · 숨이 아주 빨리 찬다 · 몸국과 따뜻한 음식을 챙기자' },
+  humid: { name: '곶자왈 안개', feel: '눅눅함', icon: '🌫', snow: 0, rain: 0, mist: 1, wind: new THREE.Vector2(0.2, 0.1), cover: 0.05, gust: 0.1, fog: [12, 70],
+    mods: { regen: 1.0, run: 1.1, atk: 1.0, def: 1.0, ember: 0.7 }, note: '겨울에도 따뜻하고 습한 숲 · 이끼와 고사리 · 불씨가 눅눅해 약해진다' },
+  mild: { name: '포근한 남쪽 볕', feel: '따뜻함', icon: '☀', snow: 0, wind: new THREE.Vector2(0.4, -0.2), cover: 0, gust: 0.2, fog: [90, 300],
+    mods: { regen: 1.15, run: 0.95, atk: 1.05, def: 1.0, ember: 1.1 }, note: '한라산이 북풍을 막아 주는 남쪽 · 겨울에도 동백이 핀다 · 숨 회복 빠름' },
+  rain: { name: '겨울비', feel: '축축함', icon: '🌧', snow: 0, rain: 0.8, wind: new THREE.Vector2(0.6, 0.9), cover: 0, gust: 0.4, fog: [35, 150],
+    mods: { regen: 0.95, run: 1.05, atk: 1.0, def: 1.0, ember: 0.6 }, note: '남쪽 바다의 겨울비 · 불씨가 비에 쉽게 꺼진다' },
+  storm: { name: '비바람', feel: '거셈', icon: '⛈', snow: 0, rain: 1.4, wind: new THREE.Vector2(-3.6, 2.2), cover: 0, gust: 1.8, fog: [25, 120],
+    mods: { regen: 0.85, run: 1.25, atk: 0.95, def: 1.05, ember: 0.5 }, note: '동쪽 끝 바다의 비바람 · 달리면 숨이 빨리 참 · 불씨가 거의 날아가지 않는다' },
   sea: { name: '맑음', feel: '잔잔함', icon: '☀', snow: 0, wind: new THREE.Vector2(0.3, 0.2), cover: 0.15, gust: 0.1,
     mods: { regen: 1, run: 1, atk: 1, def: 1, ember: 1 }, note: '' },
 };
@@ -64,34 +79,73 @@ function flakeTexture() {
   const t = new THREE.CanvasTexture(c); return t;
 }
 
+function streakTexture() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 32;
+  const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 32);
+  gr.addColorStop(0, 'rgba(200,220,240,0)'); gr.addColorStop(1, 'rgba(220,235,255,.9)');
+  g.fillStyle = gr; g.fillRect(1, 0, 2, 32);
+  return new THREE.CanvasTexture(c);
+}
+function mistTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(235,245,240,.55)'); gr.addColorStop(1, 'rgba(235,245,240,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+// one weather that can change as you travel: snow, rain and mist each fade toward the region's amount
 export function createWeather(scene, kind) {
-  const W = WEATHER[kind] ?? WEATHER.village;
+  const P0 = WEATHER[kind] ?? WEATHER.village;
+  const W = { ...P0, wind: P0.wind.clone(), mods: { ...P0.mods }, kind };
   snowUniforms.uSnow.value = W.cover;
-  const N = Math.round(2600 * W.snow);
   const box = new THREE.Vector3(34, 14, 26);
-  const pos = new Float32Array(Math.max(1, N) * 3), seed = new Float32Array(Math.max(1, N));
-  for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * box.x; pos[i * 3 + 1] = Math.random() * box.y; pos[i * 3 + 2] = (Math.random() - 0.5) * box.z; seed[i] = Math.random(); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const mat = new THREE.PointsMaterial({ map: flakeTexture(), size: 0.11, transparent: true, depthWrite: false, opacity: 0.95, color: 0xfffaf2 });
-  const pts = new THREE.Points(geo, mat); pts.frustumCulled = false;
-  if (N > 0) scene.add(pts);
-  let gustT = 0, gust = 0;
-  function update(dt, t, center) {
-    if (!N) return;
-    gustT -= dt; if (gustT <= 0) { gustT = 2 + Math.random() * 4; gust = Math.random() * W.gust; }
-    const g = 1 + gust * (0.5 + 0.5 * Math.sin(t * 1.7));
-    for (let i = 0; i < N; i++) {
+  function layer(n, mat, fall) {
+    const pos = new Float32Array(n * 3), seed = new Float32Array(n);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * box.x; pos[i * 3 + 1] = Math.random() * box.y; pos[i * 3 + 2] = (Math.random() - 0.5) * box.z; seed[i] = Math.random(); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setDrawRange(0, 0);
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; scene.add(pts);
+    return { n, pos, seed, geo, pts, fall, amt: 0 };
+  }
+  const snowL = layer(3900, new THREE.PointsMaterial({ map: flakeTexture(), size: 0.11, transparent: true, depthWrite: false, opacity: 0.95, color: 0xfffaf2 }), (s) => 0.7 + s * 0.6);
+  const rainL = layer(3600, new THREE.PointsMaterial({ map: streakTexture(), size: 0.42, transparent: true, depthWrite: false, opacity: 0.6, color: 0xcfe0f0 }), (s) => 11 + s * 5);
+  const mistL = layer(220, new THREE.PointsMaterial({ map: mistTexture(), size: 3.4, transparent: true, depthWrite: false, opacity: 0.35, color: 0xe8f2ec }), (s) => 0.05 + s * 0.05);
+  const want = { snow: P0.snow ?? 0, rain: P0.rain ?? 0, mist: P0.mist ?? 0 };
+  snowL.amt = want.snow; rainL.amt = want.rain; mistL.amt = want.mist;
+  // switch to another climate (fades in over a few seconds)
+  function set(k) {
+    const P = WEATHER[k]; if (!P || W.kind === k) return false;
+    W.kind = k; for (const key of ['name', 'feel', 'icon', 'note', 'gust', 'fog']) W[key] = P[key];
+    W.wind.copy(P.wind); Object.assign(W.mods, P.mods); W.coverTo = P.cover;
+    want.snow = P.snow ?? 0; want.rain = P.rain ?? 0; want.mist = P.mist ?? 0;
+    return true;
+  }
+  let gustT = 0, gust = 0, flash = 0;
+  function step(L, dt, t, center, g) {
+    const n = Math.round(L.n * Math.min(1, L.amt / 1.5)); L.geo.setDrawRange(0, n); if (!n) return;
+    const { pos, seed } = L;
+    for (let i = 0; i < n; i++) {
       const k = i * 3, s = seed[i];
-      pos[k + 1] -= (0.7 + s * 0.6) * dt;
-      pos[k] += (W.wind.x * g + Math.sin(t * 1.3 + s * 20) * 0.25) * dt;
+      pos[k + 1] -= L.fall(s) * dt;
+      pos[k] += (W.wind.x * g * (L === rainL ? 1.4 : 1) + Math.sin(t * 1.3 + s * 20) * 0.25) * dt;
       pos[k + 2] += (W.wind.y * g + Math.cos(t * 1.1 + s * 17) * 0.2) * dt;
-      // keep the flakes in a box that travels with the camera target
-      let x = pos[k] - center.x, z = pos[k + 2] - center.z;
-      if (pos[k + 1] < 0) { pos[k + 1] += box.y; }
+      const x = pos[k] - center.x, z = pos[k + 2] - center.z;
+      if (pos[k + 1] < center.y - 1) pos[k + 1] += box.y; else if (pos[k + 1] > center.y + box.y) pos[k + 1] -= box.y;
       if (x > box.x / 2) pos[k] -= box.x; else if (x < -box.x / 2) pos[k] += box.x;
       if (z > box.z / 2) pos[k + 2] -= box.z; else if (z < -box.z / 2) pos[k + 2] += box.z;
     }
-    geo.attributes.position.needsUpdate = true;
+    L.geo.attributes.position.needsUpdate = true;
   }
-  return { update, W };
+  function update(dt, t, center) {
+    gustT -= dt; if (gustT <= 0) { gustT = 2 + Math.random() * 4; gust = Math.random() * W.gust; }
+    const g = 1 + gust * (0.5 + 0.5 * Math.sin(t * 1.7));
+    const f = Math.min(1, dt * 0.5);
+    snowL.amt += (want.snow - snowL.amt) * f; rainL.amt += (want.rain - rainL.amt) * f; mistL.amt += (want.mist - mistL.amt) * f;
+    if (W.coverTo != null) snowUniforms.uSnow.value += (W.coverTo - snowUniforms.uSnow.value) * Math.min(1, dt * 0.15);
+    for (const L of [snowL, rainL, mistL]) step(L, dt, t, center, g);
+    mistL.pts.material.opacity = 0.35 * Math.min(1, mistL.amt);
+    // lightning far off in a storm
+    flash = Math.max(0, flash - dt * 3);
+    if (W.kind === 'storm' && Math.random() < dt * 0.06) flash = 1;
+  }
+  return { update, W, set, flash: () => flash };
 }

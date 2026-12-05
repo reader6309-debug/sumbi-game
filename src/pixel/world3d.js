@@ -58,6 +58,7 @@ function cardField(imgs, spots, scale = 1) {
 }
 
 // ---------------------------------------------------------------- water
+import { applyXray } from './xray.js';
 export function buildWater(ground, sky) {
   const { typ, PW, PH } = ground;
   // pixel-resolution mask: R = material, G = distance to land (px)
@@ -405,6 +406,6 @@ export function buildWorld(scene, map, sky) {
     im.castShadow = true; im.receiveShadow = true;
     scene.add(im);
   }
-  mats.paper = paperMat;
+  mats.paper = paperMat; applyXray(windMat); applyXray(paperMat);
   return { ground: gm, groundImg: ground, hill: hillMesh, water, solids, lights, anims, mats, horses };
 }

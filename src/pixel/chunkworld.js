@@ -5,6 +5,7 @@ import { T, WATER } from './map.js';
 import { Vox, meshVox, voxMat } from './voxel.js';
 import * as VM from './voxmodels.js';
 import { buildWater, windClock } from './world3d.js';
+import { applyXray } from './xray.js';
 
 const CH = 32, PXT = 8;            // tiles per chunk, texture pixels per tile
 const NEAR = 2, KEEP = 3;          // chunk rings kept detailed / before unloading
@@ -75,6 +76,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
       float hh = max(position.y, 0.0); float gust = 0.6 + 0.4 * sin(uWind * 0.8 + wp0.x * 0.15 + wp0.z * 0.1);
       transformed.x += sin(uWind * 2.1 + wp0.x * 0.9 + wp0.z * 0.6) * gust * hh * hh * 0.22; transformed.z += cos(uWind * 1.7 + wp0.x * 0.5) * gust * hh * hh * 0.12;`);
   };
+  snow?.(windMat); applyXray(windMat); applyXray(paperMat);
   const houseGeo = [0, 1, 2, 3].map((k) => { const { V, P } = VM.choga(5, 3, k); return { v: geoOf(V, S), p: geoOf(P, S) }; });
 
   // ---- one chunk
