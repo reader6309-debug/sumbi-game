@@ -642,7 +642,64 @@ function updateFolk(dt) {
   }
   for (const m of folkMarts) { const d = Math.hypot(m.x - player.fx, m.y - player.fy); if (!m.a && d < 60) m.a = new Actor(LOOKS.jangdol, m.x, m.y, 'down'); else if (m.a && d > 90) { scene.remove(m.a.group); m.a = null; } }
 }
+// 불턱의 해녀들과 마을 아이들: 바닷가 마을마다 돌로 둘러친 불턱에서 불을 쬐는 해녀 둘셋, 어귀에서 제기를 차는 아이들
+const BUL_LINES = [
+  [['물 우이 칩다. 불 좀 쬐영 가라.', '물 위가 춥다. 불 좀 쬐고 가거라.'], ['상군은 숨이 질어사 허주. 욕심은 짧아사 허고.', '상군은 숨이 길어야 하지. 욕심은 짧아야 하고.']],
+  [['요새 바당이 검어졌져. 소라도 전복도 숨어 불엇어.', '요새 바다가 검어졌어. 소라도 전복도 숨어 버렸어.'], ['순덕 삼춘 소식은 들었주? 아이고, 그 좋은 상군이…', '순덕 삼춘 소식은 들었지? 아이고, 그 좋은 상군이…']],
+  [['테왁은 숨 고를 때 붙잡는 거여. 목숨줄이주.', '테왁은 숨 고를 때 붙잡는 거야. 목숨줄이지.'], ['물에 들 땐 할망바당은 냉겨두는 거여. 늙은 해녀덜 몫이라.', '물에 들 때 얕은 할망바당은 남겨 두는 거야. 늙은 해녀들 몫이라.']],
+  [['호오이— 저 소리 들리멘? 숨비소리여.', '호오이— 저 소리 들리니? 숨비소리야.'], ['물속에서 참았던 숨을 한꺼번에 내쉬는 소리주.', '물속에서 참았던 숨을 한꺼번에 내쉬는 소리지.']],
+];
+const KID_LINES = [
+  [['제기 차는 거 봐! 열 번 넘었져!', '제기 차는 거 봐! 열 번 넘었어!']],
+  [['우리 어멍도 해녀라. 나도 커서 상군 될 거여.', '우리 엄마도 해녀야. 나도 커서 상군 될 거야.']],
+  [['오름 꼭대기에 보따리 이신 거 알아? 나는 못 올라가 봤주.', '오름 꼭대기에 보따리 있는 거 알아? 나는 못 올라가 봤어.']],
+];
+const KID_LOOK = (i) => ({ skin: [0xd0a07c, 0xc8946e, 0xd8aa86][i % 3], hair: 0x1e1a1c, top: [0xe8e2d4, 0xc8b88a, 0xb06a32][i % 3], bottom: [0xd8cfbd, 0x8c5428, 0xe2dccd][i % 3], shoe: 0xc8b07a, head: i % 2 ? 'bun' : 'hair', jeogori: true, gorum: [0xc8283a, 0x2a5aa8, 0x5a3a22][i % 3], acc: [] });
+function bulteokVox() { // a ring of stacked basalt, open toward the land, a little fire inside
+  const v = new Vox();
+  for (let a = 0; a < Math.PI * 2; a += 0.16) { if (Math.abs(a - Math.PI * 1.5) < 0.5) continue; const x = Math.round(Math.cos(a) * 20), z = Math.round(Math.sin(a) * 20);
+    for (let y = 0; y < 9 + ((x * 7 + z * 3) & 3); y++) v.box(x - 1, y, z - 1, x + 1, y, z + 1, [0x3a3e46, 0x2e3238, 0x4a4e56][(x + y + z) & 1 ? 0 : (y & 1) + 1]); }
+  for (let i = 0; i < 6; i++) { const a = i * 1.05; v.box(Math.round(Math.cos(a) * 3) - 2, 0, Math.round(Math.sin(a) * 3) - 0, Math.round(Math.cos(a) * 3) + 2, 1, Math.round(Math.sin(a) * 3), 0x5a3e26); } // driftwood
+  return v;
+}
+const bulteoks = ISLAND && !INTRO && !TITLE && !ENDING ? (map.places ?? []).filter((p) => (p.kind === 'village' || p.kind === 'port') && !map.distMask?.[map.idx(Math.round(p.x), Math.round(p.y))]).map((p, n) => {
+  let best = null, bd = 99; // a flat bit of shore near the village, just above the water
+  for (let dy = -14; dy <= 14; dy++) for (let dx = -14; dx <= 14; dx++) { const x = Math.round(p.x) + dx, y = Math.round(p.y) + dy; if (!map.inb(x, y)) continue; const i = map.idx(x, y);
+    if (WATER(map.typ[i]) || map.road[i] || map.walls.has(`${x},${y}`) || (map.dCoast?.[i] ?? 9) !== 2 || map.distMask?.[i]) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x, y]; } }
+  return best ? { x: best[0], y: best[1], name: p.name.split(' · ')[0], n, built: null } : null; }).filter(Boolean) : [];
+const kidSpots = bulteoks.map((b) => { let k = null; for (let r = 4; r < 12 && !k; r++) for (let a = 0; a < 6.28 && !k; a += 0.5) { const x = Math.round(b.x + Math.cos(a) * r), y = Math.round(b.y + Math.sin(a) * r); if (map.inb(x, y) && !WATER(map.at(x, y)) && !map.walls.has(`${x},${y}`) && !map.distMask?.[map.idx(x, y)] && (map.dCoast?.[map.idx(x, y)] ?? 0) > 3) k = [x, y]; } return k ? { x: k[0], y: k[1], n: b.n, built: null } : null; }).filter(Boolean);
+const fireMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.55, 0.2).multiplyScalar(2.4) });
+window.__coast = () => [bulteoks, kidSpots];
+function updateCoastFolk(dt) {
+  if (!bulteoks.length) return;
+  for (const b of bulteoks) {
+    const d = Math.hypot(b.x - player.fx, b.y - player.fy);
+    if (!b.built && d < 55) {
+      const g = new THREE.Group(); const m = voxMesh(bulteokVox(), 1 / 16, [0, 0, 0]); m.castShadow = true; g.add(m);
+      const fire = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 6), fireMat); fire.position.y = 0.25; g.add(fire);
+      g.position.set(b.x + 0.5, map.surface(b.x + 0.5, b.y + 0.5), b.y + 0.5); scene.add(g);
+      const who = [['okja', -0.9, 0.2, 'right'], ['sang', 0.9, 0.3, 'left'], ['old', 0.1, -0.9, 'down']].slice(0, 2 + (b.n % 2));
+      b.built = { g, fire, ppl: who.map(([lk, ox, oy, dir], i) => ({ a: new Actor(LOOKS[lk], b.x + ox, b.y + oy, dir), lines: BUL_LINES[(b.n + i) % BUL_LINES.length], name: `해녀 · ${b.name} 불턱`, sit: true })) };
+    } else if (b.built && d > 85) { scene.remove(b.built.g); for (const q of b.built.ppl) scene.remove(q.a.group); b.built = null; }
+    if (b.built) { b.built.fire.scale.y = 0.8 + Math.sin(t * 13 + b.n) * 0.15 + Math.sin(t * 7.3) * 0.1; if (Math.random() < dt * 4) combat.fx(new THREE.Vector3(b.x + 0.5, b.built.g.position.y + 0.5, b.y + 0.5), 1, 'gold');
+      for (const q of b.built.ppl) q.a.update(dt, t, talkingTo === q ? 1 : 0); }
+  }
+  for (const k of kidSpots) {
+    const d = Math.hypot(k.x - player.fx, k.y - player.fy);
+    if (!k.built && d < 50) { k.built = [0, 1].map((i) => { const a = new Actor(KID_LOOK(k.n + i), k.x + i * 1.4, k.y, i ? 'left' : 'right'); a.group.scale.setScalar(0.78); return { a, lines: KID_LINES[(k.n + i) % KID_LINES.length], name: '마을 아이', kid: true, ph: i * 1.7 }; }); }
+    else if (k.built && d > 80) { for (const q of k.built) scene.remove(q.a.group); k.built = null; }
+    if (k.built) for (const q of k.built) { q.a.place(); q.a.group.scale.setScalar(0.78); q.a.group.position.y += Math.max(0, Math.sin(t * 5 + q.ph)) * 0.18; q.a.update(dt, t, talkingTo === q ? 1 : 0); } // 제기차기: little hops
+  }
+}
+function talkCoast(fx, fy) {
+  const all = [...bulteoks.flatMap((b) => b.built?.ppl ?? []), ...kidSpots.flatMap((k) => k.built ?? [])];
+  const q = all.find((p) => Math.abs(p.a.fx - fx) < 0.9 && Math.abs(p.a.fy - fy) < 0.9);
+  if (!q) return false;
+  talkingTo = q; q.a.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
+  say(q.name, q.lines, () => { talkingTo = null; stats.inc('talks'); }); return true;
+}
 function talkFolk(fx, fy) {
+  if (talkCoast(fx, fy)) return true;
   const f = folk.find((q) => Math.abs(q.a.fx - fx) < 0.8 && Math.abs(q.a.fy - fy) < 0.8);
   if (f) { talkingTo = f; f.a.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir]; say(f.name, f.lines, () => { talkingTo = null; stats.inc('talks'); }); return true; }
   const m = folkMarts.find((q) => q.a && Math.abs(q.x - fx) < 0.8 && Math.abs(q.y - fy) < 0.8);
@@ -652,7 +709,7 @@ function talkFolk(fx, fy) {
 // 바닷속: 자맥질(C)로 물속 바닥까지 · 물질 · 용왕 제단 · 할망의 마지막 물질
 const sea = ISLAND && !INTRO && !TITLE && !ENDING ? createUndersea({ scene, map, world, player, combat, bag, saved, toast, hud, say, stats, home: [vx(26), vy(shoreRow(26))], swim: (t2) => combat.canSwim(t2),
   weatherHide: (on) => { weather.hide(on); sky.dome.visible = !on; }, reward: (site) => shrineReward(site), breathMul: () => Math.max(0.3, 1 + (mergeFx(closet.fx(), economy.fx()).waterBreath ?? 0)),
-  onStory: () => halmangMemory() }) : null;
+  onStory: () => halmangMemory(), onSee: (k) => { if (k === 'turtle') dex.found('fish', '붉은바다거북'); else if (k === 'jwichi') dex.found('fish', '쥐치'); else if (k === 'beng') dex.found('fish', '벵에돔'); else dex.found('beast', k); } }) : null;
 window.__sea = sea;
 // 숨탄것들: 노루 · 꿩 · 괭이갈매기 · 쇠백로 · 동박새 · 흑돼지 · 남방큰돌고래 · 숭어 · 숨빛 (모두 해치지 않는 것들)
 let nightNow = 0;
@@ -1585,7 +1642,7 @@ function loop() {
   updateQuest(t, dt);
   wisps?.update(dt, t);
   life?.update(dt, t);
-  updateFolk(dt); fauna?.update(dt, t);
+  updateFolk(dt); updateCoastFolk(dt); fauna?.update(dt, t);
   marks?.update(dt, t);
   sea?.update(dt, t);
   for (const st2 of statues) { st2.l.intensity = 1.8 + Math.sin(t * 2 + st2.g.position.x) * 0.5; st2.g.children[0].rotation.y = Math.sin(t * 0.3) * 0.08; }

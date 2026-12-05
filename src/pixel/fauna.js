@@ -79,7 +79,25 @@ function dolphin() {
 }
 function mullet() { const v = new Vox(); v.ball(0, 0, 0, 0.9, 1.1, 3.4, (x, y) => (y > 0.3 ? 0x5a6a7a : 0xd8dce0)); v.box(0, -1, -4, 0, 1, -4, 0x5a6a7a); return v; }
 
-const MODEL = { noru, kkwong, egret, dongbak, pig, dolphin, mullet };
+// ---- under the sea
+function doldom() { const v = new Vox(); v.ball(0, 0, 0, 1, 2.6, 3.4, (x, y, z) => (((z + 8) >> 1) % 2 ? 0x2a2a30 : 0xd8d4c4)); v.box(0, -1, -5, 0, 1, -4, 0x2a2a30); v.box(0, 3, -1, 0, 3, 2, 0x2a2a30); v.set(-1, 1, 2, 0x0c0a08); v.set(1, 1, 2, 0x0c0a08); return v; } // 돌돔: black bands on silver
+function jwichi() { const v = new Vox(); v.ball(0, 0, 0, 0.8, 2.4, 3, (x, y) => (y > 0 ? 0x8a7a5a : 0xb8a878)); v.box(0, 3, 0, 0, 4, 0, 0x6a5a3a); v.box(0, -1, -4, 0, 1, -4, 0x8a7a5a); v.set(0, 0, 3, 0xd8b878); v.set(-1, 1, 2, 0x0c0a08); v.set(1, 1, 2, 0x0c0a08); return v; } // 쥐치: flat, a spine on top, a tiny mouth
+function beng() { const v = new Vox(); v.ball(0, 0, 0, 1, 2, 3.2, 0x1e2630); v.box(0, -1, -4, 0, 1, -5, 0x1e2630); v.set(-1, 1, 2, 0x3a6a8a); v.set(1, 1, 2, 0x3a6a8a); return v; } // 벵에돔
+function muneo() { // 문어: a round head, eight curling arms on the rock
+  const v = new Vox(), C = 0x9a4a3a, D = 0x7a3428;
+  v.ball(0, 5, -1, 3, 3.5, 3.4, (x, y, z) => ((x * 3 + y + z * 5) % 4 === 0 ? D : C)); v.set(-2, 4, 2, 0xe8d8a0); v.set(2, 4, 2, 0xe8d8a0); v.set(-2, 4, 3, 0x0c0a08); v.set(2, 4, 3, 0x0c0a08);
+  for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (let i = 0; i < 9; i++) { const r = 2 + i * 0.8, b = a + i * 0.12; v.set(Math.round(Math.cos(b) * r), Math.max(0, 1 - Math.floor(i / 3)), Math.round(Math.sin(b) * r), i % 2 ? C : D); } }
+  return v;
+}
+function turtle() { // 붉은바다거북: a brown-red domed shell, four paddles
+  const v = new Vox();
+  v.ball(0, 2, 0, 6, 2.6, 7, (x, y, z) => ((Math.abs(x) + Math.abs(z)) % 5 === 0 ? 0x5a3420 : y > 3 ? 0x9a5a2a : 0x7a4422));
+  v.ball(0, 1, 0, 5.5, 1.2, 6.5, 0xd8b878);
+  v.ball(0, 2, 9, 2, 1.8, 2.4, 0x8a6a4a); v.set(-2, 3, 10, 0x0c0a08); v.set(2, 3, 10, 0x0c0a08);
+  for (const sx of [-1, 1]) { v.box(sx * 6, 1, 3, sx * 11, 1, 5, 0x8a6a4a); v.box(sx * 5, 1, -6, sx * 8, 1, -5, 0x8a6a4a); }
+  return v;
+}
+const MODEL = { noru, kkwong, egret, dongbak, pig, dolphin, mullet, doldom, jwichi, beng, muneo, turtle };
 export const FAUNA_DEX = {
   noru: ['노루', '한라산 숲과 중산간에 사는 작은 사슴. 놀라면 흰 엉덩이털을 펼치고 달아난다. 한때 사라질 뻔했다가 다시 늘었다.'],
   kkwong: ['꿩', '제주 들판 어디서나 사는 새. 수컷 장끼는 목이 푸르고 꼬리가 길다. 놀라면 "꿩!" 하고 날아오른다.'],
@@ -89,10 +107,16 @@ export const FAUNA_DEX = {
   pig: ['제주 흑돼지', '털이 검은 제주의 돼지. 집집마다 돌담 안에서 길렀다.'],
   dolphin: ['남방큰돌고래', '제주 바다에만 사는 돌고래 무리. 대정 앞바다에서 자주 보인다. 해치지 않고 바라만 본다.'],
   mullet: ['숭어', '물가 가까이 떼 지어 다니며 물 위로 뛰어오르는 은빛 물고기.'],
+  doldom: ['돌돔', '은빛 몸에 검은 띠가 일곱 줄 둘린 물고기. 갯바위 근처 물속을 힘차게 헤엄친다.'],
+  muneo: ['문어', '바위틈에 숨어 사는 여덟 다리. 해녀들이 빗창으로 바위를 두드려 찾는다.'],
+  moonjelly: ['보름달물해파리', '보름달처럼 둥글고 투명한 해파리. 네 잎 무늬가 비쳐 보인다. 독이 약하다.'],
   sumbit: ['숨빛', '당과 신목 곁, 깊은 숲에서 밤이면 떠도는 작은 빛. 바다에서 돌아온 숨이라고들 한다.'],
 };
 
 export function faunaModel(id) {
+  if (id === 'moonjelly') { const g = new THREE.Group(); const bell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xe8f0f4, emissive: 0x8ab8c8, emissiveIntensity: 0.4, transparent: true, opacity: 0.45, depthWrite: false })); g.add(bell);
+    for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.018, 6, 12), new THREE.MeshBasicMaterial({ color: 0xd8a8c8 })); r.rotation.x = Math.PI / 2; r.position.set(Math.cos(i * 1.57) * 0.1, 0.12, Math.sin(i * 1.57) * 0.1); g.add(r); }
+    for (let i = 0; i < 10; i++) { const tt = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.36, 0.008), new THREE.MeshBasicMaterial({ color: 0xe8eef0, transparent: true, opacity: 0.5 })); tt.position.set(Math.cos(i * 0.63) * 0.27, -0.17, Math.sin(i * 0.63) * 0.27); g.add(tt); } return g; }
   if (id === 'gull') { const { b, w } = birdParts(0x9aa0a8, 0x9aa0a8, 0xe8c040); const g = new THREE.Group(); g.add(voxMesh(b, S)); const l = voxMesh(w, S); l.position.x = 0.08; g.add(l); const r = voxMesh(w, S); r.scale.x = -1; r.position.x = -0.08; g.add(r); return g; }
   if (id === 'sumbit') { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0x9af0e0 }))); return g; }
   const g = new THREE.Group(); g.add(voxMesh(MODEL[id](), S)); return g;
@@ -270,4 +294,38 @@ export function createFauna(ctx) {
   }
   function clear() { for (const c of live) scene.remove(c.g); live.length = 0; }
   return { update, clear, live, seen };
+}
+
+// 바닷속 숨탄것들: 물에 들어가면 곁에 나타나는 것들 (자리돔 떼는 undersea.js)
+export function createSeaLife({ scene, depthAt, onSee }) {
+  const list = [];
+  const kinds = [['doldom', 3], ['jwichi', 3], ['beng', 2], ['muneo', 1], ['moonjelly', 3]];
+  let built = false, turtleT = 0;
+  function build(P) {
+    for (const [k, n] of kinds) for (let i = 0; i < n; i++) { const g = faunaModel(k); g.visible = false; scene.add(g); list.push({ k, g, ph: Math.random() * 6.28, r: 2.5 + Math.random() * 4, sp: 0.25 + Math.random() * 0.3, off: new THREE.Vector2(Math.random() * 10 - 5, Math.random() * 10 - 5) }); }
+    const tg = faunaModel('turtle'); tg.visible = false; scene.add(tg); list.push({ k: 'turtle', g: tg, ph: 0, r: 6, sp: 0.12, rare: true });
+    built = true;
+  }
+  function update(dt, t, on, P, px, py) {
+    if (!on) { for (const c of list) c.g.visible = false; turtleT = 0; return; }
+    if (!built) build(P);
+    turtleT += dt;
+    for (const c of list) {
+      if (c.rare && turtleT < 14) { c.g.visible = false; continue; } // the turtle only comes if you stay down a while
+      c.g.visible = true;
+      if (c.k === 'muneo') { // sits on the floor a little way off, arms breathing
+        if (!c.home || Math.hypot(c.home[0] - px, c.home[1] - py) > 9) c.home = [px + c.off.x * 0.8, py + c.off.y * 0.8];
+        c.g.position.set(c.home[0] + 0.5, depthAt(c.home[0], c.home[1]), c.home[1] + 0.5); c.g.scale.set(1, 1 + Math.sin(t * 1.4 + c.ph) * 0.08, 1);
+        if (Math.hypot(c.home[0] - px, c.home[1] - py) < 3) onSee?.(c.k); continue;
+      }
+      const a = t * c.sp + c.ph, x = P.x + Math.cos(a) * c.r + c.off.x * 0.3, z = P.z + Math.sin(a) * c.r * 0.8 + c.off.y * 0.3;
+      const fy = depthAt(x - 0.5, z - 0.5);
+      const y = c.k === 'moonjelly' ? Math.min(-0.4, P.y + 1.4 + Math.sin(t * 0.5 + c.ph) * 0.8) : Math.min(-0.3, Math.max(fy + 0.5, P.y + Math.sin(t * 0.7 + c.ph) * 0.6));
+      c.g.position.set(x, y, z);
+      if (c.k === 'moonjelly') { c.g.scale.y = 1 + Math.sin(t * 2.4 + c.ph) * 0.18; c.g.rotation.y += dt * 0.2; }
+      else { c.g.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a) * 0.8); c.g.rotation.z = Math.sin(t * (c.k === 'turtle' ? 1.2 : 6) + c.ph) * 0.06; }
+      if (Math.hypot(x - P.x, z - P.z) < 4) onSee?.(c.k);
+    }
+  }
+  return { update };
 }

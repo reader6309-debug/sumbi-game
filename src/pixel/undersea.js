@@ -8,6 +8,7 @@ import { Vox, voxMesh, voxMat } from './voxel.js';
 import { WATER } from './map.js';
 import { toTile } from './jeju.js';
 import { sfx } from './audio.js';
+import { createSeaLife } from './fauna.js';
 
 const S16 = 1 / 16, E = 1 / 8;
 const h3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -87,6 +88,8 @@ export function createUndersea(ctx) {
   const school = new THREE.InstancedMesh(fishGeo, fishMat, 46); school.frustumCulled = false; school.visible = false; scene.add(school);
   for (let i = 0; i < 46; i++) fish.push({ p: new THREE.Vector3(), v: new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5), ph: Math.random() * 6 });
   const dummy = new THREE.Object3D();
+  // 돌돔 · 쥐치 · 벵에돔 · 문어 · 보름달물해파리, and if you stay down long enough, a 붉은바다거북
+  const seaLife = createSeaLife({ scene, depthAt: (x, y) => depthAt(x, y), onSee: (k) => ctx.onSee?.(k) });
 
   // ------------------------------------------------------------ 용왕 제단 (성산 앞바다 밑): 조개 짝 맞추기
   const shrine = (() => {
@@ -172,6 +175,7 @@ export function createUndersea(ctx) {
         if (st.on && Math.hypot(player.fx + 0.5 - x, player.fy + 0.5 - y) < 0.55 && combat.st.inv <= 0) { combat.st.breath = Math.max(0, combat.st.breath - 30); combat.hurt(1); ctx.toast?.('검은 해파리에 쏘였다!', '숨이 확 빠져나간다'); } }
       if (st.on && !cave.done && Math.hypot(player.fx - cave.end[0], player.fy - cave.end[1]) < 1.6) storyEnd();
     }
+    seaLife.update(dt, t, st.on, player.group.position, player.fx, player.fy);
     if (!st.on) { school.visible = false; return; }
     st.t += dt;
     // breath: the deeper and the longer, the quicker it goes. At the end, you are pushed up, coughing.
