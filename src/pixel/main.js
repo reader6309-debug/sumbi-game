@@ -476,8 +476,8 @@ if (CAVE) {
         ['검은 탈이 깨지자 검은 숨이 연기처럼 흩어졌다. 비늘이 다시 금빛으로 빛난다.', ''],
         ['"…긴 꿈을 꾸었구나. 검고 차가운 꿈이었다."', ''],
         ['"옛사람들은 나를 두려워해 제를 올렸고, 끝내는 칼을 들었지. 그런데 너는 칼 대신 숨을 들고 왔구나."', ''],
-        ['"내가 삼킨 불씨를 돌려주마. 차가운 것을 녹이는 불이다."', ''],
-        ['"호수 너머에 바다로 난 길이 있다. 그리로 나가거라. 네 할망의 숨결도 바다 쪽에서 느껴졌다."', ''],
+        ['"네 할망이 지녔던 불씨를 돌려주마. 검은 숨이 내게 삼키게 한 것이다. 차가운 것을 녹이는 불이다."', ''],
+        [ISLAND ? '"섬 남서쪽 산방산 꼭대기에서 바다새의 왕도 검은 꿈에 들었다. 그 새를 깨우면 바다에 드는 숨을 돌려받을 게다."' : '"호수 너머에 바다로 난 길이 있다. 그리로 나가거라. 네 할망의 숨결도 바다 쪽에서 느껴졌다."', ''],
       ], () => {
         lakeSeal.set(false); bag.sum++; hud(); closet.give('acc', 'thread'); combat.learn('bulssi');
         cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M3 12c2-6 8-1 10-7" stroke="%23e8bc4c" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="13" cy="5" r="1.6" fill="%23f4d070"/></svg>'), kicker: '불의 신당을 정화했다 · 신당의 힘', title: '불씨를 되찾았다', desc: `C로 던져 검은 숨을 태운다 · 전설 장신구 「설문대할망의 실꾸리」 · 숨결 ${bag.sum} / 40` }, () => openGrowth());
@@ -488,11 +488,11 @@ if (CAVE) {
 // ---------------- 새 던전의 보스들 (용머리 해안 · 영실 · 섭지코지 · 검은 숨의 섬)
 const BOSSDEF = {
   cliff: { make: createBird, flag: 'birdDone', skill: 'heom', dex: 'bird', icon: 'heom', kicker: '바다의 신당을 정화했다 · 신당의 힘', title: '자맥질', desc: '이제 바다에 들어갈 수 있다 · 물속에서 C로 잠수 · 숨이 다하기 전에 나오자',
-    say: [['검은 깃털이 바람에 흩어지자, 큰 새는 하얀 바다새로 돌아왔다.', ''], ['"물질하던 할망덜이 바다에 숨을 남겼지. 이제 너도 그 숨을 쉴 수 있을 거다."', '물질하던 할머니들이 바다에 숨을 남겼지. 이제 너도 그 숨을 쉴 수 있을 거야.']] },
+    say: [['검은 깃털이 바람에 흩어지자, 큰 새는 하얀 바다새로 돌아왔다.', ''], ['"물질하던 할망덜이 바다에 숨을 남겼지. 네 할망의 숨도 거기 있다. 이제 너도 그 숨을 쉴 수 있을 거다."', '물질하던 할머니들이 바다에 숨을 남겼지. 네 할머니의 숨도 거기 있단다. 이제 너도 그 숨을 쉴 수 있을 거야.'], ['"한라산 영실의 바위 장군덜이 흔들린다. 그리로 가라."', '한라산 영실의 바위 장군들이 흔들린다. 그리로 가거라.']] },
   yeongsil: { make: createGiant, flag: 'giantDone', skill: 'dodam', dex: 'giant', icon: 'dodam', kicker: '돌의 신당을 정화했다 · 신당의 힘', title: '돌담 세우기', desc: 'C로 눈앞에 돌담을 세운다 · 길을 막고, 바람을 막는다 (셋까지)',
-    say: [['바위 거인이 무릎을 꿇더니, 다시 골짜기의 장군 바위로 돌아가 섰다.', ''], ['"설문대할망의 아들덜은 섬을 지키려 돌이 되었다. 돌 하나 쌓는 것도 지키는 일이여."', '설문대할망의 아들들은 섬을 지키려 돌이 되었단다. 돌 하나 쌓는 것도 지키는 일이란다.']] },
+    say: [['바위 거인이 무릎을 꿇더니, 다시 골짜기의 장군 바위로 돌아가 섰다.', ''], ['"설문대할망의 아들덜은 섬을 지키려 돌이 되었다. 돌 하나 쌓는 것도 지키는 일이여."', '설문대할망의 아들들은 섬을 지키려 돌이 되었단다. 돌 하나 쌓는 것도 지키는 일이란다.'], ['"섬 동쪽 끝 섭지코지에서 바람이 거꾸로 분다. 영등할망의 바람이 갇혔다."', '섬 동쪽 끝 섭지코지에서 바람이 거꾸로 분다. 영등할망의 바람이 갇혔단다.']] },
   wind: { make: createWhirl, flag: 'windDone', skill: 'yeon', dex: 'whirl', icon: 'yeon', kicker: '바람의 신당을 정화했다 · 신당의 힘', title: '방패연', desc: 'C로 방패연을 타고 앞으로 세 칸까지 날아간다 · 갈라진 땅도 건넌다',
-    say: [['돌개바람이 잦아들자, 섭지코지에 다시 바닷바람이 순하게 불었다.', ''], ['"영등할망이 바람을 데리고 왔다 가는 철이여. 바람을 무서워 말고 타라."', '영등할망이 바람을 데리고 왔다 가는 철이란다. 바람을 무서워 말고 타거라.']] },
+    say: [['돌개바람이 잦아들자, 섭지코지에 다시 바닷바람이 순하게 불었다.', ''], ['"영등할망이 바람을 데리고 왔다 가는 철이여. 바람을 무서워 말고 타라."', '영등할망이 바람을 데리고 왔다 가는 철이란다. 바람을 무서워 말고 타거라.'], ['"네 할망이 지녔던 네 숨이 이제 다 네게 돌아왔다. 성산 앞바다 건너 우도, 검은 숨이 솟는 곳으로 가라."', '네 할머니가 지녔던 네 숨이 이제 모두 네게 돌아왔다. 성산 앞바다 건너 우도, 검은 숨이 솟는 곳으로 가거라.']] },
   final: { make: createRoot, flag: 'finalDone', dex: 'root' },
 };
 const BD = BOSSDEF[MAPNAME];
@@ -580,7 +580,7 @@ function finishGame() {
     ['빛은 오래전 바다에서 돌아오지 못한 숨들이었다. 숨들은 바다 쪽으로 천천히 흘러갔다.', ''],
   ], () => {
     leaving = true;
-    const state = gatherState({ map: 'village', spawn: [50, 11], dir: 'down', ending: true, hours: 17.4, finalDone: true });
+    const state = gatherState({ map: ISLAND ? 'jeju' : 'village', spawn: ISLAND ? [vx(26), vy(9)] : [50, 11], dir: 'down', ending: true, hours: 17.4, finalDone: true });
     sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame({ ...state, ending: false, endingSeen: true }, true);
     cine.irisClose(() => { location.href = location.pathname; }, 1.6);
   }), 1200);
@@ -774,13 +774,20 @@ function placeStatues() {
 setTimeout(placeStatues, 0);
 // 할망의 마지막 물질: 궤 끝의 숨구멍에서 할망의 테왁과 빗창을 찾는다 — 짧은 기억의 장면, 그리고 할망의 빗창
 function halmangMemory() {
-  sea.exit(true);
+  const E = sea.caveEndPos?.();
   cut.play(async (c) => {
-    c.bars(true); await c.fade(0.85, 0.8, true); sfx('sumbi');
+    c.bars(true);
+    if (E) { // the pocket of air at the end of the 궤: her float, lit blue, slowly turning in the dark water
+      await c.shot([E.x + 4.2, E.y + 2.6, E.z + 5.0], [E.x, E.y + 0.6, E.z]);
+      c.shot([E.x + 3.0, E.y + 2.0, E.z + 3.8], [E.x, E.y + 0.5, E.z], 12, (k) => k);
+      sfx('sumbi'); c.fade(0.32, 2.2, true); // the haze of remembering, never a blank white
+    } else { sea.exit(true); await c.fade(0.6, 0.8, true); sfx('sumbi'); }
     await c.narr('궤 끝의 작은 숨구멍. 거기, 주황빛 테왁 하나와 손때 묻은 빗창이 있었다.', '', 4.2);
     await c.say('@voice', '물속에선 욕심 내지 말라. 숨이 남았을 때 올라오는 게 상군이란다.', '— 순덕 할망의 목소리');
     await c.say('@voice', '그날은… 검은 물이 너무 빨리 밀려왔지. 그래서 여기 숨을 남겼단다. 네가 올 줄 알았으니까.', '');
     await c.say('@voice', '이 빗창을 가져가거라. 전복 대신, 이번엔 검은 숨을 떼어 내렴.', '');
+    await c.fade(1, 1.6, true); // rising toward the light
+    sea.exit(true);
     await c.narr('호오이—', '물 위로 떠오르며, 할망의 숨비소리를 처음으로 따라 불렀다.', 4);
     await c.fade(0, 1.2, true);
   }).then(() => {
@@ -1089,7 +1096,7 @@ buildExitMarks();
 function goTo(ex) {
   leaving = true; stats.inc('travels');
   // leaving the lake after the snake is freed: the ending, once
-  const ending = CAVE && ex.to === 'village' && saved.bossDone && !saved.endingSeen;
+  const ending = false; // (the old first-chapter ending after the snake is gone: the story ends only when the last boss falls)
   let to = ex.to, spawn = ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], extra = {};
   if (ISLAND && to === 'cave') extra = { islandHome: [vx(17), vy(22)], caveReturn: [player.tx, player.ty + 2], enter: false }; // into the cave: remember the way back out
   if (CAVE && saved.caveReturn) { to = 'jeju'; spawn = saved.caveReturn; extra = { enter: false, dir: 'down' }; } // out of the cave: back onto the island
@@ -1227,9 +1234,26 @@ const stepSound = { d: 0 };
 const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 8.6, 16.5);
 const camTarget = new THREE.Vector3();
 let underK = 0;
+// a cutscene camera never films the back of a 돌담: if a wall or roof stands between the lens and what it looks at,
+// the lens rises over it (smoothly, and settles back once the view is clear)
+let camLift = 0;
+function blockedLine(p, q) {
+  for (let k = 0.08; k < 0.92; k += 0.07) {
+    const x = p.x + (q.x - p.x) * k, y = p.y + (q.y - p.y) * k, z = p.z + (q.z - p.z) * k, tx = Math.floor(x), tz = Math.floor(z);
+    const ground = map.surface ? map.surface(x, z) : 0;
+    if ((map.walls.has(`${tx},${tz}`) || world.solids.has(`${tx},${tz}`)) && y < ground + 1.5) return true;
+  }
+  return false;
+}
+function unblock(pos, look, dt) {
+  let want = 0;
+  if (map.open) for (let h = 0; h <= 5; h += 0.8) { const p = pos.clone(); p.y += h; if (!blockedLine(p, look)) { want = h; break; } want = h; }
+  camLift += (want - camLift) * Math.min(1, (dt >= 1 ? 1 : dt) * 3);
+  pos.y += camLift;
+}
 function updateCamera(dt) {
   if (titleSea) { const p = titleSea.update(Math.min(dt, 0.1), performance.now() / 1000); camTarget.set(p.x, 0, p.y); return; } // the start page: a boat sailing in to Jeju
-  if (cut?.cam.on) { camera.position.copy(cut.cam.pos); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
+  if (cut?.cam.on) { camera.position.copy(cut.cam.pos); unblock(camera.position, cut.cam.look, dt); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
     if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.5; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.5; }
     return; }
   const goal = new THREE.Vector3(player.fx + 0.5, (params.has('close') ? 0.9 : 0.4) + (map.open ? player.group.position.y : 0), player.fy + 0.5);
@@ -1339,7 +1363,8 @@ composer.addPass(grade);
 cut = createCutscene({ camera, fill: N });
 function camGoal() { const g = new THREE.Vector3(player.fx + 0.5, 0.4 + (map.open ? player.group.position.y : 0), player.fy + 0.5); if (!map.open && !nearExit(player.fx, player.fy)) { g.x = Math.max(7.5, Math.min(W - 7.5, g.x)); g.z = Math.max(2, Math.min(H - 5.5, g.z)); } return g; }
 const story = createStory({ scene, cut, player, grade, inWater: () => WATER(map.at(player.tx, player.ty)), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
-  gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; } });
+  gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; },
+  summit: map.summit, ground: map.open ? (x, z) => map.surface(x, z) : null, holdFog: (v) => { fogHold = v; if (v) { scene.fog.near = v[0]; scene.fog.far = v[1]; camera.far = Math.max(camera.far, v[1] + 200); camera.updateProjectionMatrix(); } } });
 composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1435,6 +1460,7 @@ function updateRegion(dt) {
 }
 const flashEl = document.createElement('div'); flashEl.id = 'lightning'; document.body.appendChild(flashEl);
 let climateT = 0, lastFlash = 0;
+let fogHold = null;
 function updateClimate(dt) {
   updateRegion(dt);
   if (!map.open) return;
@@ -1445,6 +1471,7 @@ function updateClimate(dt) {
     if (k && weather.set(k)) { drawWchip(); wchip.classList.remove('turn'); void wchip.offsetWidth; wchip.classList.add('turn'); } // the weather card turns over as the sky changes
   }
   if (sea?.active()) return;
+  if (fogHold) { scene.fog.near = fogHold[0]; scene.fog.far = fogHold[1]; return; } // a cutscene wants the far horizon
   const [n0, f0] = weather.W.fog ?? [70, 260];
   scene.fog.near += (n0 - scene.fog.near) * Math.min(1, dt * 0.4); scene.fog.far += (f0 - scene.fog.far) * Math.min(1, dt * 0.4);
   const fl = weather.flash?.() ?? 0; flashEl.style.opacity = String(fl * 0.55);
@@ -1491,19 +1518,19 @@ function questList() {
   const q = [
     { id: 'sum1', main: true, title: '할망의 숨결', area: 'village', est: 2, where: '할망 집 마당 (마을 서쪽)', how: ['할망 집 마당으로 간다', '푸르게 빛나는 숨결 바로 옆에서 E'], done: !!(saved.sum1 || (HAS_VILLAGE && sumTaken)),
       target: () => ({ x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' }) },
-    { id: 'snake', main: true, title: '김녕굴 · 큰 뱀', area: 'cave', est: 15, where: '오름 들녘 북동쪽 굴 입구 → 굴 가장 깊은 곳', reward: '불씨',
-      how: ['마을 남쪽 길 → 오름 들녘 → 북동쪽 굴 입구', '굴 미로와 용암 동굴을 지나 가장 안쪽 넓은 곳으로', '몸의 검은 갑옷을 빗창(X)으로 모두 부순다 → 뱀이 쓰러지면 머리의 검은 탈을 친다', '잡귀가 계속 불려 나온다 · 장터의 검·갑옷·몸국·전복죽·액막이 부적을 챙기자'],
+    { id: 'snake', main: true, title: '김녕굴 · 큰 뱀', area: 'cave', est: 15, where: '김녕 들녘의 김녕사굴 입구 → 굴 가장 깊은 곳', reward: '불씨',
+      how: ['하도리에서 서쪽 길을 따라 김녕 들녘으로 → 김녕사굴 입구', '굴 미로와 용암 동굴을 지나 가장 안쪽 넓은 곳으로', '몸의 검은 갑옷을 빗창(X)으로 모두 부순다 → 뱀이 쓰러지면 머리의 검은 탈을 친다', '잡귀가 계속 불려 나온다 · 장터의 검·갑옷·몸국·전복죽·액막이 부적을 챙기자'],
       done: B, target: () => CAVE ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '큰 뱀', todo: '굴 가장 깊은 곳의 큰 뱀에게 가자 · 검은 갑옷부터 부수자' } : ISLAND ? caveGoal() : null },
-    { id: 'bird', main: true, title: '용머리 해안 · 검은 숨의 큰 새', area: 'cliff', est: 12, where: '하도리 동쪽 끝 길 → 용머리 해안 끝', reward: '자맥질',
-      how: ['마을 큰길을 따라 동쪽 끝까지 → 용머리 해안', '바다의 신당을 지나 용머리 끝 모래밭으로', '날아다닐 때는 불씨(C)를 던진다 · 붉은 원이 생기면 피했다가 내려앉은 새를 빗창(X)으로 친다'],
+    { id: 'bird', main: true, title: '산방산 · 검은 숨의 큰 새', area: 'cliff', est: 12, where: '섬 남서쪽 대정현 · 산방산 꼭대기', reward: '자맥질',
+      how: ['섬 남서쪽 대정현의 산방산까지 간다 (Tab 지도)', '가파른 비탈을 올라 꼭대기 바위 둥지로', '날아다닐 때는 불씨(C)를 던진다 · 붉은 원이 생기면 피했다가 내려앉은 새를 빗창(X)으로 친다'],
       done: !!saved.birdDone, locked: skillOf('bulssi') ? null : '먼저 김녕굴 큰 뱀에게서 불씨를 되찾자',
       target: () => ISLAND && map.birdArena ? { x: map.birdArena.x, y: map.birdArena.y, label: '산방산 꼭대기 · 큰 새의 둥지', todo: '산방산을 올라 꼭대기 바위 둥지로 · 날 때는 불씨, 내려앉으면 빗창' } : MAPNAME === 'cliff' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '큰 새의 둥지', todo: '용머리 끝 모래밭 · 날 때는 불씨, 내려앉으면 빗창' } : null },
-    { id: 'giant', main: true, title: '영실 · 오백장군 바위 거인', area: 'yeongsil', est: 12, where: '오름 들녘 남쪽 길 → 영실 → 얼음 내 건너 장군 바위 골', reward: '돌담 세우기',
-      how: ['오름 들녘 갈림길에서 남쪽 끝까지 → 영실', '얼음 내는 헤엄쳐 건넌다 (자맥질)', '바닥이 붉게 빛나면 피하고, 주먹이 땅에 박혔을 때 빗창으로 친다 · 날아오는 바위 그림자도 피하자'],
+    { id: 'giant', main: true, title: '영실 · 오백장군 바위 거인', area: 'yeongsil', est: 12, where: '한라산 남서쪽 기슭 영실 → 얼음 내 건너 장군 바위 골', reward: '돌담 세우기',
+      how: ['한라산 남서쪽 기슭의 영실로 오른다', '얼음 내는 헤엄쳐 건넌다 (자맥질)', '바닥이 붉게 빛나면 피하고, 주먹이 땅에 박혔을 때 빗창으로 친다 · 날아오는 바위 그림자도 피하자'],
       done: !!saved.giantDone, locked: skillOf('heom') ? null : '얼음 내를 건너려면 자맥질이 필요하다 · 용머리 해안의 큰 새를 먼저',
       target: () => ISLAND && ZB('yeongsil') ? { x: ZB('yeongsil').x, y: ZB('yeongsil').y, label: '영실 · 오백장군 골', todo: '한라산 영실로 올라 오백장군 바위 골로 · 주먹이 박혔을 때 친다' } : MAPNAME === 'yeongsil' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '장군 바위 골', todo: '얼음 내를 헤엄쳐 건너 남쪽 장군 바위 골로 · 주먹이 박혔을 때 친다' } : null },
-    { id: 'wind', main: true, title: '섭지코지 · 검은 돌개바람', area: 'wind', est: 12, where: '영실 동쪽 길 → 섭지코지 → 맞바람 골 건너', reward: '방패연',
-      how: ['영실 동쪽 길 끝 → 섭지코지', '맞바람 골: 돌담(C)을 세우고 그 뒤에서 숨을 고르며 달려(Shift) 나아간다', '돌개바람은 빨아들인다 · 돌담 뒤에 숨자', '숨을 크게 들이쉬고 내뱉은 뒤 잦아들 때 속을 친다'],
+    { id: 'wind', main: true, title: '섭지코지 · 검은 돌개바람', area: 'wind', est: 12, where: '섬 동쪽 끝 섭지코지 → 맞바람 골 → 신양 바닷가', reward: '방패연',
+      how: ['섬 동쪽 끝, 성산 곁의 섭지코지로', '맞바람 골: 바람이 잦아들 때 달려(Shift) 바람막이 돌담 뒤로 · 너무 멀면 내 돌담(C)을 세운다', '돌개바람은 빨아들인다 · 돌담 뒤에 숨자', '숨을 크게 들이쉬고 내뱉은 뒤 잦아들 때 속을 친다'],
       done: !!saved.windDone, locked: skillOf('dodam') ? null : '맞바람 골을 지나려면 돌담 세우기가 필요하다 · 영실의 바위 거인을 먼저',
       target: () => ISLAND && ZB('wind') ? (map.zones.gale && player.fx < map.zones.gale.x1 + 1 && Math.abs(player.fy - (map.zones.gale.y0 + map.zones.gale.y1) / 2) < 30 ? { x: map.zones.gale.x1 + 1.5, y: (map.zones.gale.y0 + map.zones.gale.y1) / 2 + 0.5, label: '맞바람 골 끝', todo: '돌담(C)을 세우고 그 뒤에서 쉬며 나아가자' } : { x: ZB('wind').x, y: ZB('wind').y, label: '신양 바닷가 · 돌개바람', todo: '바닷가의 검은 돌개바람 · 잦아들 때 속을 친다' }) : MAPNAME === 'wind' ? (player.fx < (map.zones.gale?.x1 ?? 0) + 1 ? { x: (map.zones.gale.x1 ?? 36) + 1.5, y: 21.5, label: '맞바람 골 끝', todo: '돌담(C)을 세우고 그 뒤에서 쉬며 동쪽으로 · Shift로 달리면 나아간다' } : { x: map.zones.boss.x, y: map.zones.boss.y, label: '돌개바람', todo: '잦아들 때 속을 쳐라 · 빨려 들면 돌담 뒤로' }) : null },
     // ---- free quests (본편)
@@ -1534,8 +1561,8 @@ function questList() {
       how: ['이름난 오름과 한라산 꼭대기마다 누군가 돌무더기 위에 보따리를 두고 갔다', '높고 험한 산일수록 좋은 것이 들어 있다 (엽전 · 표고버섯 · 더덕 · 떡)', '한라산 백록담의 보따리를 풀면 체력 한 칸이 영원히 늘어난다', '산을 오를수록 검은 숨이 짙고 큰 놈이 많다 · 비탈의 표고와 더덕으로 버티자'],
       done: life.caches.every((c) => c.open),
       target: () => { const c = life.nearestCache(); return c ? { x: c.x + 0.5, y: c.y + 0.5, label: `${c.name} 꼭대기`, todo: '꼭대기의 보따리를 풀자 (E)' } : null; } }] : []),
-    { id: 'final', title: '우도 · 검은 숨의 근원', area: 'final', est: 25, where: '하도 앞바다를 헤엄쳐 북쪽 → 검은 숨의 섬 분화구',
-      how: ['마을 북쪽 바다로 헤엄쳐 나간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·전복죽·액막이 부적을 챙기자'],
+    { id: 'final', title: '우도 · 검은 숨의 근원', area: 'final', est: 25, where: '성산 앞바다 건너 우도 · 분화구',
+      how: ['성산 앞바다를 헤엄쳐 우도로 건너간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·전복죽·액막이 부적을 챙기자'],
       done: !!saved.finalDone, locked: mainDone ? null : `네 신당의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)`,
       progress: `숨결 ${bag.sum ?? 0} / 40 · 체력 ${combat.st.hpMax / 2}칸 · 무기: ${economy.gearName?.() ?? ''}`,
       target: () => ISLAND && ZB('final') ? { x: ZB('final').x, y: ZB('final').y, label: '우도 분화구', todo: '성산 앞바다를 헤엄쳐 우도로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'final' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '분화구', todo: '갈라진 땅은 방패연(C)으로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'village' ? { x: 26, y: 3.5, label: '북쪽 바다', todo: '마을 북쪽 바다로 헤엄쳐 나가자' } : null },

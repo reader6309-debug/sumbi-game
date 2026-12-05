@@ -107,7 +107,8 @@ export function createStory(env) {
 
   // ------------------------------------------------------------ 사흘 뒤: 손주의 귀향
   async function arrival({ npcs, sum, hero, after, off = [0, 0] }) {
-    const X = (x) => x + off[0], Z = (z) => z + off[1], V = (x, y, z) => [X(x), y, Z(z)]; // the village may sit anywhere on the island
+    const X = (x) => x + off[0], Z = (z) => z + off[1]; // the village may sit anywhere on the island, and on raised ground
+    const V = (x, y, z) => [X(x), y + Math.max(0, env.ground ? env.ground(X(x), Z(z)) : 0), Z(z)];
     const N = (id) => npcs.find((n) => n.id === id)?.actor;
     const old = N('old'), sang = N('sang'), okja = N('okja');
     const W2 = (x, y) => [x + 0.5, y + 0.5]; // tile → world
@@ -134,14 +135,38 @@ export function createStory(env) {
       await c.narr('사흘 동안, 바다는 아무것도 돌려주지 않았다.', '', 3.4);
       await c.narr('물때가 세 번 바뀌는 동안 사람들이 건져 올린 것은', '주황빛 테왁 하나뿐이었다.', 4.2);
 
+      // 바다 건너 육지: the news reaches the one left of her blood, who crosses the strait to take up what she kept
+      await c.narr('그 무렵, 바다 건너 육지. 전라도 해남 관두포.', '섬에서 건너온 부고 한 장이 손에 쥐어졌다.', 4.4);
+      if (env.summit) {
+        const [hx, hz] = env.summit, B0 = [X(7.0), Z(-74)];
+        let dx = hx - B0[0], dz = hz - B0[1]; const dl = Math.hypot(dx, dz); dx /= dl; dz /= dl;
+        env.holdFog?.([160, 2200]);
+        boat.position.set(B0[0], -0.38, B0[1]); boat.rotation.y = Math.atan2(dx, dz);
+        player.fx = B0[0] - 0.5; player.fy = B0[1] - 0.5; c.place(player); player.dir = 'down';
+        const cam0 = [B0[0] - dx * 13 - dz * 6.5, 2.0, B0[1] - dz * 13 + dx * 6.5];
+        await c.shot(cam0, [B0[0] + dx * 80, 3.2, B0[1] + dz * 80]);
+        playMusic('arrival', { fade: 3, loop: false });
+        c.fade(0, 2.2);
+        const cross = c.tween(15, (k) => { const q = k * 7; boat.position.set(B0[0] + dx * q, -0.38 + Math.sin(k * 30) * 0.04, B0[1] + dz * q); boat.rotation.z = Math.sin(k * 24) * 0.03; player.fx = boat.position.x - 0.5; player.fy = boat.position.z - 0.5; c.place(player); }, (k) => k);
+        c.shot([B0[0] - dx * 9 - dz * 5.5 + dx * 7, 1.8, B0[1] - dz * 9 + dx * 5.5 + dz * 7], [B0[0] + dx * 90 + dz * 6, 4.2, B0[1] + dz * 90 - dx * 6], 15, (k) => k);
+        await c.narr('할망은 섬의 숨을 지키던 마지막 상군이었다.', '네 당의 신들이 나누어 지키던 그 숨이, 할망의 숨비소리와 함께 이어져 왔다.', 4.6);
+        await c.narr('할망이 바다에서 돌아오지 못하자, 그 숨도 흩어졌다.', '신들은 검은 꿈에 잠기고, 섬은 검은 숨에 잠겨 간다.', 4.6);
+        await c.narr(`할망의 피를 이은 단 하나의 후손, ${hero?.name ?? '손주'}.`, '잃어버린 숨을 되찾고, 할망 대신 탐라를 지키기 위해 바다를 건넌다.', 4.8);
+        await cross;
+        await c.fade(1, 1.2);
+        env.holdFog?.(null);
+      }
+
       // the boat comes in from the open sea
-      playMusic('arrival', { fade: 3, loop: false });
+      if (!env.summit) playMusic('arrival', { fade: 3, loop: false });
+      boat.position.set(X(7.0), -0.38, Z(-9)); boat.rotation.set(0, 0, 0);
+      player.fx = X(6.5); player.fy = Z(-9.9); player.dir = 'down'; c.place(player);
       await c.shot(V(14.5, 3.6, -5.5), V(7.0, 0.4, 2.0));
       c.fade(0, 2.4);
       const sail = c.tween(9.5, (k) => { boat.position.z = Z(-9) + k * 17.6; boat.rotation.z = Math.sin(k * 20) * 0.02; player.fx = X(6.5); player.fy = boat.position.z - 0.5 - 0.9; c.place(player); }, (k) => 1 - (1 - k) ** 2);
       c.shot(V(11.5, 2.8, 1.5), V(7.0, 0.6, 8.6), 9.5, (k) => k);
-      await c.narr('육지에서 부고를 받은 손주가 바닷길을 건너 섬으로 돌아왔다.', '', 4.4);
-      await c.narr('어린 날 여름마다 숨비소리를 듣던, 할망의 바다로.', '', 3.6);
+      await c.narr('이틀 밤낮의 뱃길 끝에, 하도리 포구가 보였다.', '', 4.0);
+      await c.narr('어린 날 여름마다 숨비소리를 듣던, 할망의 바다였다.', '', 3.6);
       await sail;
 
       // a closer look, then the hop onto the rocks
@@ -154,7 +179,7 @@ export function createStory(env) {
       player.cutY = null; player.moving = 0; c.place(player); sfx('step');
 
       // up the shore to the 불턱, the camera walking alongside
-      c.follow(player, [0.9, 4.4, -6.2], 0.7, 2.4);
+      c.follow(player, [0.6, 7.4, -3.4], 0.7, 2.4); // high over the 돌담 of the shore lanes
       const walk = c.walk(player, [[X(8), Z(11)], [X(10), Z(12)], [X(16), Z(12)], heroTile], 2.3);
       await c.wait(1.2);
       await c.narr('불턱에는 함께 물질하던 해녀들이 모여 있었다.', '', 3.4);
@@ -162,7 +187,7 @@ export function createStory(env) {
       c.face(player, 'right');
 
       // the women at the 불턱
-      await c.shot(V(19.2, 5.2, 4.0), V(19.4, 0.7, 11.1), 1.6);
+      await c.shot(V(19.2, 7.6, 6.2), V(19.4, 0.7, 11.1), 1.6); // looking down into the 불턱's stone ring
       if (okja) c.face(okja, 'left');
       await c.say('옥자 삼춘', '아이고, {name:아}… 이 먼 길을 혼자 완?', '아이고, {name:아}… 이 먼 길을 혼자 왔니?');
       await c.say('춘자 할망', '이거 느네 할망 테왁이여.', '이건 너희 할머니 테왁이야.');
@@ -194,7 +219,7 @@ export function createStory(env) {
       wisp.position.copy(tw.position).add(new THREE.Vector3(0, 0.25, 0)); wisp.material.opacity = 1; wLight.intensity = 3;
       const target = sum ? sum.position.clone() : new THREE.Vector3(X(19), 0.9, Z(8.9));
       const a = wisp.position.clone(), ctl = a.clone().lerp(target, 0.5).add(new THREE.Vector3(0, 1.8, 0));
-      c.shot(V(22.8, 2.3, 8.6), V(18.6, 1.0, 9.8), 2.6);
+      c.shot(V(22.6, 4.6, 8.8), V(18.6, 0.9, 9.8), 2.6);
       await c.tween(2.8, (k) => { const q = new THREE.Vector3(); q.copy(a).multiplyScalar((1 - k) ** 2).addScaledVector(ctl, 2 * k * (1 - k)).addScaledVector(target, k * k); wisp.position.copy(q); twLight.intensity = 4 * (1 - k); });
       if (sum) sum.visible = true; wisp.material.opacity = 0; wLight.intensity = 0; sfx('chime');
       await c.say('춘자 할망', '…순덕이 숨이여. 할망 숨이 아직 이 바당에 남아 이신 거라.', '…순덕이의 숨이야. 할머니의 숨이 아직 이 바다에 남아 있는 거야.');

@@ -5,7 +5,7 @@
 //  · 할망의 마지막 물질 (하도 앞바다 밑 궤): 할망이 남긴 숨을 따라 들어가는 이야기 굴
 import * as THREE from 'three';
 import { Vox, voxMesh, voxMat } from './voxel.js';
-import { WATER } from './map.js';
+import { WATER, T } from './map.js';
 import { toTile } from './jeju.js';
 import { sfx } from './audio.js';
 import { createSeaLife } from './fauna.js';
@@ -22,6 +22,8 @@ export function createUndersea(ctx) {
   const FLOOR = -6.2; // as deep as a 해녀 goes
   const depthAt = (fx, fy) => Math.max(rawH(fx + 0.5, fy + 0.5) + 0.35, FLOOR);
   const seaAt = (x, y) => map.inb(x, y) && WATER(map.typ[map.idx(x, y)]) && !map.distMask?.[map.idx(x, y)]; // the open sea (the hand-made places keep their own shallows)
+  // where the sea's places go is fixed by the sea itself, not by whether you can swim yet (they were missing for anyone who loaded before 자맥질)
+  const swimT = (t) => t === T.SHALLOW || t === T.SEA;
   const canDive = (x, y) => seaAt(x, y) && map.rawH(x, y) < -1.0 && (map.dLand?.[map.idx(x, y)] ?? 9) >= 2;
   bag.mulj ??= {}; // harvested spots
 
@@ -94,7 +96,7 @@ export function createUndersea(ctx) {
   // ------------------------------------------------------------ 용왕 제단 (성산 앞바다 밑): 조개 짝 맞추기
   const shrine = (() => {
     const [tx, ty] = toTile(33.4590, 126.9480);
-    let best = null, bd = 1e9; for (let dy = -80; dy <= 80; dy += 2) for (let dx = -80; dx <= 80; dx += 2) { const x = Math.round(tx + dx), y = Math.round(ty + dy); if (!seaAt(x, y) || !ctx.swim(map.typ[map.idx(x, y)])) continue; const hh = map.rawH(x, y); if (hh > -2.2 || hh < FLOOR + 0.6) continue; let ok = true; for (let k = -3; k <= 3 && ok; k++) for (let j = -3; j <= 3; j++) if (!seaAt(x + j, y + k) || !ctx.swim(map.typ[map.idx(x + j, y + k)]) || map.rawH(x + j, y + k) < FLOOR + 0.3) { ok = false; break; } if (!ok) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x, y]; } }
+    let best = null, bd = 1e9; for (let dy = -80; dy <= 80; dy += 2) for (let dx = -80; dx <= 80; dx += 2) { const x = Math.round(tx + dx), y = Math.round(ty + dy); if (!seaAt(x, y) || !swimT(map.typ[map.idx(x, y)])) continue; const hh = map.rawH(x, y); if (hh > -2.2 || hh < FLOOR + 0.6) continue; let ok = true; for (let k = -3; k <= 3 && ok; k++) for (let j = -3; j <= 3; j++) if (!seaAt(x + j, y + k) || !swimT(map.typ[map.idx(x + j, y + k)]) || map.rawH(x + j, y + k) < FLOOR + 0.3) { ok = false; break; } if (!ok) continue; const d = Math.hypot(dx, dy); if (d < bd) { bd = d; best = [x, y]; } }
     return best ? { id: 'yongwang', name: '용왕 제단', cx: best[0], cy: best[1] } : null;
   })();
   const clams = [];
@@ -132,18 +134,19 @@ export function createUndersea(ctx) {
   const story = (() => {
     const home = ctx.home; if (!home) return null;
     let best = null, bd = 1e9;
-    for (let dy = -60; dy <= 10; dy++) for (let dx = -40; dx <= 40; dx++) { const x = Math.round(home[0] + dx), y = Math.round(home[1] + dy); if (!seaAt(x, y) || !ctx.swim(map.typ[map.idx(x, y)])) continue; const hh = map.rawH(x, y); if (hh > -1.8 || hh < FLOOR + 0.3 || (map.dLand?.[map.idx(x, y)] ?? 0) < 3) continue;
-      let ok = true; for (let k = 0; k <= 12 && ok; k++) { const yy = y - k; if (!seaAt(x, yy) || !ctx.swim(map.typ[map.idx(x, yy)]) || map.rawH(x, yy) < FLOOR + 0.2) ok = false; } if (!ok) continue; // the 궤 runs north and must stay where a 해녀 can swim
+    for (let dy = -60; dy <= 10; dy++) for (let dx = -40; dx <= 40; dx++) { const x = Math.round(home[0] + dx), y = Math.round(home[1] + dy); if (!seaAt(x, y) || !swimT(map.typ[map.idx(x, y)])) continue; const hh = map.rawH(x, y); if (hh > -1.8 || hh < FLOOR + 0.3 || (map.dLand?.[map.idx(x, y)] ?? 0) < 3) continue;
+      let ok = true; for (let k = 0; k <= 12 && ok; k++) { const yy = y - k; if (!seaAt(x, yy) || !swimT(map.typ[map.idx(x, yy)]) || map.rawH(x, yy) < FLOOR + 0.2) ok = false; } if (!ok) continue; // the 궤 runs north and must stay where a 해녀 can swim
       const d = Math.hypot(dx, dy + 20); if (d < bd) { bd = d; best = [x, y]; } }
     return best ? { x: best[0], y: best[1] } : null;
   })();
   const cave = { g: null, done: !!bag.halmangCave, trail: [], jelly: [] };
+  const caveMat = voxMat.clone(); caveMat.transparent = true; // the 궤's arch: thinned to a ghost while you swim inside, so the rock never fills the screen
   if (story) {
     const g = new THREE.Group(); scene.add(g); cave.g = g;
     // the 궤: a low arch of black rock on the sea floor, a long tunnel, a chamber with a pocket of air at the end
     const L = 9, base = depthAt(story.x, story.y) - 0.35;
     const seg = (k) => { const v = new Vox(); for (let z = 0; z < 8; z++) for (let a = 0; a <= Math.PI; a += 0.08) { const r = 14 + Math.sin((k * 8 + z) * 0.3) * 2; v.set(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.9), -z, BASs[Math.floor(h3(k * 8 + z, a * 10, 1) * 4)]); v.set(Math.round(Math.cos(a) * (r + 1)), Math.round(Math.sin(a) * (r + 1) * 0.9), -z, BASs[0]); } return voxMesh(v, S16 * 2, [0, 0, 0]); };
-    for (let k = 0; k < L; k++) { const m = seg(k); m.position.set(story.x + 0.5, depthAt(story.x, story.y - k) - 0.4, story.y + 0.5 - k); g.add(m); }
+    for (let k = 0; k < L; k++) { const m = seg(k); m.material = caveMat; m.position.set(story.x + 0.5, depthAt(story.x, story.y - k) - 0.4, story.y + 0.5 - k); g.add(m); }
     const endBase = depthAt(story.x, story.y - L - 2.75) - 0.4;
     { const v = new Vox(); for (let a = 0; a < Math.PI * 2; a += 0.05) for (let rr = 0; rr < 3; rr++) { const R = 26 + rr; v.set(Math.round(Math.cos(a) * R), Math.round(Math.abs(Math.sin(a * 3)) * 6 + rr * 3), Math.round(Math.sin(a) * R), BASs[(rr + 1) % 4]); } const m = voxMesh(v, S16 * 2, [0, 0, 0]); m.position.set(story.x + 0.5, endBase, story.y + 0.5 - L - 2.75); g.add(m); } // the chamber wall
     const glowA = new THREE.PointLight(0x8cf0ff, 0, 7, 1.4); glowA.position.set(story.x + 0.5, endBase + 1.2, story.y - L + 0.5 - 2.8); g.add(glowA); cave.glow = glowA;
@@ -169,6 +172,7 @@ export function createUndersea(ctx) {
     for (const c of clams) { c.open += (c.want - c.open) * Math.min(1, dt * 8); c.lid.rotation.x = -c.open * 1.1; c.pearl.visible = c.open > 0.3; }
     if (sstate.lock > 0) { sstate.lock -= dt; if (sstate.lock <= 0) { for (const i of sstate.open) clams[i].want = 0; sstate.open = []; } }
     if (cave.g) {
+      { const inside = st.on && story && Math.abs(player.fx - story.x) < 3 && player.fy < story.y + 1.5 && player.fy > story.y - 13; caveMat.opacity += ((inside ? 0.28 : 1) - caveMat.opacity) * Math.min(1, dt * 4); caveMat.depthWrite = caveMat.opacity > 0.95; }
       for (const [k, m] of cave.trail.entries()) { m.position.y = -0.3 + Math.sin(t * 2 + k) * 0.15; m.material.color.setScalar(1.2 + Math.sin(t * 3 + k * 0.5)); }
       if (cave.glow) cave.glow.intensity = st.on && Math.hypot(player.fx - cave.end[0], player.fy - cave.end[1]) < 16 ? 2 + Math.sin(t * 2) * 0.4 : 0;
       for (const j of cave.jelly) { const y = j.y0 + Math.sin(t * 0.6 + j.ph) * 1.2, x = j.x + Math.cos(t * 0.4 + j.ph) * 0.8; j.g.position.set(x, depthAt(x - 0.5, y - 0.5) + 0.6 + Math.sin(t * 1.7 + j.ph) * 0.2, y); j.g.scale.y = 1 + Math.sin(t * 3 + j.ph) * 0.15;
@@ -213,5 +217,5 @@ export function createUndersea(ctx) {
     }
     return false;
   }
-  return { update, enter, exit, active: () => st.on, canDive, depthAt, tryAct, shrine, story, caveDone: () => cave.done, sites: () => [shrine && { x: shrine.cx, y: shrine.cy, t: ctx.saved.shrines?.yongwang ? 'done' : 'dang' }, story && !cave.done && { x: story.x, y: story.y, t: 'cave' }].filter(Boolean) };
+  return { update, enter, exit, active: () => st.on, caveEndPos: () => cave.tewak?.getWorldPosition(new THREE.Vector3()), canDive, depthAt, tryAct, shrine, story, caveDone: () => cave.done, sites: () => [shrine && { x: shrine.cx, y: shrine.cy, t: ctx.saved.shrines?.yongwang ? 'done' : 'dang' }, story && !cave.done && { x: story.x, y: story.y, t: 'cave' }].filter(Boolean) };
 }

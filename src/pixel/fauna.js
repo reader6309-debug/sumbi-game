@@ -333,7 +333,7 @@ export function createSeaLife({ scene, depthAt, onSee }) {
   let built = false, turtleT = 0;
   function build(P) {
     for (const [k, n] of kinds) for (let i = 0; i < n; i++) { const g = faunaModel(k); g.visible = false; scene.add(g); list.push({ k, g, ph: Math.random() * 6.28, r: 2.5 + Math.random() * 4, sp: 0.25 + Math.random() * 0.3, off: new THREE.Vector2(Math.random() * 10 - 5, Math.random() * 10 - 5) }); }
-    const tg = faunaModel('turtle'); tg.visible = false; scene.add(tg); list.push({ k: 'turtle', g: tg, ph: 0, r: 6, sp: 0.12, rare: true });
+    const tg = faunaModel('turtle'); tg.visible = false; scene.add(tg); list.push({ k: 'turtle', g: tg, ph: 0, r: 6, sp: 0.12, rare: true, off: new THREE.Vector2(0, 0) });
     built = true;
   }
   function update(dt, t, on, P, px, py) {

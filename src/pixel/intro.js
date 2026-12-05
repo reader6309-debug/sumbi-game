@@ -84,7 +84,7 @@ export function createIntro(ctx) {
   }
   function after() {
     setTimeout(async () => {
-      if (await caption(['숨이 다했다.', '그날, 순덕 할망은 끝내 물 밖으로 나오지 않았다.'], 3000) !== 'skip') await caption(['사흘 뒤'], 2400);
+      if (await caption(['숨이 다했다.', '그날, 순덕 할망은 끝내 물 밖으로 나오지 않았다.'], 3000) !== 'skip') await caption(['그리고 며칠이 지났다.'], 2600);
       ctx.finish();
     }, 1800);
   }
