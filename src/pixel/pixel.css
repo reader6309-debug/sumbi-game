@@ -349,3 +349,34 @@ body.cinema #dlg, body:has(#lb.on) #dlg { bottom: calc(11vh + 22px); z-index: 16
 #stats .rows div span { color: #e0e0e0; } #stats .rows div em { font-style: normal; color: #ffe066; text-shadow: 1px 1px 0 #3a3000; white-space: nowrap; }
 #stats .rows div.head { background: #3a4a30; } #stats .rows div.head span { color: #c8f0a0; }
 #stats small { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #9a9a9a; text-align: center; }
+#extra { margin-top: 3px; width: 0; height: 6px; border: 2px solid #6a4a10; border-radius: 5px; background: #2a2010; overflow: hidden; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+#extra i { display: block; height: 100%; width: 100%; background: linear-gradient(#ffe68a, #e8b030); animation: extraGlow 1.6s ease-in-out infinite; }
+@keyframes extraGlow { 50% { filter: brightness(1.25); } }
+/* 음식의 특별한 힘: 남은 시간 */
+#buffs { position: fixed; left: 16px; top: 150px; z-index: 6; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#buffs span { font: 11px 'Galmuri9'; color: #fff; background: rgba(30,24,40,.78); border: 2px solid #e8c060; border-radius: 6px; padding: 2px 7px; box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+#buffs span b { margin-right: 6px; color: #ffe68a; }
+#buffs .b-inv { border-color: #fff; } #buffs .b-half { border-color: #8ab0ff; } #buffs .b-breath { border-color: #8cf0e0; } #buffs .b-speed { border-color: #b0f08a; } #buffs .b-atk { border-color: #ff8a6a; }
+#buffs span.end { animation: blink .5s steps(2) infinite; }
+body.titling #buffs, body.cinema #buffs { display: none; }
+/* ⓘ 신당의 힘 설명 */
+#skill { pointer-events: auto; }
+#skill .info { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #4a5a78; background: #fff; color: #2a3a58; font: 700 13px/18px Georgia, serif; font-style: italic; cursor: pointer; padding: 0; align-self: flex-start; box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+#skill .info:hover { background: #4a5a78; color: #fff; }
+#skillinfo { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); padding: 16px 18px 12px; z-index: 24; font: 14px 'Galmuri11';
+  background: #fbf8ef; border: 4px solid #4a5a78; border-radius: 12px; box-shadow: inset 0 0 0 3px #fbf8ef, inset 0 0 0 5px #b8c6d8, 0 8px 0 rgba(0,0,0,.28); color: #2a3a58; }
+#skillinfo.hide { display: none; }
+#skillinfo > b { display: block; font-size: 18px; letter-spacing: 1px; }
+#skillinfo .tabs { display: flex; gap: 4px; margin: 10px 0; }
+#skillinfo .tabs span { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 2px; font: 12px 'Galmuri9'; background: #e8eef4; color: #4a5a78; border-radius: 6px; }
+#skillinfo .tabs span.on { background: #4a5a78; color: #fff; }
+#skillinfo .tabs span.no { color: #a8b0bc; } #skillinfo .tabs i { font-style: normal; font-weight: 700; }
+#skillinfo .tabs img { width: 16px; height: 16px; image-rendering: pixelated; }
+#skillinfo .head { display: flex; gap: 12px; align-items: center; padding: 10px; background: #eef2f8; border-radius: 8px; }
+#skillinfo .head img { width: 64px; height: 64px; image-rendering: pixelated; background: #fff; border: 2px solid #b8c6d8; border-radius: 8px; }
+#skillinfo .head.locked > i { width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; font: 700 32px 'Galmuri11'; font-style: normal; color: #b8c0cc; background: #e0e4ea; border-radius: 8px; }
+#skillinfo h3 { margin: 0; font: 700 17px 'Galmuri11'; } #skillinfo .head p { margin: 3px 0; font: 12px 'Galmuri9'; color: #4a5a70; } #skillinfo .head small { font: 11px 'Galmuri9'; color: #7a8aa0; }
+#skillinfo ul { margin: 10px 0 6px; padding-left: 18px; font: 12px/1.7 'Galmuri9'; color: #3a4a60; }
+#skillinfo .tip { padding: 7px 10px; font: 12px/1.5 'Galmuri9'; background: #fff6dc; border-left: 4px solid #e8b030; border-radius: 4px; }
+#skillinfo .tip b { color: #a87010; margin-right: 4px; }
+#skillinfo .foot { display: block; margin-top: 8px; font: 11px 'Galmuri9'; color: #8a9aa8; text-align: right; }

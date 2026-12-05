@@ -36,6 +36,7 @@ import { thumb, BADGES } from './thumbs.js';
 import { createWisps } from './wisps.js';
 import { createQuestLog } from './quests.js';
 import { createStats } from './stats.js';
+import { createSkillInfo } from './skillinfo.js';
 import { voxMat } from './voxel.js';
 
 const params = new URLSearchParams(location.search);
@@ -265,7 +266,7 @@ function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
-  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => { if (!boss) return false; const g = mergeFx(closet.fx(), economy.fx()); const m = d * (1 + (g.atk ?? 0)); return boss.hit(x, z, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0), src); }, // a better weapon cracks armor faster
@@ -291,7 +292,7 @@ const closet = createWardrobe({
   onClose: () => {},
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
-const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), stats, scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
+const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), stats, unlocked: (f) => !!saved[f], scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
 const shrines = createShrines({ scene, map, world, player, mapName: MAPNAME, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => dex.found('places', id), onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') });
 
 // ---------------------------------------------------------------- 도감 (B)
@@ -464,6 +465,8 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
     forbidden: (x, y) => exitTile(x, y) || items.some((i) => i.x === x && i.y === y) || (Z && ((x - Z.x) / Z.rx) ** 2 + ((y - Z.y) / Z.ry) ** 2 < 1.2),
   });
 }
+// 신당의 힘 설명 (I)
+const skillInfo = createSkillInfo({ skills: () => combat.st.skills, current: () => combat.st.skills[combat.st.sel], blocked: () => !!dq || !!choiceCb || closet.isOpen() || economy.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || mapui.isOpen() || settings.isOpen() || INTRO });
 // 퀘스트 목록 (J)
 const qlog = createQuestLog({ mapName: MAPNAME, toast, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
 addEventListener('keydown', (ev) => {
@@ -472,7 +475,7 @@ addEventListener('keydown', (ev) => {
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
   const e = { code: settings.remap(ev.code), repeat: ev.repeat, preventDefault: () => ev.preventDefault() };
   // Esc / P only opens settings when nothing else is on screen; otherwise it closes that thing first
-  const overlay = dq || closet.isOpen() || mapui.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || growthSel >= 0 || economy.isOpen() || choiceCb || economy.fishing();
+  const overlay = dq || closet.isOpen() || mapui.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || skillInfo.isOpen() || growthSel >= 0 || economy.isOpen() || choiceCb || economy.fishing();
   if ((ev.code === 'Escape' || ev.code === 'KeyP') && !overlay) { settings.open(); return; }
   if (ev.code === 'Escape' && economy.fishing() && !economy.isOpen()) { economy.stopFish(); return; }
   if (e.code === 'KeyN' && !e.repeat) { toast(toggleMute() ? '소리 끔' : '소리 켬', 'N'); return; }
@@ -482,6 +485,8 @@ addEventListener('keydown', (ev) => {
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   if (dex.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) dex.key(e.code); return; }
   if (e.code === 'KeyB' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !e.repeat) { e.preventDefault(); dex.open(); return; }
+  if (skillInfo.isOpen()) { e.preventDefault(); if (e.code === 'KeyQ' && !e.repeat) { combat.cycleSkill(); skillInfo.open(); return; } if (!e.repeat || e.code.startsWith('Arrow')) skillInfo.key(e.code); return; }
+  if (e.code === 'KeyI' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !qlog.isOpen() && !stats.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); skillInfo.open(); return; }
   if (stats.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) stats.key(e.code); return; }
   if (e.code === 'KeyK' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !qlog.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); stats.open(); return; }
   if (qlog.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) qlog.key(e.code); return; }
@@ -565,7 +570,7 @@ function act() {
     const back = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir];
     const prev = npc.actor.dir; npc.actor.dir = back; npc.actor.frame();
     talkingTo = npc;
-    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; stats.inc('talks'); dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') choose('주모: 한 판 하실라우?', ['투전 (높다·낮다)', '홀짝', '그만두기'], (i) => { if (i === 0) economy.tujeon(); else if (i === 1) economy.holjjak(); }); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
+    say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; stats.inc('talks'); dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') choose('주모: 국밥 한 그릇 허쿠과, 한 판 하실라우?', ['국밥 한 그릇 (5 엽전 · 체력 3칸 · 숨 +50)', '투전 (높다·낮다)', '홀짝', '그만두기'], (i) => { if (i === 0) economy.gukbap(); else if (i === 1) economy.tujeon(); else if (i === 2) economy.holjjak(); }); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
     return;
   }
   if (combat.tryAct(fx, fy)) return;
@@ -596,7 +601,7 @@ function act() {
 }
 function stepActor(a, dt) {
   if (!a.moving) return;
-  const spd = ((a === player && riding) ? (riding.speed ?? 8.5) : a.run ? 7.5 : 4.2) * (a === player ? 1 + (closet.fx().speed ?? 0) : 1);
+  const spd = ((a === player && riding) ? (riding.speed ?? 8.5) : a.run ? 7.5 : 4.2) * (a === player ? 1 + (closet.fx().speed ?? 0) + (economy.fx().speed ?? 0) : 1);
   a.anim += dt * (a.run ? 10 : 7);
   const [dx, dy] = DIRS[a.dir];
   a.fx += dx * spd * dt; a.fy += dy * spd * dt;
@@ -666,7 +671,7 @@ function canStand(x, y) {
 const vel = { x: 0, y: 0 };
 let pushT = 0, galeT = 0, galeWarned = false, bumpT = 0, bumpHintAt = 0;
 function inputVec() {
-  if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || mapui.isOpen()) return [0, 0];
+  if (closet.isOpen() || economy.isOpen() || settings.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || skillInfo.isOpen() || mapui.isOpen()) return [0, 0];
   const x = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   const y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   return [x, y];
@@ -688,7 +693,7 @@ function updatePlayer(dt) {
     player.yawDir = player.dir;
   }
   player.run = !!(keys.ShiftLeft || keys.ShiftRight) && combat.st.breath > 1 && len > 0;
-  const spd = (riding ? (riding.speed ?? 8.5) : player.run ? 7.2 : 4.2) * (1 + (closet.fx().speed ?? 0));
+  const spd = (riding ? (riding.speed ?? 8.5) : player.run ? 7.2 : 4.2) * (1 + (closet.fx().speed ?? 0) + (economy.fx().speed ?? 0)) * (combat.diving() ? 1.6 : 1);
   const k = 1 - Math.exp(-dt * (len ? 16 : 22)); // quick but soft start and stop
   vel.x += (ix * spd - vel.x) * k; vel.y += (iy * spd - vel.y) * k;
   if (Math.hypot(vel.x, vel.y) < 0.05) { vel.x = vel.y = 0; }
@@ -1007,7 +1012,7 @@ function updateTrail(g, t, dt) {
 function updateQuest(t, dt = 1 / 60) {
   let g = null; try { g = storyGoal(); } catch (e) { console.error(e); }
   try { updateTrail(g, t, dt); } catch (e) { console.error(e); trailDots.count = 0; }
-  const busyUI = INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen() || qlog.isOpen() || stats.isOpen();
+  const busyUI = INTRO || economy.isOpen() || closet.isOpen() || dex.isOpen() || mapui.isOpen() || qlog.isOpen() || stats.isOpen() || skillInfo.isOpen();
   questEl.classList.toggle('hide', busyUI || TITLE || ENDING);
   beacon.visible = !!g;
   if (!g) {

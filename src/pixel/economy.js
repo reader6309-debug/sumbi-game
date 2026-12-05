@@ -24,16 +24,30 @@ export const GEAR = {
     stone: { name: '돌하르방의 숨결이 깃든 갑옷', price: 90, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
     halla: { name: '한라 산신의 숨결이 깃든 갑옷', price: 260, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
   },
+  // heal: 체력 (반 칸 단위) · sta: 숨 · extra: 기운 (숨 막대 위에 금빛으로 더 쌓이는 숨) — 음식마다 다르다
   food: {
-    gyul: { name: '진상 귤', price: 3, heal: 1, desc: '체력 반 칸' },
-    omegi: { name: '오메기떡', price: 6, breath: 1, desc: '숨을 가득 채운다' },
-    momguk: { name: '몸국', price: 8, heal: 4, warm: 1, desc: '체력 두 칸 · 이 지역의 추위를 잊는다' },
-    golden: { name: '황금 전복', price: 50, heal: 99, maxUp: 1, desc: '체력을 모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
+    gyul: { name: '진상 귤', price: 3, heal: 1, sta: 25, desc: '새콤달콤 · 금방 기운이 난다' },
+    bing: { name: '빙떡', price: 5, heal: 2, sta: 40, desc: '메밀 전병에 무채를 말았다' },
+    omegi: { name: '오메기떡', price: 6, sta: 100, extra: 30, desc: '차조 떡 · 숨이 가득 차고 기운이 넘친다' },
+    swindari: { name: '쉰다리', price: 9, sta: 60, extra: 60, desc: '보리밥을 삭힌 단술 · 오래 헤엄칠 때' },
+    momguk: { name: '몸국', price: 8, heal: 4, sta: 30, warm: 1, desc: '모자반 돼지 국 · 이 지역의 추위를 잊는다' },
+    // 두 번째 상: 큰 뱀을 깨우면 굴 너머 장사꾼들이 들어온다
+    galchi: { name: '갈치국', price: 12, heal: 5, sta: 35, need: 'bossDone', desc: '늙은 호박과 끓인 맑은 국' },
+    gosari: { name: '고사리 육개장', price: 14, heal: 6, sta: 20, need: 'bossDone', desc: '푹 끓여 걸쭉하다 · 체력 위주' },
+    jeonbok: { name: '전복죽', price: 20, heal: 8, sta: 60, extra: 20, need: 'bossDone', desc: '바다의 보약' },
+    // 신의 축복이 깃든 음식: 신을 하나 깨울 때마다 그 신의 음식이 장에 나온다 (많이 채우고, 일정 시간 특별한 힘)
+    blessAbalone: { name: '큰 뱀이 내려준 축복받은 전복', price: 45, heal: 12, sta: 100, extra: 60, need: 'bossDone', bless: true, desc: '김녕굴 큰 뱀님이 굿에 받은 전복 · 몸이 뜨거워진다' },
+    haenyeo: { name: '전설의 상군 해녀가 모은 전복', price: 90, heal: 6, sta: 100, buff: { inv: 12 }, need: 'birdDone', bless: true, desc: '순덕 할망이 숨겨 둔 전복 · 먹으면 잠시 아무것도 닿지 않는다' },
+    seolmunDduk: { name: '설문대할망의 가호가 깃든 오메기떡', price: 70, heal: 4, sta: 100, extra: 40, buff: { half: 60 }, need: 'giantDone', bless: true, desc: '섬을 빚은 할망의 손 · 잠시 받는 피해가 반으로 준다' },
+    halgyul: { name: '백록의 이슬을 머금은 한라 귤', price: 60, heal: 4, sta: 100, buff: { breath: 45 }, need: 'giantDone', bless: true, desc: '백록담 이슬 · 잠시 숨이 닳지 않는다 (달리기 · 헤엄 · 자맥질)' },
+    yeongdeung: { name: '영등할망이 내려준 바람떡', price: 65, heal: 4, sta: 60, buff: { speed: 40, atk: 40 }, need: 'windDone', bless: true, desc: '바람의 신이 건넨 떡 · 잠시 빨라지고 빗창이 세진다' },
+    golden: { name: '황금 전복', price: 50, heal: 99, sta: 100, extra: 100, maxUp: 1, desc: '모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
+    gukbap: { name: '주막 국밥', price: 0, heal: 6, sta: 50, desc: '주모가 말아 준 뜨끈한 국밥' },
     bujeok: { name: '돌하르방 방패 부적', price: 25, shield: 4, desc: '돌하르방의 가호 · 이번 지역에서 공격 네 번을 막아 준다 (F로 쓴다)' },
   },
 };
-const FISH = [ // name, sell price, weight, heal when eaten (half shells). Endangered species are always let go.
-  ['자리돔', 2, 34, 1], ['고등어', 3, 22, 1], ['쥐치', 3, 12, 1], ['벵에돔', 5, 10, 2], ['옥돔', 6, 9, 2], ['갈치', 7, 8, 2], ['방어', 10, 4, 3], ['다금바리', 22, 2, 4],
+const FISH = [ // name, sell price, weight, heal (half shells) and 숨 when grilled. Endangered species are always let go.
+  ['자리돔', 2, 34, 1, 15], ['고등어', 3, 22, 1, 30], ['쥐치', 3, 12, 1, 20], ['벵에돔', 5, 10, 2, 20], ['옥돔', 6, 9, 3, 25], ['갈치', 7, 8, 2, 40], ['방어', 10, 4, 3, 50], ['다금바리', 22, 2, 5, 60],
 ];
 const PROTECTED = [['붉은바다거북', 0.8], ['상괭이', 0.6]]; // 멸종위기 · 놓아준다
 // horse draw: name, speed, weight (%), coat
@@ -51,7 +65,11 @@ export function createEconomy(ctx) {
   bag.food = bag.food ?? {};
   bag.fish = bag.fish ?? {};
   bag.bounty = bag.bounty ?? { kills: 0, level: 0 };
-  const buffs = { maxUp: 0, warm: false, shield: 0 };
+  const buffs = { maxUp: 0, warm: false, shield: 0, timed: {} }; // timed: inv · half · breath · speed · atk (seconds left)
+  const BUFF = { inv: ['무적', '아무것도 닿지 않는다'], half: ['반감', '받는 피해 절반'], breath: ['무한 숨', '숨이 닳지 않는다'], speed: ['바람', '빨라진다'], atk: ['힘', '공격 +60%'] };
+  const open = (it) => !it.need || !!ctx.unlocked?.(it.need);
+  const NEXT = { bossDone: '김녕굴 큰 뱀을 깨우면', birdDone: '용머리 해안의 큰 새를 깨우면', giantDone: '영실의 바위 거인을 깨우면', windDone: '섭지코지의 돌개바람을 잠재우면' };
+  const buffEl = document.createElement('div'); buffEl.id = 'buffs'; document.body.appendChild(buffEl);
 
   // ---------------------------------------------------------------- generic list panel
   const el = document.createElement('div'); el.id = 'panel'; el.className = 'hide'; document.body.appendChild(el);
@@ -96,8 +114,9 @@ export function createEconomy(ctx) {
           return L.length ? L : [{ label: '되팔 물건이 없다', dim: true, detail: '쓰지 않는 무기·갑옷과 남는 음식을 절반 값에 되판다 (지금 쓰는 것은 못 판다)' }];
         }
         if (slot === 'sell') { const L = FISH.filter(([n]) => bag.fish[n] > 0).map(([n, p]) => ({ label: `${n} <em>${bag.fish[n]}마리</em>`, right: `${p} 엽전`, on: () => { bag.fish[n]--; bag.don += p; ctx.hud(); sfx('pick'); ctx.stats?.inc('sold'); ctx.toast(`${josa(n, '을를')} 팔았다.`, `+${p} 엽전`); } })); return L.length ? L : [{ label: '팔 물고기가 없다', dim: true, detail: '물가를 보고 E를 누르면 낚시를 한다' }]; }
+        if (slot === 'food') { const locked = Object.values(GEAR.food).find((it) => it.price > 0 && !open(it)); const rows = Object.entries(GEAR.food).filter(([, it]) => it.price > 0 && open(it)).map(([id, it]) => ({ label: `${it.bless ? '✦ ' : ''}${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: `${gives(it)} · ${it.desc}`, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; ctx.stats?.inc('bought'); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } })); if (locked) rows.push({ label: '??? 아직 들어오지 않은 귀한 음식', dim: true, detail: `${NEXT[locked.need]} 신의 축복이 깃든 음식이 장에 들어온다` }); return rows; }
         return Object.entries(GEAR[slot]).filter(([, it]) => it.price > 0 || slot !== 'food').map(([id, it]) => {
-          if (slot === 'food') return { label: `${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: it.desc, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; ctx.stats?.inc('bought'); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } };
+          if (slot === 'food') return { label: `${it.name} <em>${bag.food[id] ?? 0}개</em>`, right: `${it.price} 엽전`, detail: `${gives(it)} · ${it.desc}`, on: () => { if (pay(it.price)) { bag.food[id] = (bag.food[id] ?? 0) + 1; ctx.stats?.inc('bought'); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 샀다.`, 'F로 먹는다'); } } };
           const have = owned(slot, id), worn = bag.gear[slot] === id;
           return { label: it.name, right: worn ? '착용 중' : have ? '보유 · E 착용' : `${it.price} 엽전`, detail: it.desc, on: () => {
             if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); ctx.stats?.inc('bought'); sfx('get'); }
@@ -109,31 +128,52 @@ export function createEconomy(ctx) {
   }
 
   // ---------------------------------------------------------------- 음식 (F)
+  // what a food gives, the same way everywhere: ♥ 2칸 · 숨 +40 · 기운 +30
+  const gives = (it) => [...Object.entries(it.buff ?? {}).map(([k, v]) => `${v}초 ${BUFF[k][0]}`), it.heal ? (it.heal >= 99 ? '체력 모두' : `체력 ${it.heal / 2}칸`) : '', it.sta ? (it.sta >= 100 ? '숨 가득' : `숨 +${it.sta}`) : '', it.extra ? `기운 +${it.extra}` : '', it.maxUp ? '최대 체력 +1칸' : '', it.warm ? '추위 막기' : '', it.shield ? `방패 ${it.shield}번` : ''].filter(Boolean).join(' · ');
+  const FORAGE = { bomal: { name: '보말', heal: 1, sta: 10, desc: '갯바위 고둥 · 날로 쪽 빨아 먹는다' }, gujaenggi: { name: '구쟁기', heal: 1, sta: 20, desc: '소라 · 오독오독' }, meyeok: { name: '메역', sta: 30, desc: '미역 · 숨이 길어진다' } };
+  const short = (it) => [it.heal ? `♥${it.heal >= 99 ? '가득' : it.heal / 2}` : '', it.sta ? `숨${it.sta >= 100 ? '가득' : '+' + it.sta}` : '', it.extra ? `기운+${it.extra}` : '', it.buff ? '✦' : '', it.shield ? `방패${it.shield}` : ''].filter(Boolean).join(' ');
+  function feed(it) {
+    const c = ctx.combat.st;
+    if (it.maxUp) { buffs.maxUp++; c.hpMax += 2; }
+    if (it.heal) c.hp = Math.min(c.hpMax, c.hp + it.heal);
+    if (it.sta) c.breath = Math.min(c.breathMax, c.breath + it.sta);
+    if (it.extra) c.extra = Math.min(100, (c.extra ?? 0) + it.extra);
+    if (it.warm) buffs.warm = true;
+    for (const [k, v] of Object.entries(it.buff ?? {})) buffs.timed[k] = Math.max(buffs.timed[k] ?? 0, v);
+    if (it.buff?.inv) ctx.combat.st.inv = Math.max(ctx.combat.st.inv, 0.1);
+    ctx.combat.redraw();
+  }
   function eatRows() {
     return [
-      ...Object.entries(GEAR.food).filter(([id]) => (bag.food[id] ?? 0) > 0).map(([id, it]) => ({ label: `${it.name} <em>${bag.food[id]}개</em>`, detail: it.desc, on: () => eat(id) })),
-      ...FISH.filter(([n]) => bag.fish[n] > 0).map(([n, , , h]) => ({ label: `${n} 구이 <em>${bag.fish[n]}마리</em>`, detail: `체력 ${h / 2}칸`, on: () => eatFish(n, h) })),
+      ...Object.entries(GEAR.food).filter(([id]) => (bag.food[id] ?? 0) > 0).map(([id, it]) => ({ label: `${it.name} <em>${bag.food[id]}개</em>`, right: short(it), detail: `${gives(it)} · ${it.desc}`, on: () => eat(id) })),
+      ...FISH.filter(([n]) => bag.fish[n] > 0).map(([n, , , h, sta]) => ({ label: `${n} 구이 <em>${bag.fish[n]}마리</em>`, right: short({ heal: h, sta }), detail: `${gives({ heal: h, sta })} · 모닥불에 구운 물고기`, on: () => eatFish(n, h, sta) })),
+      ...Object.entries(FORAGE).filter(([k]) => (bag[k] ?? 0) > 0).map(([k, it]) => ({ label: `${it.name} <em>${bag[k]}개</em>`, right: short(it), detail: `${gives(it)} · ${it.desc} · 갈옷집에 팔 수도 있다`, on: () => eatForage(k) })),
     ];
   }
   function eatMenu() {
-    if (!eatRows().length) { ctx.toast('먹을 것이 없다.', '장터에서 사거나, 물가에서 낚시를 하자'); return; }
-    openPanel({ title: '보따리 · 먹기', rows: eatRows });
+    if (!eatRows().length) { ctx.toast('먹을 것이 없다.', '장터에서 사거나, 물가에서 낚시를 하거나, 갯가에서 보말을 줍자'); return; }
+    openPanel({ title: '보따리 · 먹기', footer: '↑↓ 고르기 · E 먹기 · Esc 닫기 · 숨 막대 아래 금빛 = 기운 (먼저 쓰인다)', rows: eatRows });
   }
-  function eatFish(n, h) {
-    bag.fish[n]--; ctx.stats?.add('food', `${n} 구이`); const c = ctx.combat.st; c.hp = Math.min(c.hpMax, c.hp + h); ctx.combat.redraw(); sfx('pick');
-    ctx.toast(`${n} 구이를 먹었다. 고소하다!`, `체력 ${h / 2}칸 회복`);
-    if (!eatRows().length) closePanel();
+  function done() { if (!eatRows().length) closePanel(); }
+  function eatFish(n, h, sta) {
+    bag.fish[n]--; ctx.stats?.add('food', `${n} 구이`); feed({ heal: h, sta }); sfx('pick');
+    ctx.toast(`${n} 구이를 먹었다. 고소하다!`, gives({ heal: h, sta })); done();
+  }
+  function eatForage(k) {
+    const it = FORAGE[k]; bag[k]--; ctx.hud(); ctx.stats?.add('food', it.name); feed(it); sfx('pick');
+    ctx.toast(`${josa(it.name, '을를')} 먹었다.`, gives(it)); done();
   }
   function eat(id) {
     const it = GEAR.food[id]; if (!(bag.food[id] > 0)) return;
-    bag.food[id]--; ctx.stats?.add('food', it.name); const c = ctx.combat.st;
-    if (it.maxUp) { buffs.maxUp++; c.hpMax += 2; }
-    if (it.heal) c.hp = Math.min(c.hpMax, c.hp + it.heal);
-    if (it.breath) c.breath = c.breathMax;
-    if (it.warm) buffs.warm = true;
-    if (it.shield) { buffs.shield += it.shield; ctx.combat.redraw(); sfx('get'); ctx.toast(`${josa(it.name, '을를')} 몸에 지녔다.`, `방패 ${buffs.shield}번`); if (!eatRows().length) closePanel(); return; }
-    ctx.combat.redraw(); sfx('pick'); ctx.toast(`${josa(it.name, '을를')} 먹었다.`, it.desc);
-    if (!eatRows().length) closePanel();
+    bag.food[id]--; ctx.stats?.add('food', it.name);
+    if (it.shield) { buffs.shield += it.shield; ctx.combat.redraw(); sfx('get'); ctx.toast(`${josa(it.name, '을를')} 몸에 지녔다.`, `방패 ${buffs.shield}번`); done(); return; }
+    feed(it); sfx(it.extra ? 'get' : 'pick'); ctx.toast(`${josa(it.name, '을를')} 먹었다.`, gives(it)); done();
+  }
+  // 주모 국밥: eaten on the spot
+  function gukbap() {
+    const P = 5; if (!pay(P)) return;
+    ctx.stats?.inc('bought'); ctx.stats?.add('food', '주막 국밥'); feed(GEAR.food.gukbap); sfx('pick');
+    ctx.toast('뜨끈한 국밥 한 그릇을 비웠다.', `${gives(GEAR.food.gukbap)} · ${P} 엽전`);
   }
 
   // ---------------------------------------------------------------- 낚시
@@ -308,6 +348,9 @@ export function createEconomy(ctx) {
   }
 
   function update(dt, t) {
+    let html = '';
+    for (const k of Object.keys(buffs.timed)) { buffs.timed[k] -= dt; if (buffs.timed[k] <= 0) { delete buffs.timed[k]; ctx.toast(`${BUFF[k][0]}의 힘이 다했다.`, ''); } else html += `<span class="b-${k}${buffs.timed[k] < 5 ? ' end' : ''}"><b>${BUFF[k][0]}</b>${Math.ceil(buffs.timed[k])}초</span>`; }
+    if (buffEl.innerHTML !== html) buffEl.innerHTML = html;
     if (fish.on) {
       fish.t += dt;
       const dip = fish.t > fish.bite && fish.t < fish.bite + 0.75;
@@ -325,10 +368,16 @@ export function createEconomy(ctx) {
     const w = GEAR.weapon[bag.gear.weapon]?.fx ?? {}, a = GEAR.armor[bag.gear.armor]?.fx ?? {};
     const out = { ...w }; for (const [k, v] of Object.entries(a)) out[k] = (out[k] ?? 0) + v;
     if (buffs.warm) out.warm = 1;
+    const T2 = buffs.timed;
+    if (T2.inv) out.godmode = 1;
+    if (T2.half) out.def = (out.def ?? 0) + (1 + (out.def ?? 0)) * -0.5; // halves whatever the armor already lets through
+    if (T2.breath) out.noBreath = 1;
+    if (T2.speed) out.speed = (out.speed ?? 0) + 0.3;
+    if (T2.atk) out.atk = (out.atk ?? 0) + 0.6;
     return out;
   }
   return {
-    key, isOpen: () => !!panel, close: closePanel, market, eatMenu, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
+    key, isOpen: () => !!panel, close: closePanel, market, eatMenu, gukbap, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
     useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`돌하르방 부적이 막아 냈다!`, buffs.shield ? `남은 방패 ${buffs.shield}번` : '부적의 힘이 다했다'); return true; } return false; },
     gearName: () => GEAR.weapon[bag.gear.weapon]?.name ?? '',
     reward: (n) => { bag.don = (bag.don ?? 0) + n; ctx.hud(); ctx.coinToast?.(n); },

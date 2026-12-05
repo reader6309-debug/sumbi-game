@@ -8,10 +8,18 @@ import { WATER, T } from './map.js';
 import { sfx } from './audio.js';
 
 export const SKILLS = {
-  bulssi: { name: '불씨', shrine: '불의 신당 · 거문오름', cost: 20, desc: '불씨를 던져 검은 숨을 태운다' },
-  dodam: { name: '돌담 세우기', shrine: '돌의 신당 · 영실', cost: 15, desc: '눈앞에 돌담을 세워 길을 막는다' },
-  yeon: { name: '방패연', shrine: '바람의 신당 · 섭지코지', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다' },
-  heom: { name: '자맥질', shrine: '바다의 신당 · 용머리해안', cost: 0, desc: '바다를 헤엄치고, C로 물속에 숨는다' },
+  bulssi: { name: '불씨', shrine: '김녕굴 · 큰 뱀', cost: 20, desc: '불씨를 던져 검은 숨을 태운다',
+    use: ['C: 바라보는 쪽으로 불씨를 던진다 (숨 20)', '잡귀 · 박쥐를 태우고, 하늘을 나는 큰 새도 맞힌다', '꺼진 등불 · 도대불에 불을 붙인다 (일뤠당 퍼즐)', '앞을 막은 검은 바위를 깨뜨린다'],
+    tip: '멀리서 먼저 맞히자. 하늘에 뜬 적에게 빗창은 닿지 않지만 불씨는 닿는다.' },
+  heom: { name: '자맥질', shrine: '용머리 해안 · 큰 새', cost: 25, landCost: 30, desc: '땅에서는 숨비소리 파동 (공격·방어) · 물에서는 잠수와 물기둥',
+    use: ['자맥질을 얻으면 바다에 들어가 헤엄칠 수 있다', '【물에서】 C: 잠수 (숨 25) · 잠수하는 동안 공격이 닿지 않고 1.6배 빨리 헤엄친다 · 바닥에서 보말 · 구쟁기 · 메역을 따 온다', '【물에서】 물 위로 솟구칠 때 물기둥 · 넓은 둘레 (3칸)에 큰 피해 3', '【땅에서】 C: 숨비소리 파동 (숨 30) · 둘레 2칸 적에게 피해 2 · 멀리 밀쳐 내고, 날아오는 검은 구슬을 터뜨리고, 잠깐 아무것도 닿지 않는다 (공격 겸 방어)'],
+    tip: '둘러싸였을 때 쓰는 기술. 물가에서 싸우면 잠수로 피하고, 올라오면서 반격하자.' },
+  dodam: { name: '돌담 세우기', shrine: '영실 · 바위 거인', cost: 15, desc: '눈앞에 돌담을 세워 길을 막는다',
+    use: ['C: 바라보는 칸에 돌담을 세운다 (숨 15)', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
+    tip: '바람이 부는 쪽에 돌담을 세우면 그 뒤에서는 밀리지 않는다.' },
+  yeon: { name: '방패연', shrine: '섭지코지 · 돌개바람', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다',
+    use: ['C: 바라보는 쪽으로 몇 칸을 날아간다 (숨 25)', '갈라진 땅 · 낭떠러지를 건넌다', '날아가는 동안 공격이 닿지 않는다 · 돌진을 피하는 데 쓴다'],
+    tip: '마지막 섬으로 가는 길에는 갈라진 땅이 많다.' },
 };
 const ORDER = ['bulssi', 'dodam', 'yeon', 'heom'];
 
@@ -76,7 +84,7 @@ export function createCombat(ctx) {
 
   // ---------------------------------------------------------------- HUD
   const vital = document.createElement('div'); vital.id = 'vital';
-  vital.innerHTML = '<div id="hp"></div><div id="breath"><i></i></div>';
+  vital.innerHTML = '<div id="hp"></div><div id="breath"><i></i></div><div id="extra"><i></i></div>';
   document.body.appendChild(vital);
   const slot = document.createElement('div'); slot.id = 'skill';
   document.body.appendChild(slot);
@@ -94,7 +102,7 @@ export function createCombat(ctx) {
     if (!st.skills.length) { slot.innerHTML = '<div class="none">아직 얻은 힘이 없다</div>'; slot.classList.add('empty'); return; }
     slot.classList.remove('empty');
     const id = st.skills[st.sel], s = SKILLS[id];
-    slot.innerHTML = `<img src="${ICONS[id]}"><div><b>${s.name}</b><small>C 쓰기${st.skills.length > 1 ? ' · Q 바꾸기' : ''}</small></div>` +
+    slot.innerHTML = `<img src="${ICONS[id]}"><div><b>${s.name}</b><small>C 쓰기${st.skills.length > 1 ? ' · Q 바꾸기' : ''} · I 설명</small></div><button class="info" title="기술 설명 (I)">i</button>` +
       `<div class="dots">${st.skills.map((k, i) => `<img class="${i === st.sel ? 'on' : ''}" src="${ICONS[k]}">`).join('')}</div>`;
   }
   drawHp(); drawSlot();
@@ -290,7 +298,10 @@ export function createCombat(ctx) {
   // ---------------------------------------------------------------- skills
   const embers = [];
   let glide = null, kite = null, dive = 0;
+  // 기운: food-given stamina above the bar (gold). It is spent first, before the bar itself.
+  function topUp() { if ((st.extra ?? 0) > 0 && st.breath < st.breathMax) { const k = Math.min(st.extra, st.breathMax - st.breath); st.breath += k; st.extra -= k; } }
   function useBreath(n) {
+    topUp(); if (st.breath < n && (st.extra ?? 0) > 0) { st.breath += st.extra; st.extra = 0; }
     if (st.breath < n) { ctx.toast('숨이 부족하다.', '잠시 숨을 고르자.'); return false; }
     st.breath -= n; st.breathWait = 0.9; ctx.onSkill?.(st.skills[st.sel]); return true;
   }
@@ -339,11 +350,30 @@ export function createCombat(ctx) {
       st.inv = Math.max(st.inv, glide.dur + 0.1);
       for (let i = 0; i < 12; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.3, 0.3), glide.h0 + 0.1, player.fy + 0.5 + rnd(-0.3, 0.3)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 1.4), rnd(-1, 1)), life: 0.5, size: 0.07, grow: 1 });
     } else if (id === 'heom') {
-      if (!ctx.inWater()) { ctx.toast('물속에서만 쓸 수 있다.', '바다에서 C를 누르면 물속에 숨는다.'); return; }
+      if (!ctx.inWater()) { // on land: let out a 숨비소리 — the held breath bursts out as a ring of sea wind
+        if (!useBreath(SKILLS.heom.landCost)) return;
+        sumbiWave(p, 2.3, 2); return;
+      }
       if (dive > 0 || !useBreath(25)) return;
       dive = 1.8 + (G().dive ?? 0); st.inv = Math.max(st.inv, dive); sfx('splash');
       for (let i = 0; i < 16; i++) spark(new THREE.Vector3(p.x + rnd(-0.3, 0.3), 0.05, p.y + rnd(-0.3, 0.3)), { mat: waterMats[i % 2], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 3), rnd(-1.5, 1.5)), g: 8, life: 0.7, size: 0.06 });
     }
+  }
+  // 숨비소리 파동: hits every 검은 숨 around you and the boss if it is close (not one high in the air)
+  function sumbiWave(p, r, dmg, spout) {
+    sfx('sumbi'); ctx.shake(spout ? 0.35 : 0.18);
+    if (spout) { // 물에서: 하늘로 치솟는 물기둥 + 흩날리는 물보라
+      sfx('splash');
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.7, 3.2, 14, 1, true).translate(0, 1.6, 0), glowMat(0xa8f4ff, 1.6)); col.material.transparent = true; col.material.side = THREE.DoubleSide;
+      col.position.set(p.x, 0, p.y); scene.add(col); waves.push({ m: col, t: 0, k: 0.8, life: 0.6 });
+      for (let i = 0; i < 40; i++) spark(new THREE.Vector3(p.x + rnd(-0.3, 0.3), 0.1, p.y + rnd(-0.3, 0.3)), { mat: waterMats[i % 2], v: new THREE.Vector3(rnd(-2.2, 2.2), rnd(4, 8), rnd(-2.2, 2.2)), g: 11, life: 1.0, size: 0.08 });
+    }
+    for (const [c, w] of [[0xbff8ff, 0], [0x6ad8e8, 0.08]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.5, 40).rotateX(-Math.PI / 2), glowMat(c, 2.2)); ring.position.set(p.x, surf(p.x, p.y) + 0.25 + w, p.y); scene.add(ring); waves.push({ m: ring, t: -w, k: r * 4, life: 0.45 }); }
+    for (let i = 0; i < 22; i++) { const a = (i / 22) * Math.PI * 2; spark(new THREE.Vector3(p.x + Math.cos(a) * 0.4, surf(p.x, p.y) + 0.2, p.y + Math.sin(a) * 0.4), { mat: waterMats[i % 2], v: new THREE.Vector3(Math.cos(a) * r * 2.2, rnd(0.6, 1.8), Math.sin(a) * r * 2.2), g: 6, life: 0.5, size: 0.06 }); }
+    for (const e of enemies) if (!e.dying && Math.hypot(e.x - p.x, e.y - p.y) < r) hurtEnemy(e, dmg, p, 1.8);
+    for (const o of orbs) if (Math.hypot(o.m.position.x - p.x, o.m.position.z - p.y) < r + 0.5) o.d = 99; // the burst blows black orbs apart
+    st.inv = Math.max(st.inv, spout ? 0.8 : 0.7); // 물막이: a moment where nothing lands
+    if (ctx.bossHit) for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2, k = i ? r * 0.75 : 0; if (ctx.bossHit(p.x + Math.cos(a) * k, p.y + Math.sin(a) * k, dmg, 'wave')) break; }
   }
   let castPose = 0, healT = 0;
   function cycleSkill() { if (st.skills.length < 2) return; st.sel = (st.sel + 1) % st.skills.length; drawSlot(); }
@@ -384,6 +414,7 @@ export function createCombat(ctx) {
   function hurtPlayer(n, from) {
     if (st.inv > 0 || st.dead || dive > 0) return;
     const g = G();
+    if (g.godmode) { st.inv = 0.4; sfx('block'); return; } // 전설의 해녀 전복
     hitsTaken++;
     if (g.thirdBlock && hitsTaken % 3 === 0) { st.inv = 0.8; sfx('block'); ctx.toast('전복 껍데기가 막아 냈다!', ''); return; }
     if (ctx.useShield?.()) { st.inv = 0.9; sfx('block'); ctx.shake(0.12); return; }
@@ -509,9 +540,11 @@ export function createCombat(ctx) {
     if (ripple.visible) { const k = (t * 0.9) % 1; ripple.position.set(player.fx + 0.5, 0.03, player.fy + 0.5); ripple.scale.setScalar(0.9 + k * 0.9); ripple.material.opacity = 0.7 * (1 - k); }
     const gx = G();
     st.breathMax = (st.baseBreath ?? (st.baseBreath = st.breathMax)) + (gx.breathMax ?? 0);
-    if (player.run && player.moving) { st.breath -= 16 * (MODS().run ?? 1) * Math.max(0.2, 1 + (gx.run ?? 0)) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
-    if (water) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * Math.max(0.2, 1 + (gx.waterBreath ?? 0)) * dt; st.breathWait = 0.6; }
-    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 30 * (MODS().regen ?? 1) * (1 + (gx.regen ?? 0)) * dt;
+    if (gx.noBreath) { st.breath = st.breathMax; st.breathWait = 0; }
+    else if (player.run && player.moving) { st.breath -= 16 * (MODS().run ?? 1) * Math.max(0.2, 1 + (gx.run ?? 0)) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
+    if (water && !gx.noBreath) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * Math.max(0.2, 1 + (gx.waterBreath ?? 0)) * dt; st.breathWait = 0.6; }
+    topUp();
+    if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 22 * (MODS().regen ?? 1) * (1 + (gx.regen ?? 0)) * dt;
     if (gx.heal) { healT += dt; if (healT >= gx.heal) { healT = 0; if (st.hp < st.hpMax && !st.dead) { st.hp++; drawHp(); } } }
     // 흑우 뿔: ram whatever you run into
     if (((gx.ram && player.run) || ctx.ridingCow?.()) && player.moving) for (const e of enemies) if (!e.dying && (e.ramCd ?? 0) <= 0 && Math.hypot(e.x - (player.fx + 0.5), e.y - (player.fy + 0.5)) < 0.85) { e.ramCd = 0.8; hurtEnemy(e, 1, ppos(), 2.2); ctx.shake(0.2); }
@@ -524,18 +557,19 @@ export function createCombat(ctx) {
       for (const e of enemies) if (!gone && !e.dying && !a.hit.has(e) && Math.hypot(e.x - ax, e.y - az) < 0.55) { a.hit.add(e); hurtEnemy(e, a.pierce ? 2 : 1, new THREE.Vector2(ax - a.v.x, az - a.v.y), 0.6); if (!a.pierce) gone = true; }
       if (gone) { scene.remove(a.g); arrows.splice(i, 1); }
     }
-    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.m.scale.setScalar(1 + w.t * 9); w.m.material.opacity = Math.max(0, 1 - w.t / 0.35); if (w.t > 0.35) { scene.remove(w.m); waves.splice(i, 1); } }
+    for (let i = waves.length - 1; i >= 0; i--) { const w = waves[i]; w.t += dt; w.m.scale.setScalar(1 + w.t * (w.k ?? 9)); w.m.material.opacity = Math.max(0, 1 - w.t / (w.life ?? 0.35)); if (w.t > (w.life ?? 0.35)) { scene.remove(w.m); waves.splice(i, 1); } }
     for (let i = blades.length - 1; i >= 0; i--) {
       const b = blades[i]; b.d += b.v.length() * dt; b.m.position.x += b.v.x * dt; b.m.position.z += b.v.y * dt; b.m.rotation.z += dt * 14;
       for (const e of enemies) if (!e.dying && !b.hit.has(e) && Math.hypot(e.x - b.m.position.x, e.y - b.m.position.z) < 0.6) { b.hit.add(e); hurtEnemy(e, 1, new THREE.Vector2(b.m.position.x - b.v.x, b.m.position.z - b.v.y), 0.8); }
       if (b.d > 5) { scene.remove(b.m); blades.splice(i, 1); }
     }
-    st.breath = Math.max(0, Math.min(st.breathMax, st.breath));
+    st.breath = Math.max(0, Math.min(st.breathMax, st.breath)); st.extra = Math.max(0, Math.min(100, st.extra ?? 0));
     if (water && st.breath <= 0) { st.drown = (st.drown ?? 0) + dt; if (st.drown > 1.4) { st.drown = 0; hurtPlayer(1); ctx.toast('숨이 막힌다!', '어서 물 밖으로!'); } }
     const bar = vital.querySelector('#breath i');
     bar.style.width = `${(st.breath / st.breathMax) * 100}%`;
     bar.parentElement.style.width = `${150 * st.breathMax / 100}px`;
-    bar.parentElement.classList.toggle('low', st.breath < 30);
+    bar.parentElement.classList.toggle('low', st.breath < 30 && !(st.extra > 0));
+    const ex = vital.querySelector('#extra'); ex.style.display = st.extra > 0.5 ? '' : 'none'; if (st.extra > 0.5) { ex.style.width = `${150 * Math.min(100, st.extra) / 100}px`; }
     vital.querySelector('#breath').style.opacity = st.breath >= st.breathMax - 0.5 && !water ? 0.35 : 1;
     drawHp();
     // invulnerability blink
@@ -595,7 +629,8 @@ export function createCombat(ctx) {
       if (k >= 1) { glide = null; kite.visible = false; player.fx = player.tx; player.fy = player.ty; player.place(); for (let i = 0; i < 8; i++) spark(new THREE.Vector3(player.fx + 0.5, surf(player.fx + 0.5, player.fy + 0.5) + 0.05, player.fy + 0.5), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.2, 0.8), rnd(-1, 1)), life: 0.4, size: 0.07, grow: 1 }); }
     }
     // dive (잠수)
-    if (dive > 0 && dive - dt <= 0) sfx('sumbi'); // 숨비소리 on surfacing
+    if (dive > 0 && dive - dt <= 0) { sumbiWave(ppos(), 3.0, 3, true); // 물기둥: surfacing after a long breath bursts up as a water spout
+      if (Math.random() < 0.6) { const r = Math.random(), k = r < 0.4 ? 'bomal' : r < 0.75 ? 'gujaenggi' : 'meyeok', NM = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' }; ctx.bag[k] = (ctx.bag[k] ?? 0) + 1; ctx.hud(); ctx.onForage?.(k); ctx.toast(`물속에서 ${NM[k]}을(를) 따 왔다!`, 'F로 먹거나 갈옷집에 판다'); } }
     if (dive > 0) { dive -= dt; player.model.position.y = -1.2; if (Math.random() < dt * 14) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.2, 0.2), 0.05, player.fy + 0.5 + rnd(-0.2, 0.2)), { mat: waterMats[0], v: new THREE.Vector3(0, rnd(0.3, 0.8), 0), life: 0.5, size: 0.04 }); }
 
     // enemies

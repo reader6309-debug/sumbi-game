@@ -96,7 +96,7 @@ function wingVox(side) {
 }
 export function createBird(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: '용머리 해안을 맴도는 바다새의 왕', hp: 30, zone: Z });
+  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: '용머리 해안을 맴도는 바다새의 왕', hp: 64, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(birdVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);
@@ -105,6 +105,8 @@ export function createBird(ctx) {
   g.scale.setScalar(1.25);
   const pos = new THREE.Vector3(Z.x, 0, Z.y); let ang = 0, alt = 0, aim = new THREE.Vector2();
   if (ctx.done) { st.phase = 'free'; }
+  const plumeGeo = new THREE.BoxGeometry(0.12, 0.12, 0.62), plumeMat = new THREE.MeshStandardMaterial({ color: 0x2a1a3a, emissive: 0x6a3aa8, emissiveIntensity: 0.6, roughness: 0.7 });
+  const plume = () => new THREE.Mesh(plumeGeo, plumeMat); // a falling black feather
   function hit(x, z, dmg, src) {
     if (!st.started || st.phase === 'free' || st.phase === 'dying') return false;
     if (Math.hypot(x - pos.x, z - pos.z) > 1.6 + (alt > 0.8 ? 0.6 : 0)) return false;
@@ -119,21 +121,28 @@ export function createBird(ctx) {
     tg.update(dt); sh.update(dt, P);
     const rage = st.started ? 1 - st.hp / st.hpMax : 0;
     if (st.phase === 'sleep') { alt = 0.2; ang += dt * 0.3; if (F.inZone(P.x, P.y, -1.5)) { st.phase = 'fly'; st.mt = 0; F.start(); } }
-    else if (st.phase === 'fly') {
-      ang += dt * (0.7 + rage * 0.5); alt += (3.2 - alt) * Math.min(1, dt * 2);
-      pos.x += (Z.x + Math.cos(ang) * (Z.rx - 2) - pos.x) * Math.min(1, dt * 1.5); pos.z += (Z.y + Math.sin(ang) * (Z.ry - 1.5) - pos.z) * Math.min(1, dt * 1.5);
-      if (st.mt > 1.6 && Math.random() < dt * 0.9) { st.phase = Math.random() < 0.55 ? 'mark' : 'feathers'; st.mt = 0; }
-    } else if (st.phase === 'feathers') {
-      if (st.mt > 0.5 && !st.shot) { st.shot = 1; const d = new THREE.Vector2(P.x - pos.x, P.y - pos.z).normalize(); const n = rage > 0.5 ? 7 : 5; for (let i = 0; i < n; i++) { const a = Math.atan2(d.y, d.x) + (i - (n - 1) / 2) * 0.22; sh.fire(pos.x, pos.z, Math.cos(a) * 7, Math.sin(a) * 7, { color: 0x6a3aa8, dmg: 1, y: 1.2, size: 0.14 }); } sfx('swing'); }
-      if (st.mt > 1.1) { st.shot = 0; st.phase = 'fly'; st.mt = 0; }
-    } else if (st.phase === 'mark') { // a red circle where you stand, then it dives
-      if (st.mt < 0.05) { aim.set(P.x, P.y); tg.disc(aim.x, aim.y, 1.3, 1.0 - rage * 0.25); }
-      if (st.mt > 1.0 - rage * 0.25) { st.phase = 'dive'; st.mt = 0; sfx('swing'); }
+    else if (st.phase === 'fly') { // short circling between volleys — it never waits long
+      ang += dt * (0.9 + rage * 0.6); alt += (3.2 - alt) * Math.min(1, dt * 2.5);
+      pos.x += (Z.x + Math.cos(ang) * (Z.rx - 2) - pos.x) * Math.min(1, dt * 2); pos.z += (Z.y + Math.sin(ang) * (Z.ry - 1.5) - pos.z) * Math.min(1, dt * 2);
+      if (st.mt > 0.75 - rage * 0.3) { st.vol = (st.vol ?? 0) + 1; st.phase = st.vol % 3 === 0 ? 'mark' : 'storm'; st.mt = 0; st.shot = 0; }
+    } else if (st.phase === 'storm') { // 3–4 attacks at once: aimed fan + falling feathers + a burst ring (+ a second fan when angry)
+      const fan = (spread, n, sp) => { const a0 = Math.atan2(P.y - pos.z, P.x - pos.x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * spread; sh.fire(pos.x, pos.z, Math.cos(a) * sp, Math.sin(a) * sp, { color: 0x6a3aa8, dmg: 1, y: 1.2, size: 0.14 }); } };
+      if (st.shot === 0 && st.mt > 0.25) {
+        st.shot = 1; sfx('swing'); fan(0.2, rage > 0.5 ? 7 : 5, 9);
+        const rain = rage > 0.5 ? 4 : 3; // black feathers fall where you stand and where you'd dodge to
+        for (let i = 0; i < rain; i++) { const a = Math.random() * Math.PI * 2, r = i ? 1.8 + Math.random() * 1.6 : 0; const x = Math.max(Z.x - Z.rx + 1, Math.min(Z.x + Z.rx - 1, P.x + Math.cos(a) * r)), z = Math.max(Z.y - Z.ry + 1, Math.min(Z.y + Z.ry - 1, P.y + Math.sin(a) * r)); sh.lob(pos.x, pos.z, x, z, { dur: 0.85 - rage * 0.15, dmg: 2, r: 0.95, tg, mesh: plume() }); }
+      }
+      if (st.shot === 1 && st.mt > 0.6) { st.shot = 2; const n = 12, o = Math.random(); for (let i = 0; i < n; i++) { const a = ((i + o) / n) * Math.PI * 2; sh.fire(pos.x, pos.z, Math.cos(a) * 6.5, Math.sin(a) * 6.5, { color: 0x4a2a78, dmg: 1, y: 1.0, size: 0.13 }); } sfx('vent'); }
+      if (st.shot === 2 && st.mt > 0.95 && rage > 0.35) { st.shot = 3; fan(0.3, 4, 10); sfx('swing'); }
+      if (st.mt > 1.15) { st.phase = 'fly'; st.mt = 0; }
+    } else if (st.phase === 'mark') { // a red circle where you stand — and feathers rain around it — then it dives
+      if (st.mt < 0.05 && !st.marked) { st.marked = 1; aim.set(P.x, P.y); tg.disc(aim.x, aim.y, 1.3, 0.7 - rage * 0.2); for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.random(); sh.lob(pos.x, pos.z, aim.x + Math.cos(a) * 2.4, aim.y + Math.sin(a) * 2.4, { dur: 0.7, dmg: 2, r: 0.9, tg, mesh: plume() }); } }
+      if (st.mt > 0.7 - rage * 0.2) { st.marked = 0; st.phase = 'dive'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'dive') {
-      const k = Math.min(1, st.mt / 0.35); pos.x += (aim.x - pos.x) * k; pos.z += (aim.y - pos.z) * k; alt = 3.2 * (1 - k);
-      if (k >= 1) { if (Math.hypot(P.x - aim.x, P.y - aim.y) < 1.3) ctx.hurt(2); ctx.shake(0.3); ctx.spark(pos.clone().setY(0.3), 18, 'smoke'); st.phase = 'ground'; st.mt = 0; }
+      const k = Math.min(1, st.mt / 0.26); pos.x += (aim.x - pos.x) * k; pos.z += (aim.y - pos.z) * k; alt = 3.2 * (1 - k);
+      if (k >= 1) { if (Math.hypot(P.x - aim.x, P.y - aim.y) < 1.3) ctx.hurt(2); ctx.shake(0.3); ctx.spark(pos.clone().setY(0.3), 18, 'smoke'); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; sh.fire(pos.x, pos.z, Math.cos(a) * 5, Math.sin(a) * 5, { color: 0x4a2a78, dmg: 1, y: 0.5, size: 0.12, life: 0.9 }); } st.phase = 'ground'; st.mt = 0; }
     } else if (st.phase === 'ground') { // tired on the sand: hit it now
-      alt = 0; if (st.mt > 2.6 - rage) { st.phase = 'fly'; st.mt = 0; }
+      alt = 0; if (st.mt > 2.1 - rage * 0.5) { st.phase = 'fly'; st.mt = 0; }
     } else if (st.phase === 'dying') {
       alt = Math.max(0, alt - dt * 2); g.rotation.z = Math.min(1.2, st.mt * 0.8);
       if (st.mt > 1.8) { st.phase = 'free'; bar.show(false); g.rotation.z = 0; purifyLook(); ctx.onDefeat(); }
