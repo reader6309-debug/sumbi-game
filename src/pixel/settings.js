@@ -64,9 +64,9 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
     if (ACTIONS.some((a) => a.def === code && bind[a.id] && bind[a.id] !== code)) return 'Unbound'; // its action moved elsewhere
     return code;
   }
-  function helpText() {
+  function helpText() { // short, grouped, only what you need while playing
     const k = Object.fromEntries(ACTIONS.map((a) => [a.id, label(key(a))]));
-    return `방향키 이동 · ${k.run} 달리기 · ${k.act} 말 걸기/줍기 · ${k.attack} 빗창 · ${k.skill} 신당의 힘 · ${k.cycle} 힘 바꾸기 · ${k.closet} 옷장 · ${k.dex} 도감 · ${k.quest} 퀘스트 · ${k.stats} 통계 · ${k.skinfo} 힘 설명 · ${k.map} 지도 · F 먹기 · H 말 부르기 · ${k.mute} 소리 · Esc 설정`;
+    return `↑↓←→ 이동 · ${k.run} 달리기   ${k.act} 말 걸기·줍기 · ${k.attack} 공격 · ${k.skill} 힘 (${k.cycle} 바꾸기)   F 먹기 · H 말   Tab 메뉴 · Esc 설정`;
   }
   const keyLabel = (id) => (MOVE[id] ? label(MOVE[id]) : label(key(ACTIONS.find((a) => a.id === id))));
   return { open, close, isOpen, handle, remap, helpText, keyLabel };

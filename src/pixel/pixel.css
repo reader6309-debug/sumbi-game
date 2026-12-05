@@ -425,3 +425,10 @@ body.cutting #toast, body.cutting #goal, body.cutting #quest, body.cutting #dlg,
 #skill img.cooling { filter: grayscale(1) brightness(.6); }
 #skill .cd { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font: 700 20px 'Galmuri11'; font-style: normal; color: #fff; text-shadow: 0 2px 0 #000; z-index: 1; pointer-events: none; }
 #lightning { position: fixed; inset: 0; background: #f4f8ff; opacity: 0; pointer-events: none; z-index: 7; mix-blend-mode: screen; }
+/* 메뉴 (Tab): one strip of tabs over whichever screen is open */
+#hub { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 4px; padding: 6px 10px; background: rgba(28,30,40,.88); border: 2px solid #f0c870; border-radius: 10px; box-shadow: 0 4px 0 rgba(0,0,0,.3); font: 13px 'Galmuri11'; color: #d8d0c0; }
+#hub.hide { display: none; }
+#hub span { padding: 4px 12px; border-radius: 6px; }
+#hub span.on { background: #f0c870; color: #2a1e14; font-weight: 700; }
+#hub kbd, #hub small { font: 11px 'Galmuri9'; color: #a8a090; margin: 0 6px; }
+#hub kbd { padding: 1px 6px; border: 1px solid #a8a090; border-radius: 4px; }

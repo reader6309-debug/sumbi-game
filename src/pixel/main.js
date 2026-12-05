@@ -481,6 +481,30 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
 }
 // 신당의 힘 설명 (I)
 const skillInfo = createSkillInfo({ skills: () => combat.st.skills, current: () => combat.st.skills[combat.st.sel], blocked: () => !!dq || !!choiceCb || closet.isOpen() || economy.isOpen() || dex.isOpen() || qlog.isOpen() || stats.isOpen() || mapui.isOpen() || settings.isOpen() || INTRO });
+// ---------------------------------------------------------------- 메뉴 (Tab): the six screens behind one key
+const HUB = [
+  { id: 'map', name: '지도', open: () => mapui.open(), close: () => mapui.close(), is: () => mapui.isOpen() },
+  { id: 'quest', name: '퀘스트', open: () => qlog.open(), close: () => qlog.close(), is: () => qlog.isOpen() },
+  { id: 'closet', name: '옷장', open: () => closet.open('closet'), close: () => closet.close(), is: () => closet.isOpen() && closet.st.mode === 'closet' },
+  { id: 'dex', name: '도감', open: () => dex.open(), close: () => dex.close(), is: () => dex.isOpen() },
+  { id: 'skill', name: '힘', open: () => skillInfo.open(), close: () => skillInfo.close(), is: () => skillInfo.isOpen() },
+  { id: 'stats', name: '통계', open: () => stats.open(), close: () => stats.close(), is: () => stats.isOpen() },
+];
+const hubEl = document.createElement('div'); hubEl.id = 'hub'; hubEl.className = 'hide'; document.body.appendChild(hubEl);
+let hubLast = 0;
+function hubStep(d) {
+  const cur = HUB.findIndex((h) => h.is());
+  if (cur >= 0) HUB[cur].close();
+  const next = cur < 0 ? hubLast : (cur + d + HUB.length) % HUB.length;
+  hubLast = next; HUB[next].open(); sfx('blip');
+}
+function drawHub() {
+  const cur = HUB.findIndex((h) => h.is());
+  if (cur < 0) { if (!hubEl.classList.contains('hide')) hubEl.classList.add('hide'); return; }
+  const html = `<kbd>Tab</kbd>${HUB.map((h, i) => `<span class="${i === cur ? 'on' : ''}">${h.name}</span>`).join('')}<small>Esc 닫기</small>`;
+  if (hubEl.dataset.k !== String(cur)) { hubEl.innerHTML = html; hubEl.dataset.k = String(cur); }
+  hubEl.classList.remove('hide');
+}
 // 퀘스트 목록 (J)
 const qlog = createQuestLog({ mapName: MAPNAME, toast, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
 addEventListener('keydown', (ev) => {
@@ -498,6 +522,8 @@ addEventListener('keydown', (ev) => {
   keys[e.code] = true;
   if (choiceCb) { e.preventDefault(); if (!e.repeat) choiceKey(e.code); return; }
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
+  // Tab: 메뉴 — 지도 · 퀘스트 · 도감 · 옷장 · 통계 · 힘 을 한 곳에서 (Tab 다음 · Shift+Tab 앞 · Esc 닫기)
+  if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !dq && !economy.isOpen() && !INTRO) hubStep(ev.shiftKey ? -1 : 1); return; }
   if (dex.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) dex.key(e.code); return; }
   if (e.code === 'KeyB' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !e.repeat) { e.preventDefault(); dex.open(); return; }
   if (skillInfo.isOpen()) { e.preventDefault(); if (e.code === 'KeyQ' && !e.repeat) { combat.cycleSkill(); skillInfo.open(); return; } if (!e.repeat || e.code.startsWith('Arrow')) skillInfo.key(e.code); return; }
@@ -506,8 +532,8 @@ addEventListener('keydown', (ev) => {
   if (e.code === 'KeyK' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !qlog.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); stats.open(); return; }
   if (qlog.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) qlog.key(e.code); return; }
   if (e.code === 'KeyJ' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !dex.isOpen() && !INTRO && !e.repeat) { e.preventDefault(); qlog.open(); return; }
-  if (mapui.isOpen()) { if (['KeyM', 'Escape', 'Tab'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
-  if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
+  if (mapui.isOpen()) { if (['KeyM', 'Escape'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
+  if (e.code === 'KeyM') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
   if (economy.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) economy.key(e.code); return; }
   if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
   if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
@@ -1201,7 +1227,7 @@ function loop() {
     if (closet.give('acc', 'pinwheel')) setTimeout(() => cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 8L8 1L13 4Z" fill="%23c8283a"/><path d="M8 8L15 8L12 13Z" fill="%232a5aa8"/><path d="M8 8L8 15L3 12Z" fill="%23f2c33a"/><path d="M8 8L1 8L4 3Z" fill="%233a9a5a"/></svg>'), kicker: '전설 장신구', title: '영등할망의 바람개비', desc: '바람의 여신이 남긴 바람개비 · 걸음 +15% · 세 번 휘두를 때마다 바람 칼날' }), 4200);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
-  cut.update(dt); story.update(dt);
+  cut.update(dt); story.update(dt); drawHub();
   updateCamera(dt);
   xrayUniforms.uXP.value.set(player.group.position.x, player.group.position.y + 0.8, player.group.position.z); xrayUniforms.uXC.value.copy(camera.position);
   updateOccluders(dt);
