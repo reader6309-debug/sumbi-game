@@ -43,7 +43,7 @@ export const GEAR = {
     seolmunDduk: { name: '설문대할망의 가호가 깃든 오메기떡', price: 70, heal: 4, sta: 100, extra: 40, buff: { half: 60 }, need: 'giantDone', bless: true, desc: '섬을 빚은 할망의 손 · 잠시 받는 피해가 반으로 준다' },
     halgyul: { name: '백록의 이슬을 머금은 한라 귤', price: 60, heal: 4, sta: 100, buff: { breath: 45 }, need: 'giantDone', bless: true, desc: '백록담 이슬 · 잠시 숨이 닳지 않는다 (달리기 · 헤엄 · 자맥질)' },
     yeongdeung: { name: '영등할망이 내려준 바람떡', price: 65, heal: 4, sta: 60, buff: { speed: 40, atk: 40 }, need: 'windDone', bless: true, desc: '바람의 신이 건넨 떡 · 잠시 빨라지고 빗창이 세진다' },
-    golden: { name: '황금 전복', price: 50, heal: 99, sta: 100, extra: 100, maxUp: 1, desc: '모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
+    golden: { name: '전복죽', price: 50, heal: 99, sta: 100, extra: 100, maxUp: 1, desc: '모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
     gukbap: { name: '주막 국밥', price: 0, heal: 6, sta: 50, desc: '주모가 말아 준 뜨끈한 국밥' },
     rawJeonbok: { name: '전복', price: 0, heal: 2, sta: 10, desc: '큰 잡귀가 흩어지며 남긴 날전복 · 체력 한 칸' },
     sora: { name: '소라', price: 0, heal: 1, sta: 25, desc: '물질로 딴 소라 · 구워 먹으면 쫄깃하다' },
@@ -51,7 +51,7 @@ export const GEAR = {
     pyogo: { name: '표고버섯', price: 0, heal: 2, sta: 30, desc: '한라산 숲 그늘 고목에서 딴 표고 · 구우면 고소하다' },
     deodeok: { name: '더덕', price: 0, heal: 3, sta: 25, desc: '산비탈에서 캔 뿌리 · 씹을수록 기운이 난다' },
     obunjagi: { name: '오분자기', price: 0, heal: 1, sta: 5, desc: '전복을 닮은 작은 제주 조개 · 체력 반 칸' },
-    bujeok: { name: '돌하르방 방패 부적', price: 25, shield: 4, desc: '돌하르방의 가호 · 이번 지역에서 공격 네 번을 막아 준다 (F로 쓴다)' },
+    bujeok: { name: '액막이 부적', price: 25, shield: 4, desc: '심방이 써 준 액막이 부적 · 이번 지역에서 공격 네 번을 막아 준다 (F로 쓴다)' },
   },
 };
 const FISH = [ // name, sell price, weight, heal (half shells) and 숨 when grilled. Endangered species are always let go.
@@ -420,7 +420,7 @@ export function createEconomy(ctx) {
   }
   return {
     key, isOpen: () => !!panel, close: closePanel, market, giveWeapon, pickSlot, cycleArms, wear, drawArms, GEAR, eatMenu, gukbap, tujeon, yut, horseDraw, bountyBoard, summon, onKill,
-    useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`돌하르방 부적이 막아 냈다!`, buffs.shield ? `남은 방패 ${buffs.shield}번` : '부적의 힘이 다했다'); return true; } return false; },
+    useShield: () => { if (buffs.shield > 0) { buffs.shield--; ctx.toast(`액막이 부적이 막아 냈다!`, buffs.shield ? `앞으로 ${buffs.shield}번 더 막는다` : '부적의 힘이 다했다'); return true; } return false; },
     gearName: () => GEAR.weapon[bag.gear.weapon]?.name ?? '',
     reward: (n) => { bag.don = (bag.don ?? 0) + n; ctx.hud(); ctx.coinToast?.(n); },
     holjjak, canFish, startFish, reel, stopFish: () => { if (fish.on) { stopFish(); ctx.toast('낚싯줄을 거뒀다.', ''); } }, fishing: () => fish.on, update, fx, buffs,

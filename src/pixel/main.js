@@ -284,7 +284,7 @@ const NAME = { bomal: '보말', gujaenggi: '구쟁기', meyeok: '메역' };
 // ---------------- dialogue (Jeju speech + 표준어 gloss; flagged for native review)
 const talked = saved.talked ?? {};
 const SCRIPT = {
-  jangdol: () => [['장 구경 허고 가! 숨결이 깃들었다는 무기에 갑옷, 귤에 떡에 황금 전복까지 다 있수다.', '장 구경하고 가! 숨결이 깃들었다는 무기에 갑옷, 귤이랑 떡, 황금 전복까지 다 있어요.']],
+  jangdol: () => [['장 구경 허고 가! 숨결이 깃들었다는 무기에 갑옷, 귤에 떡에 전복죽까지 다 있수다.', '장 구경하고 가! 숨결이 깃들었다는 무기에 갑옷, 귤이랑 떡, 전복죽까지 다 있어요.']],
   jumo: () => [['어서 옵서. 국밥도 있고… 저 안쪽 투전판도 있수다.', '어서 오세요. 국밥도 있고… 저 안쪽에 투전판도 있어요.'], ['딸 때도 있주만, 판은 결국 판이 이기는 법이우다.', '딸 때도 있지만, 판은 결국 판이 이기는 법이에요.']],
   yut: () => [['윷 한판 허여? 모 나오믄 서른다섯 배여.', '윷 한판 할래? 모가 나오면 서른다섯 배야.']],
   moksa: () => [['말 한 필 데려가 보라. 어떤 놈이 나올지는 나도 모르쿠다.', '말 한 필 데려가 봐. 어떤 녀석이 나올지는 나도 몰라요.'], ['소문에 궁궐서 쫓겨난 백마가 이 목장에 섞여 있댄 허여.', '소문에 궁궐에서 쫓겨난 백마가 이 목장에 섞여 있다더라.']],
@@ -533,11 +533,35 @@ const bossSites = [];
 if (ISLAND && !INTRO && !TITLE && !ENDING) {
   const Y = DIST('yeongsil'), Wd = DIST('wind'), F = DIST('final');
   const grow = (z, k) => ({ ...z, rx: z.rx * k, ry: z.ry * k }); // wider arenas on the island
-  if (Y?.zones.boss) bossSites.push({ key: 'yeongsil', Z: Y.zones.boss, base: Y.base });
-  if (Wd?.zones.boss) bossSites.push({ key: 'wind', Z: grow(Wd.zones.boss, 1.2), base: Wd.base });
-  if (F?.zones.boss) bossSites.push({ key: 'final', Z: F.zones.boss, base: F.base });
-  if (map.birdArena) bossSites.push({ key: 'cliff', Z: map.birdArena, base: map.birdArena.base });
+  if (Y?.zones.boss) bossSites.push({ key: 'yeongsil', Z: grow(Y.zones.boss, 1.18), base: Y.base });
+  if (Wd?.zones.boss) bossSites.push({ key: 'wind', Z: grow(Wd.zones.boss, 1.3), base: Wd.base });
+  if (F?.zones.boss) bossSites.push({ key: 'final', Z: grow(F.zones.boss, 1.1), base: F.base });
+  if (map.birdArena) bossSites.push({ key: 'cliff', Z: grow(map.birdArena, 1.2), base: map.birdArena.base });
 } else if (BD && map.zones.boss && !INTRO && !TITLE && !ENDING) bossSites.push({ key: MAPNAME, Z: map.zones.boss, base: 0 });
+// 보스 가는 길: 아직 잠재우지 못한 큰 것의 자리 가까이에선 검은 숨이 짙어져, 길을 막아서는 무리가 잇따라 나온다
+const DONE_KEY = { yeongsil: 'giantDone', wind: 'windDone', final: 'finalDone', cliff: 'birdDone' };
+const gauntlet = { t: 0, warned: {} };
+function updateGauntlet(dt) {
+  if (!bossSites.length || cut?.active() || cine.busy()) return;
+  gauntlet.t -= dt; if (gauntlet.t > 0) return; gauntlet.t = 1;
+  for (const b of bossSites) {
+    if (saved[DONE_KEY[b.key]] || b.inst?.st.started) continue;
+    const dx = b.Z.x - (player.fx + 0.5), dy = b.Z.y - (player.fy + 0.5), d = Math.hypot(dx, dy), edge = Math.max(b.Z.rx, b.Z.ry) + 2;
+    if (d > 42 || d < edge) continue;
+    if (!gauntlet.warned[b.key]) { gauntlet.warned[b.key] = 1; toast('검은 숨이 짙어진다', '큰 것이 가까이 있다 · 길을 막아서는 것들을 뚫고 나아가자'); shakeV.a = Math.max(shakeV.a, 0.15); }
+    b.wave = (b.wave ?? 0) - 1; if (b.wave > 0) continue;
+    const near = combat.enemies.filter((e) => !e.dying && Math.hypot(e.x - player.fx, e.y - player.fy) < 16).length;
+    if (near >= 6) continue;
+    b.wave = 7 + Math.random() * 3; // every few seconds: a band in the way, thicker the closer you come
+    const n = 2 + (d < 24 ? 1 : 0) + (bossPower() > 1.1 ? 1 : 0), ux = dx / d, uy = dy / d;
+    for (let k = 0; k < n; k++) {
+      const along = 6 + Math.random() * 4, side = (k - (n - 1) / 2) * 1.8, ex = player.fx + 0.5 + ux * along - uy * side, ey = player.fy + 0.5 + uy * along + ux * side;
+      if (!canStand(Math.floor(ex), Math.floor(ey))) continue;
+      const kind = k === 0 && d < 30 ? 'brute' : Math.random() < 0.4 ? 'jar' : 'grunt';
+      const e = combat.spawn(ex, ey, kind); e.hp = Math.round(e.hp * (1 + (bossPower() - 0.85) * 0.8));
+    }
+  }
+}
 function pickBoss() { // the boss whose place you are at (made the first time you come near)
   if (CAVE) return;
   let best = null, bd = 1e9;
@@ -1445,7 +1469,7 @@ function questList() {
     { id: 'sum1', main: true, title: '할망의 숨결', area: 'village', est: 2, where: '할망 집 마당 (마을 서쪽)', how: ['할망 집 마당으로 간다', '푸르게 빛나는 숨결 바로 옆에서 E'], done: !!(saved.sum1 || (HAS_VILLAGE && sumTaken)),
       target: () => ({ x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' }) },
     { id: 'snake', main: true, title: '김녕굴 · 큰 뱀', area: 'cave', est: 15, where: '오름 들녘 북동쪽 굴 입구 → 굴 가장 깊은 곳', reward: '불씨',
-      how: ['마을 남쪽 길 → 오름 들녘 → 북동쪽 굴 입구', '굴 미로와 용암 동굴을 지나 가장 안쪽 넓은 곳으로', '몸의 검은 갑옷을 빗창(X)으로 모두 부순다 → 뱀이 쓰러지면 머리의 검은 탈을 친다', '잡귀가 계속 불려 나온다 · 장터의 검·갑옷·몸국·황금 전복·돌하르방 부적을 챙기자'],
+      how: ['마을 남쪽 길 → 오름 들녘 → 북동쪽 굴 입구', '굴 미로와 용암 동굴을 지나 가장 안쪽 넓은 곳으로', '몸의 검은 갑옷을 빗창(X)으로 모두 부순다 → 뱀이 쓰러지면 머리의 검은 탈을 친다', '잡귀가 계속 불려 나온다 · 장터의 검·갑옷·몸국·전복죽·액막이 부적을 챙기자'],
       done: B, target: () => CAVE ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '큰 뱀', todo: '굴 가장 깊은 곳의 큰 뱀에게 가자 · 검은 갑옷부터 부수자' } : ISLAND ? caveGoal() : null },
     { id: 'bird', main: true, title: '용머리 해안 · 검은 숨의 큰 새', area: 'cliff', est: 12, where: '하도리 동쪽 끝 길 → 용머리 해안 끝', reward: '자맥질',
       how: ['마을 큰길을 따라 동쪽 끝까지 → 용머리 해안', '바다의 신당을 지나 용머리 끝 모래밭으로', '날아다닐 때는 불씨(C)를 던진다 · 붉은 원이 생기면 피했다가 내려앉은 새를 빗창(X)으로 친다'],
@@ -1488,7 +1512,7 @@ function questList() {
       done: life.caches.every((c) => c.open),
       target: () => { const c = life.nearestCache(); return c ? { x: c.x + 0.5, y: c.y + 0.5, label: `${c.name} 꼭대기`, todo: '꼭대기의 보따리를 풀자 (E)' } : null; } }] : []),
     { id: 'final', title: '우도 · 검은 숨의 근원', area: 'final', est: 25, where: '하도 앞바다를 헤엄쳐 북쪽 → 검은 숨의 섬 분화구',
-      how: ['마을 북쪽 바다로 헤엄쳐 나간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·황금 전복·방패 부적을 챙기자'],
+      how: ['마을 북쪽 바다로 헤엄쳐 나간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·전복죽·액막이 부적을 챙기자'],
       done: !!saved.finalDone, locked: mainDone ? null : `네 신당의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)`,
       progress: `숨결 ${bag.sum ?? 0} / 40 · 체력 ${combat.st.hpMax / 2}칸 · 무기: ${economy.gearName?.() ?? ''}`,
       target: () => ISLAND && ZB('final') ? { x: ZB('final').x, y: ZB('final').y, label: '우도 분화구', todo: '성산 앞바다를 헤엄쳐 우도로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'final' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '분화구', todo: '갈라진 땅은 방패연(C)으로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'village' ? { x: 26, y: 3.5, label: '북쪽 바다', todo: '마을 북쪽 바다로 헤엄쳐 나가자' } : null },
@@ -1702,6 +1726,7 @@ function loop() {
   sky.hemi.intensity = Math.max(sky.hemi.intensity, 0.7 * day + 0.2);
   sky.hemi.color.lerp(new THREE.Color(0.62, 0.66, 0.78), st.night * 0.7);
   if (frames % 20 === 0) pickBoss();
+  if (ISLAND && !INTRO && !TITLE && !ENDING) updateGauntlet(dt);
   boss?.update(dt, t);
   if (CAVE) {
     sky.sun.intensity = 0; sky.moon.intensity = 0;
