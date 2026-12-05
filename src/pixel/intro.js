@@ -23,7 +23,7 @@ export function createIntro(ctx) {
   const arrows = () => `<div class="pad"><kbd>${K('up')}</kbd><br><kbd>${K('left')}</kbd><kbd>${K('down')}</kbd><kbd>${K('right')}</kbd></div>`;
   const STEPS = [
     { text: '갯가로 걸어 보자', hint: () => `${arrows()}방향키를 눌러 걷는다 · 누르고 있으면 계속 걷는다`, done: () => st.moved >= 3 },
-    { text: '달려 보자', hint: () => `${arrows()}${kbd('run')} 를 누른 채로 방향키`, done: () => st.ran > 0.8 },
+    { text: '달려 보자', hint: () => `${arrows()}${kbd('run')} 를 누른 채로 방향키 · 돌담 앞에서 달리면 <b class="gold">훌쩍 넘는다</b> (말을 타고도)`, done: () => st.ran > 0.8 },
     { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `미니맵 <b class="gold">★</b>을 따라 북쪽 갯바위로 · <b class="gold">반짝이는 것</b> 옆에서 ${kbd('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
     { text: '주운 것을 먹어 숨을 채워 보자', hint: () => `<kbd>F</kbd> 보따리를 열고 ↑↓로 고른 뒤 ${kbd('act')} · 음식마다 채워 주는 <b class="gold">체력</b>과 <b class="gold">숨</b>이 다르다`, done: () => st.ate },
     { text: '지도를 펼쳐 보자', hint: () => `${kbd('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },

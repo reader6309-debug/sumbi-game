@@ -1131,7 +1131,8 @@ function canStand(x, y) {
   }
   if (map.surface) { // the oreum: walk over its round slopes, but not straight up a cliff
     const h0 = map.surface(player.fx + 0.5, player.fy + 0.5), h1 = map.surface(cx, cy), d = Math.hypot(cx - player.fx - 0.5, cy - player.fy - 0.5) || 1e-3;
-    if (h1 - h0 > 0.02 && (h1 - h0) / d > 2.4) return false;
+    const swimming = WATER(map.at(Math.round(player.fx), Math.round(player.fy))); // out of a stream or gorge you can always clamber up the bank — never trapped below the land
+    if (!swimming && h1 - h0 > 0.02 && (h1 - h0) / d > 2.4) return false;
   }
   return true;
 }
@@ -1149,7 +1150,7 @@ function updatePlayer(dt) {
   if (vault) { // over the 돌담 in a small arc
     vault.t += dt; const k = Math.min(1, vault.t / vault.dur);
     player.fx = vault.x0 + (vault.x1 - vault.x0) * k; player.fy = vault.y0 + (vault.y1 - vault.y0) * k; player.place();
-    player.group.position.y += Math.sin(k * Math.PI) * 0.9; player.moving = 1;
+    player.group.position.y += Math.sin(k * Math.PI) * (vault.h ?? 0.9); player.moving = 1;
     if (k >= 1) { player.tx = vault.x1; player.ty = vault.y1; vault = null; sfx('step'); }
     return;
   }
@@ -1212,11 +1213,24 @@ function updatePlayer(dt) {
   // bumping into something you can't pass yet: say why, and what opens it
   if (pressing && moved < 0.002) {
     bumpT += dt;
-    // 밭담 넘기: the low field walls of the open island can be climbed over — lean into one a moment and you hop across
-    window.__vdbg = [bumpT, fx, fy, map.wallBits?.[map.idx(fx, fy)], map.distMask?.[map.idx(fx, fy)]];
-    if (bumpT > 0.3 && map.open && !riding && map.wallBits?.[map.idx(fx, fy)] && !map.distMask?.[map.idx(fx, fy)]) {
-      let tx = fx + dx, ty = fy + dy; if (map.wallBits[map.idx(tx, ty)]) { tx += dx; ty += dy; } // a double course: over both
-      if (canStand(tx, ty) && !WATER(map.at(tx, ty))) { vault = { x0: player.fx, y0: player.fy, x1: tx, y1: ty, t: 0, dur: 0.42 }; bumpT = 0; sfx('step'); return; }
+    // 돌담 넘기: dash (Shift, or at a gallop on horseback) into any stone wall and you hop it — everywhere above ground.
+    // On the island's open fields even leaning into one for a moment is enough.
+    const wallAhead = map.walls.has(`${fx},${fy}`) && !world.solids.has(`${fx},${fy}`);
+    const dashing = player.run || !!riding;
+    const fieldWall = map.open && map.wallBits?.[map.idx(fx, fy)] && !map.distMask?.[map.idx(fx, fy)];
+    if (wallAhead && !CAVE && !INTRO && !map.keep?.[map.idx(fx, fy)] && ((dashing && bumpT > 0.06) || (fieldWall && bumpT > 0.3))) {
+      let tx = fx + dx, ty = fy + dy; if (map.walls.has(`${tx},${ty}`) && !world.solids.has(`${tx},${ty}`)) { tx += dx; ty += dy; } // a double course: over both
+      const h0 = map.surface ? map.surface(player.fx + 0.5, player.fy + 0.5) : map.height(player.tx, player.ty), h1 = map.surface ? map.surface(tx + 0.5, ty + 0.5) : map.height(tx, ty);
+      if (canStand(tx, ty) && (!WATER(map.at(tx, ty)) || combat.canSwim(map.at(tx, ty))) && Math.abs(h1 - h0) < 1.2) {
+        vault = { x0: player.fx, y0: player.fy, x1: tx, y1: ty, t: 0, dur: riding ? 0.5 : 0.42, h: riding ? 1.3 : 0.95 }; bumpT = 0; sfx('step');
+        if (!saved.vaultTold) { saved.vaultTold = 1; toast('돌담을 훌쩍 넘었다', '돌담 앞에서 달리면(Shift) 넘을 수 있다 · 말을 타고 달려도 된다'); }
+        return;
+      }
+    }
+    // last resort: truly boxed in (every side blocked, nothing to hop) for a few seconds → step out to the nearest open ground
+    if (bumpT > 2.5 && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ax, ay]) => canStand(player.tx + ax, player.ty + ay))) {
+      for (let r = 1; r < 14; r++) { let hit = null; for (let yy = -r; yy <= r && !hit; yy++) for (let xx = -r; xx <= r && !hit; xx++) { if (Math.max(Math.abs(xx), Math.abs(yy)) !== r) continue; const qx = player.tx + xx, qy = player.ty + yy; if (canStand(qx, qy) && !WATER(map.at(qx, qy)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([ax, ay]) => canStand(qx + ax, qy + ay)).length >= 2) hit = [qx, qy]; }
+        if (hit) { vault = { x0: player.fx, y0: player.fy, x1: hit[0], y1: hit[1], t: 0, dur: 0.5, h: 1.2 }; bumpT = 0; break; } }
     }
     if (bumpT > 0.35 && t > bumpHintAt) {
       const ahead = map.at(fx, fy), have = (k) => combat.st.skills.includes(k);
@@ -1637,33 +1651,51 @@ const TRAIL_N = 18;
 const trailDots = new THREE.InstancedMesh(new THREE.CircleGeometry(0.17, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffb840).multiplyScalar(2.2), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }), TRAIL_N);
 trailDots.frustumCulled = false; trailDots.count = 0; scene.add(trailDots);
 let trailPath = [], trailFrom = '', trailT = 0;
-function routeTo(gx, gy) { // breadth-first over walkable tiles, from the player toward the goal tile
+// A* over walkable tiles (no wall-hopping: the trail always shows a way you can simply walk), preferring roads.
+// The search arrays are allocated once and reused (the island is millions of tiles: no per-call garbage).
+const RT = { g: null, from: null, stamp: null, gen: 0, heap: [] };
+function walkable(cx, cy, nx, ny) {
+  if (nx < 0 || ny < 0 || nx >= W || ny >= H) return false;
+  if (map.walls.has(`${nx},${ny}`) || world.solids.has(`${nx},${ny}`)) return false;
+  const t = map.at(nx, ny); if (WATER(t) && !combat.canSwim(t)) return false;
+  if (map.surface) { const d = map.surface(nx + 0.5, ny + 0.5) - map.surface(cx + 0.5, cy + 0.5); if (d > 2.2 && !WATER(map.at(cx, cy))) return false; }
+  else if (Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55) return false;
+  return true;
+}
+window.__route = (gx, gy) => routeTo(gx, gy); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
+function routeTo(gx, gy) {
   const sx = player.tx, sy = player.ty, tx = Math.floor(gx), ty = Math.floor(gy);
   if (sx === tx && sy === ty) return [];
-  const prev = new Int32Array(W * H).fill(-1), q = [sy * W + sx]; prev[sy * W + sx] = sy * W + sx;
-  let best = sy * W + sx, bestD = Math.abs(sx - tx) + Math.abs(sy - ty);
-  for (let h = 0; h < q.length && q.length < 2600; h++) {
-    const c = q[h], cx = c % W, cy = (c / W) | 0;
-    const dd = Math.abs(cx - tx) + Math.abs(cy - ty);
-    if (dd < bestD) { bestD = dd; best = c; }
-    if (dd === 0) break;
+  const N = W * H;
+  if (!RT.g || RT.g.length !== N) { RT.g = new Float32Array(N); RT.from = new Int32Array(N); RT.stamp = new Uint32Array(N); }
+  const gen = ++RT.gen, G = RT.g, F = RT.from, ST = RT.stamp, heap = RT.heap; heap.length = 0;
+  const hfun = (x, y) => Math.hypot(x - tx, y - ty);
+  const push = (n, f) => { heap.push([f, n]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
+  const s0 = sy * W + sx; ST[s0] = gen; G[s0] = 0; F[s0] = s0; push(s0, hfun(sx, sy));
+  let best = s0, bestH = hfun(sx, sy), done = false;
+  for (let it = 0; heap.length && it < 26000; it++) {
+    const [, c] = pop(), cx = c % W, cy = (c / W) | 0;
+    const h = hfun(cx, cy); if (h < bestH) { bestH = h; best = c; }
+    if (cx === tx && cy === ty) { best = c; done = true; break; }
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = cx + dx, ny = cy + dy, n = ny * W + nx;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H || prev[n] !== -1) continue;
       const goalTile = nx === tx && ny === ty;
-      if (!goalTile && (map.walls.has(`${nx},${ny}`) || world.solids.has(`${nx},${ny}`) || (WATER(map.at(nx, ny)) && !combat.canSwim(map.at(nx, ny))) || Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55)) continue;
-      prev[n] = c; q.push(n);
+      if (!goalTile && !walkable(cx, cy, nx, ny)) continue;
+      const cost = G[c] + (map.road?.[n] ? 0.7 : 1);
+      if (ST[n] === gen && G[n] <= cost) continue;
+      ST[n] = gen; G[n] = cost; F[n] = c; push(n, cost + hfun(nx, ny) * 1.05);
     }
   }
-  const path = []; for (let c = best; c !== sy * W + sx && path.length < 400; c = prev[c]) path.push([c % W, (c / W) | 0]);
-  return path.reverse();
+  const path = []; for (let c = best; c !== s0 && path.length < 3000; c = F[c]) path.push([c % W, (c / W) | 0]);
+  path.reverse(); path.found = done; return path;
 }
 const _m4 = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 function updateTrail(g, t, dt) {
   if (!g || INTRO && !g) { trailDots.count = 0; return; }
   const key = `${player.tx},${player.ty}>${Math.floor(g.x)},${Math.floor(g.y)}`;
   trailT -= dt;
-  if (key !== trailFrom && trailT <= 0) { trailFrom = key; trailT = 0.25; trailPath = routeTo(g.x, g.y); }
+  if (key !== trailFrom && trailT <= 0) { trailFrom = key; trailT = 0.5; trailPath = routeTo(g.x, g.y); }
   const n = Math.min(TRAIL_N, trailPath.length);
   trailDots.count = n;
   for (let i = 0; i < n; i++) {
@@ -1839,7 +1871,11 @@ function loop() {
   sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
   if (!LOGIC || frames % 120 === 0) composer.render();
   frames++;
-  if (frames > 6) window.__ready = true;
+  if (frames % 15 === 0) { // the quest card always sits under the weather card, however tall that one grows
+    const we = document.querySelector('#weather'), qe = document.querySelector('#quest');
+    if (we && qe) { const r = we.getBoundingClientRect(); const top = r.height > 0 && getComputedStyle(we).display !== 'none' ? Math.round(r.bottom + 8) : 268; if (qe.dataset.top != top) { qe.dataset.top = top; qe.style.top = top + 'px'; } }
+  }
+  if (frames > 6 && !window.__ready) { window.__ready = true; const de = document.documentElement; if (de.classList.contains('booting')) { de.classList.add('booted'); setTimeout(() => de.classList.remove('booting', 'booted'), 800); } }
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }

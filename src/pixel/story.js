@@ -100,7 +100,7 @@ export function createStory(env) {
       c.tween(3.2, (k) => { if (wet) player.group.position.y = y0 - k * 1.3; else rig.rotation.x = -k * 1.3; tw.position.x = g.x + 0.35 + k * 0.9; tw.position.y = (wet ? -0.05 : 0.2) + Math.sin(k * 9) * 0.03; }, (k) => k);
       await c.narr('검은 물결이 할망을 감쌌다.', '테왁 하나만이 물 위에 남았다.', 3.6);
       await c.fade(1, 1.6);
-    }, { noSkip: true });
+    });
     clearProps(); player.model.rotation.x = 0;
     done?.();
   }

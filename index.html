@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>숨비 — 바다에 남은 숨</title>
   <link rel="stylesheet" href="/src/pixel/pixel.css" />
+  <!-- 장면이 바뀌며 페이지를 다시 불러올 때(프롤로그→튜토리얼→도착): 다 그려질 때까지 검은 막으로 덮어 튕긴 것처럼 보이지 않게 -->
+  <style>html.booting body::after{content:'';position:fixed;inset:0;background:#000;z-index:9999;pointer-events:none;transition:opacity .7s}html.booted body::after{opacity:0}</style>
+  <script>try{if(sessionStorage.getItem('sumbi'))document.documentElement.classList.add('booting')}catch(e){}</script>
 </head>
 <body>
   <div id="crash" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(10,14,20,.92);color:#f4ead6;font:15px/1.6 'Galmuri11',sans-serif;display:none;align-items:center;justify-content:center;text-align:center">
