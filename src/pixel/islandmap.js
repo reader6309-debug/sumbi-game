@@ -95,6 +95,58 @@ export function paintIsland(map, k) {
     hill(g, sx * k, sy * k + S * 0.25, S, { snow: true, crater: true });
     g.fillStyle = 'rgba(126,182,196,.95)'; g.beginPath(); g.ellipse(sx * k, sy * k + S * 0.25 - S * 1.05 + S * 0.1, S * 0.3, S * 0.085, 0, 0, 6.3); g.fill(); // 백록담
   }
+  // 8. 바다의 그림들: 돛배, 고래, 테왁 띄운 해녀, 구름 무늬 — 옛 지도의 여백을 채우던 그림처럼 (육지와 겹치지 않는 곳에)
+  const seaAt = (X, Y, r) => { if (X < 20 || Y < 20 || X > w - 20 || Y > h - 20) return false; for (let a = 0; a < 6.3; a += 0.8) { const x = Math.floor((X + Math.cos(a) * r) / k), y = Math.floor((Y + Math.sin(a) * r) / k); if (!WATER(at(x, y)) || (map.dLand?.[map.idx(Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y)))] ?? 99) < 8) return false; } return true; };
+  const ink = 'rgba(58,46,32,.85)';
+  function boat(X, Y, s, flip = 1) { // 돛배: a hull and a square sail
+    g.save(); g.translate(X, Y); g.scale(flip * s / 10, s / 10);
+    g.fillStyle = '#7a5434'; g.strokeStyle = ink; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(-12, 0); g.quadraticCurveTo(0, 6, 12, 0); g.lineTo(9, -2); g.lineTo(-10, -2); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(0, -2); g.lineTo(0, -20); g.stroke();
+    g.fillStyle = '#f2e8d0'; g.beginPath(); g.moveTo(1, -19); g.quadraticCurveTo(9, -12, 1, -4); g.closePath(); g.fill(); g.stroke();
+    for (const yy of [-15, -11, -7]) { g.beginPath(); g.moveTo(1, yy); g.lineTo(5.5, yy + 0.5); g.stroke(); }
+    g.strokeStyle = 'rgba(60,110,116,.6)'; g.beginPath(); g.moveTo(-16, 3); g.quadraticCurveTo(-11, 1, -6, 3); g.moveTo(6, 3); g.quadraticCurveTo(11, 1, 16, 3); g.stroke();
+    g.restore();
+  }
+  function whale(X, Y, s) { // 고래: a back, a tail, a spout
+    g.save(); g.translate(X, Y); g.scale(s / 12, s / 12);
+    g.fillStyle = '#5c7f8a'; g.strokeStyle = ink; g.lineWidth = 1.2;
+    g.beginPath(); g.moveTo(-16, 2); g.quadraticCurveTo(-6, -9, 10, -1); g.quadraticCurveTo(13, 1, 11, 3); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(-16, 2); g.lineTo(-22, -4); g.lineTo(-20, 1); g.lineTo(-24, 4); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(90,150,170,.9)'; g.beginPath(); g.moveTo(5, -5); g.quadraticCurveTo(3, -11, 0, -12); g.moveTo(5, -5); g.quadraticCurveTo(7, -11, 10, -12); g.stroke();
+    g.strokeStyle = 'rgba(60,110,116,.6)'; g.beginPath(); g.moveTo(-26, 5); g.quadraticCurveTo(-8, 1, 14, 5); g.stroke();
+    g.restore();
+  }
+  function tewak(X, Y, s) { // a 해녀's float with its net bag, bobbing
+    g.save(); g.translate(X, Y); g.scale(s / 10, s / 10);
+    g.fillStyle = '#e8823a'; g.strokeStyle = ink; g.lineWidth = 1.1; g.beginPath(); g.arc(0, 0, 5, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = 'rgba(70,60,40,.7)'; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(i * 1.6, 1); g.lineTo(i * 1.2, 7); g.stroke(); }
+    g.strokeStyle = 'rgba(60,110,116,.6)'; g.beginPath(); g.moveTo(-9, 1); g.quadraticCurveTo(0, -1, 9, 1); g.stroke();
+    g.restore();
+  }
+  function cloud(X, Y, s, flip = 1) { // 구름 무늬: a scrolling auspicious cloud
+    g.save(); g.translate(X, Y); g.scale(flip * s / 14, s / 14);
+    g.strokeStyle = 'rgba(120,96,60,.55)'; g.fillStyle = 'rgba(250,244,228,.55)'; g.lineWidth = 1.4;
+    g.beginPath(); g.arc(-8, 0, 6, Math.PI * 0.9, Math.PI * 2.1); g.arc(2, -3, 8, Math.PI, 0); g.arc(12, 1, 5, Math.PI * 1.2, Math.PI * 0.4); g.quadraticCurveTo(0, 8, -14, 2); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.arc(2, -3, 3.5, Math.PI, Math.PI * 2.6); g.stroke();
+    g.restore();
+  }
+  const S = Math.max(9, 15 * k / 0.45);
+  const used = [];
+  const tryPlace = (fn, list, size) => { for (const [fx, fy, ...rest] of list) for (let j = 0; j < 9; j++) { const X = (fx + ((j % 3) - 1) * 0.04) * w, Y = (fy + (Math.floor(j / 3) - 1) * 0.04) * h; if (used.some(([a, b]) => Math.hypot(a - X, b - Y) < size * 3)) continue; if (seaAt(X, Y, size * 1.6)) { fn(X, Y, size, ...rest); used.push([X, Y]); return true; } } return false; };
+  tryPlace(boat, [[0.62, 0.1], [0.55, 0.11], [0.7, 0.12]], S * 1.2);
+  tryPlace(boat, [[0.2, 0.86], [0.3, 0.9], [0.12, 0.8]], S, -1);
+  tryPlace(boat, [[0.92, 0.55], [0.95, 0.65]], S * 0.9, -1);
+  tryPlace(whale, [[0.82, 0.88], [0.75, 0.92], [0.88, 0.8]], S * 1.5);
+  tryPlace(whale, [[0.1, 0.3], [0.08, 0.4]], S * 1.2);
+  tryPlace(tewak, [[0.9, 0.18], [0.86, 0.12]], S * 0.8); tryPlace(tewak, [[0.42, 0.95], [0.5, 0.95]], S * 0.8);
+  tryPlace(cloud, [[0.3, 0.07], [0.25, 0.1]], S * 1.6); tryPlace(cloud, [[0.62, 0.93], [0.68, 0.95]], S * 1.4, -1);
+  // 십 리 자: a scale bar in the corner (1 리 ≈ 400 m; a tile is 40 m)
+  { const tiles = 10 * 400 / 40, L = tiles * k, X = 22, Y = h - 26; g.strokeStyle = ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + L, Y); g.moveTo(X, Y - 4); g.lineTo(X, Y + 4); g.moveTo(X + L, Y - 4); g.lineTo(X + L, Y + 4); g.moveTo(X + L / 2, Y - 3); g.lineTo(X + L / 2, Y + 3); g.stroke();
+    g.fillStyle = 'rgba(58,46,32,.9)'; g.font = '11px Galmuri9'; g.textAlign = 'center'; g.fillText('십 리', X + L / 2, Y - 7); }
+  // an inner ruled border with corner knots (매듭)
+  g.strokeStyle = 'rgba(92,64,34,.55)'; g.lineWidth = 1; g.strokeRect(6.5, 6.5, w - 13, h - 13); g.strokeRect(10.5, 10.5, w - 21, h - 21);
+  for (const [X, Y] of [[8.5, 8.5], [w - 8.5, 8.5], [8.5, h - 8.5], [w - 8.5, h - 8.5]]) { g.fillStyle = '#a8302a'; g.beginPath(); g.arc(X, Y, 4, 0, 6.3); g.fill(); g.strokeStyle = '#f4e8cc'; g.lineWidth = 1; g.beginPath(); g.arc(X, Y, 2, 0, 6.3); g.stroke(); }
   // 8. an aged edge: the paper darkens toward its border
   const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.72);
   vg.addColorStop(0, 'rgba(120,90,50,0)'); vg.addColorStop(1, 'rgba(110,80,40,.35)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
@@ -128,10 +180,13 @@ export function inkText(g, text, X, Y, font, color, halo = 'rgba(244,234,210,.92
   g.lineJoin = 'round'; g.strokeStyle = halo; g.lineWidth = 3.5; g.strokeText(text, X, Y);
   g.fillStyle = color; g.fillText(text, X, Y);
 }
-export function compass(g, X, Y, r) { // 나침반: 먹으로 그린 네 방위
+export function compass(g, X, Y, r) { // 나침반: 여덟 방위 별과 동서남북
   g.save(); g.translate(X, Y);
-  g.strokeStyle = 'rgba(60,40,24,.8)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, r, 0, 6.3); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.72, 0, 6.3); g.stroke();
-  for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.fillStyle = i === 3 ? '#a8302a' : 'rgba(60,40,24,.85)'; g.beginPath(); g.moveTo(0, -r * 1.05); g.lineTo(r * 0.16, 0); g.lineTo(-r * 0.16, 0); g.closePath(); g.fill(); }
+  g.fillStyle = 'rgba(246,238,218,.75)'; g.beginPath(); g.arc(0, 0, r * 1.18, 0, 6.3); g.fill();
+  g.strokeStyle = 'rgba(70,50,30,.85)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, r * 1.18, 0, 6.3); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.95, 0, 6.3); g.stroke();
+  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4 - Math.PI / 2, L = i % 2 ? r * 0.62 : r * 0.98, wdt = i % 2 ? r * 0.1 : r * 0.17;
+    for (const side of [-1, 1]) { g.fillStyle = side < 0 ? (i === 0 ? '#c8402a' : '#5a4a36') : (i === 0 ? '#8a2418' : '#a8946e'); g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * L, Math.sin(a) * L); g.lineTo(Math.cos(a + side * Math.PI / 2) * wdt, Math.sin(a + side * Math.PI / 2) * wdt); g.closePath(); g.fill(); } }
+  g.fillStyle = '#d8a030'; g.beginPath(); g.arc(0, 0, r * 0.12, 0, 6.3); g.fill();
   g.restore();
-  inkText(g, '북', X, Y - r - 4, '11px Galmuri11', '#a8302a');
+  for (const [t, dx, dy, c] of [['北', 0, -r - 9, '#a8302a'], ['南', 0, r + 17, '#3a2a1a'], ['東', r + 12, 4, '#3a2a1a'], ['西', -r - 12, 4, '#3a2a1a']]) inkText(g, t, X + dx, Y + dy, '700 12px Galmuri11', c);
 }

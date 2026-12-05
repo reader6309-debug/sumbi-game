@@ -809,6 +809,7 @@ export function createCombat(ctx) {
   return {
     fx: (p, n, kind) => { for (let i = 0; i < n; i++) spark(p.clone(), { mat: kind === 'holy' ? holyMat : kind === 'gold' ? emberMats[2] : smokeMats[i % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.4, 2.2), rnd(-1.5, 1.5)), life: kind === 'smoke' ? 0.8 : 0.6, size: kind === 'smoke' ? 0.1 : 0.05, grow: kind === 'smoke' ? 2 : 0 }); },
     hurt: (n) => hurtPlayer(n), redraw: () => { lastHp = -1; drawHp(); }, spawn: (x, y, k) => makeEnemy(x, y, k),
+    despawn: (e) => { const i = enemies.indexOf(e); if (i >= 0) { scene.remove(e.g, e.lane, e.ring, e.disc); enemies.splice(i, 1); } }, // a field foe left far behind (the island streams them in and out)
     st, enemies, update, attack, useSkill, cycleSkill, learn, tryAct, canSwim, attachBitchang,
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, br12: true, skills: st.skills, skillSel: st.sel }),

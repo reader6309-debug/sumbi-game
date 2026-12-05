@@ -45,6 +45,8 @@ export const GEAR = {
     golden: { name: '황금 전복', price: 50, heal: 99, sta: 100, extra: 100, maxUp: 1, desc: '모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
     gukbap: { name: '주막 국밥', price: 0, heal: 6, sta: 50, desc: '주모가 말아 준 뜨끈한 국밥' },
     rawJeonbok: { name: '전복', price: 0, heal: 2, sta: 10, desc: '큰 잡귀가 흩어지며 남긴 날전복 · 체력 한 칸' },
+    pyogo: { name: '표고버섯', price: 0, heal: 2, sta: 30, desc: '한라산 숲 그늘 고목에서 딴 표고 · 구우면 고소하다' },
+    deodeok: { name: '더덕', price: 0, heal: 3, sta: 25, desc: '산비탈에서 캔 뿌리 · 씹을수록 기운이 난다' },
     obunjagi: { name: '오분자기', price: 0, heal: 1, sta: 5, desc: '전복을 닮은 작은 제주 조개 · 체력 반 칸' },
     bujeok: { name: '돌하르방 방패 부적', price: 25, shield: 4, desc: '돌하르방의 가호 · 이번 지역에서 공격 네 번을 막아 준다 (F로 쓴다)' },
   },

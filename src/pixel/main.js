@@ -2,6 +2,7 @@
 // 숨비마을 (하도리) that is lit in 3D: real-time sun and shadows from Jeju's real sun path,
 // night lights, a pixel sea, miniature-style depth of field.
 import * as THREE from 'three';
+import { createIslandLife } from './islandlife.js';
 import { installSkin, weatherPic, paintSign } from './uiskin.js';
 import { PROJ } from './data/coast.js';
 installSkin();
@@ -569,13 +570,19 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
   onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
 { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
 
+// 섬의 삶: 들판의 검은 숨(높이 따라), 꼭대기 보따리, 산비탈의 표고·더덕
+const BUNDLE_ICON = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const R = ['......cc........', '.....c..c.......', '....aaaaaa......', '..aaabaaabaa....', '.aabaaaaaabaa...', '.aaaaaaaaaaaa...', '.abaaaabaaaba...', '.aaaaaaaaaaaa...', '..aabaaaabaa....', '...aaaaaaaa.....', '....dddddd......', '...dddddddd.....']; const P = { a: '#8a2a3a', b: '#c84a5a', c: '#d8a030', d: '#4c515c' }; R.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y + 2, 1, 1); } })); return c.toDataURL(); })();
+const life = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandLife({ scene, map, world, player, combat, bag, toast, hud, stats, home: [vx(17), vy(22)], icon: BUNDLE_ICON,
+  late: () => MAIN_SKILLS.every((k) => combat.st.skills.includes(k)), grow: () => combat.bless(2, 0), fanfare: (o) => cine.fanfare(o), spark: (p, n, k) => combat.fx(p, n, k) }) : null;
+window.__life = life;
 // 흩어진 숨결
 {
   const sealed = new Set([...(map.zones?.boss?.door ?? []), ...(map.zones?.seal ?? [])].map(([x, y]) => `${x},${y}`));
   const exitTile = (x, y) => map.exits?.some((e) => e.tiles ? e.tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) <= 2) : Math.abs(y - e.y) <= 2 && x >= e.x0 - 2 && x <= e.x1 + 2);
   const Z = map.zones?.boss;
-  wisps = INTRO || TITLE || ENDING || ISLAND ? null : createWisps({
+  wisps = INTRO || TITLE || ENDING ? null : createWisps({
     scene, map, world, W, H, bag, mapName: MAPNAME, player, hud, toast, onCollect: () => stats.add('picks', 'wisp'), spark: (p, n, k) => combat.fx(p, n, k),
+    spots: life ? (n) => life.wispSpots(n) : null, areas: ISLAND || CAVE ? ['jeju', 'cave'] : null,
     passable: (x, y, fx, fy) => x >= 0 && y >= 0 && x < W && y < H && !map.walls.has(`${x},${y}`) && !world.solids.has(`${x},${y}`) && !sealed.has(`${x},${y}`) && !WATER(map.at(x, y)) && Math.abs(map.height(x, y) - map.height(fx, fy)) <= 0.55,
     forbidden: (x, y) => exitTile(x, y) || items.some((i) => i.x === x && i.y === y) || (Z && ((x - Z.x) / Z.rx) ** 2 + ((y - Z.y) / Z.ry) ** 2 < 1.2),
   });
@@ -763,6 +770,7 @@ function act() {
   }
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
+  if (life?.tryAct(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
   if (it) { it.taken = true; scene.remove(it.mesh); scene.remove(it.glint); bag[it.kind]++; stats.add('picks', it.kind); hud(); toast(`${josa(NAME[it.kind], '을를')} 손에 넣었다!`, it.kind === 'bomal' ? '보말 · 갯바위에 붙어 사는 작은 고둥' : it.kind === 'gujaenggi' ? '구쟁기 · 제주말로 소라' : '메역 · 제주말로 미역'); return; }
   if (!sumTaken && Math.hypot(fx + 0.5 - sum.position.x, fy + 0.5 - sum.position.z) < 1.2) {
@@ -1242,6 +1250,10 @@ function questList() {
     { id: 'wisps', title: '흩어진 숨결 모으기', area: MAPNAME, est: 30, where: '섬 곳곳의 구석진 곳', progress: `숨결 ${bag.sum ?? 0} / 40 · 이 지역에 ${wisps?.remaining() ?? 0}줌 남음`, how: ['푸르게 빛나는 숨결이 집 뒤·바위 틈·숲 구석에 숨어 있다', '가까이 가면 저절로 모인다', '모은 숨결은 할망의 힘이 되어 체력이나 숨을 키울 수 있다'],
       done: (wisps?.remaining() ?? 0) === 0 && wisps?.elsewhere().length === 0,
       target: () => { const w = wisps?.nearest(); if (w) return { x: w.x + 0.5, y: w.y + 0.5, label: '흩어진 숨결', todo: '가장 가까운 숨결로' }; const other = wisps?.elsewhere()[0]; return other ? towards(other, '다른 지역', '이 지역의 숨결은 다 모았다') : null; } },
+    ...(life ? [{ id: 'summits', title: '오름과 산 꼭대기의 보따리', area: MAPNAME, est: 60, where: '이름난 오름 꼭대기 · 한라산 백록담', progress: `푼 보따리 ${life.caches.filter((c) => c.open).length} / ${life.caches.length}`,
+      how: ['이름난 오름과 한라산 꼭대기마다 누군가 돌무더기 위에 보따리를 두고 갔다', '높고 험한 산일수록 좋은 것이 들어 있다 (엽전 · 표고버섯 · 더덕 · 떡)', '한라산 백록담의 보따리를 풀면 체력 한 칸이 영원히 늘어난다', '산을 오를수록 검은 숨이 짙고 큰 놈이 많다 · 비탈의 표고와 더덕으로 버티자'],
+      done: life.caches.every((c) => c.open),
+      target: () => { const c = life.nearestCache(); return c ? { x: c.x + 0.5, y: c.y + 0.5, label: `${c.name} 꼭대기`, todo: '꼭대기의 보따리를 풀자 (E)' } : null; } }] : []),
     { id: 'final', title: '우도 · 검은 숨의 근원', area: 'final', est: 25, where: '하도 앞바다를 헤엄쳐 북쪽 → 검은 숨의 섬 분화구',
       how: ['마을 북쪽 바다로 헤엄쳐 나간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·황금 전복·방패 부적을 챙기자'],
       done: !!saved.finalDone, locked: mainDone ? null : `네 신당의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)`,
@@ -1394,6 +1406,7 @@ function loop() {
   dexWatch(dt);
   updateQuest(t, dt);
   wisps?.update(dt, t);
+  life?.update(dt, t);
   // 숨결 4줌마다 할망의 힘: 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
   if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 4) > (bag.growthGiven ?? 0)) {
     bag.growthGiven = (bag.growthGiven ?? 0) + 1; openGrowth(); toast(`숨결 ${bag.growthGiven * 4}줌 · 할망의 힘`, '체력과 숨 중 하나를 키우자 (←→ 고르기 · E)');

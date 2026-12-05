@@ -243,7 +243,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     // 큰 글씨는 고을(제주목 · 정의현 · 대정현)과 한라산, 작은 글씨는 이름난 곳만 — 잔글씨로 덮지 않는다
     const T2 = (lat, lon) => [(lon - 126.135) * 2324.1834, (33.575 - lat) * 2773.75];
     const REG = [['제 주 목', 33.462, 126.56], ['정 의 현', 33.345, 126.83], ['대 정 현', 33.285, 126.30]];
-    const list = [{ text: '한 라 산', x: map.summit[0], y: map.summit[1] + 52, font: '700 18px Galmuri11', size: 18, color: '#3a2a1a', r: 2 }];
+    const list = [{ text: '한 라 산', x: map.summit[0], y: map.summit[1] + 82, font: '700 18px Galmuri11', size: 18, color: '#3a2a1a', r: 2 }];
     for (const [t, la, lo] of REG) { const [x, y] = T2(la, lo); list.push({ text: t, x, y, font: '700 22px Galmuri11', size: 22, color: 'rgba(92,64,34,.62)', r: 0, region: true }); }
     const PRI = { town: 0, sight: 1, falls: 2, valley: 2, maze: 3, forest: 4, village: 5, oreum: 6 };
     const FONT = { town: '700 12px Galmuri11', village: '11px Galmuri9', sight: '12px Galmuri11', oreum: '10px Galmuri9', forest: '11px Galmuri9' };
@@ -282,7 +282,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
     }
     const seenIcon = new Set();
     for (const q of islandIcons()) { const key = `${q.t}${Math.round(q.x / 6)},${Math.round(q.y / 6)}`; if (seenIcon.has(key)) continue; seenIcon.add(key); const [ch, c] = ISLE_ICON[q.t]; badge(g2, q.x * k, q.y * k, ch, c, 8); }
-    compass(g2, w - 34, 40, 20);
+    compass(g2, 62, 70, 24);
     const gl = goal();
     if (gl) { const X = gl.x * k, Y = gl.y * k, b = Math.sin(performance.now() / 250) * 2; star(g2, X, Y - b, 10); inkText(g2, gl.label, X, Y - 18 - b, '12px Galmuri11', '#8a2a1a'); }
     drawPlayer(g2, (player.fx + 0.5) * k, (player.fy + 0.5) * k, 8);

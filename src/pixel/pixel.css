@@ -526,3 +526,5 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 #bigmap .sheet.isle .legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 8px; margin-top: 4px; }
 #bigmap .legend i.star { background: none !important; color: #ffb02e; font-size: 15px; text-shadow: 0 0 0 #8a3a10, 1px 1px 0 #8a3a10; }
 #bigmap .legend i.trail { width: 18px !important; height: 4px !important; border-radius: 2px !important; background: #2abebe !important; box-shadow: 0 0 4px #7ff; }
+#bigmap .sheet.isle .hd b { padding: 2px 14px 3px; background: #3a2618; color: #f4e8c8; box-shadow: 0 0 0 2px #c8962a, 2px 3px 0 rgba(0,0,0,.25); letter-spacing: .14em; }
+#bigmap .sheet.isle .hd b::before { content: '◆ '; color: #d8a030; } #bigmap .sheet.isle .hd b::after { content: ' ◆'; color: #d8a030; }

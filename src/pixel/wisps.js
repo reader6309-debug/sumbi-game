@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 
-export const WISP_COUNT = { village: 8, oreum: 10, cave: 5, cliff: 3, yeongsil: 2, wind: 2 }; // + 할망 1 · 신당 4 · 오름 정상 1 · 보스 4 = 40
+export const WISP_COUNT = { village: 8, oreum: 10, cave: 5, cliff: 3, yeongsil: 2, wind: 2, jeju: 19 }; // the island: 19 by the named places + 굴 5 + 할망 1 + 신당 10 + 보스 4 + 오름 정상 1 = 40 // + 할망 1 · 신당 4 · 오름 정상 1 · 보스 4 = 40
 export const WISP_TOTAL = Object.values(WISP_COUNT).reduce((a, b) => a + b, 0); // 33
 
 const START = { village: [20, 20], oreum: [26, 3], cave: [7, 5] };
@@ -16,6 +16,7 @@ export function createWisps(ctx) {
   const n = WISP_COUNT[mapName] ?? 0;
 
   // ---- choose spots once: BFS from a fixed start, prefer tucked-away tiles (many solid neighbours), spread apart
+  if (n && !bag.wispPos[mapName] && ctx.spots) bag.wispPos[mapName] = ctx.spots(n); // the island picks its own (one by each named place)
   if (n && !bag.wispPos[mapName]) {
     const [sx, sy] = START[mapName] ?? map.spawnAt ?? [W >> 1, H >> 1];
     const seen = new Uint8Array(W * H), q = [[sx, sy]]; seen[sy * W + sx] = 1;
@@ -86,6 +87,6 @@ export function createWisps(ctx) {
   function remaining(name = mapName) { return (bag.wispPos[name] ?? []).filter(([x, y]) => !bag.wisps.includes(`${name}:${x},${y}`)).length; }
   function nearest() { let b = null, bd = 1e9; for (const w of list) { const d = Math.hypot(w.x - player.tx, w.y - player.ty); if (d < bd) { bd = d; b = w; } } return b; }
   // which other area still hides some? unknown areas (never visited) count as 'some left'
-  function elsewhere() { return Object.keys(WISP_COUNT).filter((m) => m !== mapName && (!bag.wispPos[m] || remaining(m) > 0)); }
+  function elsewhere() { return (ctx.areas ?? Object.keys(WISP_COUNT)).filter((m) => m !== mapName && (!bag.wispPos[m] || remaining(m) > 0)); }
   return { update, nearest, remaining, elsewhere, list };
 }
