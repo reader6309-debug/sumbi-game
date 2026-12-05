@@ -132,6 +132,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
       if (!map.inb(x, y)) continue;
       const i = y * W + x, t = map.typ[i], r = hash(x, y, 41), r2 = hash(x, y, 42), wx = x + 0.3 + r2 * 0.4, wz = y + 0.3 + hash(x, y, 43) * 0.4;
       if (map.distMask?.[i]) continue; // hand-made places draw their own walls, trees and houses
+      if (map.keep?.[i]) continue; // a 당's swept ground: its own 돌담 and 신목, nothing else
       if (map.wallBits[i]) { VM.addWallTile(wallV, x, y, { base: Math.round(map.rawH(x, y) * 8) - 2, courses: 3 }); walls++; continue; }
       if (map.solidBits[i] || map.road[i]) { if (map.road[i] && t !== T.SAND && r < 0.03) put(G.tuft[r2 * 4 | 0], wx, wz, 0.8); continue; }
       if (t === T.FOREST) {
