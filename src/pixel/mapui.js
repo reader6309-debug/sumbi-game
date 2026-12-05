@@ -22,7 +22,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   if (map.open) { // the whole island in one pass: ink washes by ground, darker with height, coast inked
     const img = g.getImageData(0, 0, W, H), d = img.data;
     const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    const C = {}; for (const [k, v] of Object.entries(INK)) C[k] = hex(v); C[T.FOREST] = hex('#9aaa7c'); C[T.MEADOW] = hex('#d8cc98'); C[T.ALPINE] = hex('#b8b8a0');
+    const C = {}; for (const [k, v] of Object.entries(INK)) C[k] = hex(v); C[T.FOREST] = hex('#9aaa7c'); C[T.MEADOW] = hex('#d8cc98'); C[T.ALPINE] = hex('#b8b8a0'); C[T.ICE] = hex('#cfe0ea');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x, t = map.typ[i], c = C[t] ?? C[T.GRASS], o = i * 4, e = map.elev[i];
       const coast = !WATER(t) && (WATER(map.at(x + 1, y)) || WATER(map.at(x - 1, y)) || WATER(map.at(x, y + 1)) || WATER(map.at(x, y - 1)));

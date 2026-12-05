@@ -18,11 +18,12 @@ const PAL = {
   [T.SEA]: { base: C(0x8a9a8a), alt: C(0x7e8e80), dark: C(0x5e6e66), light: C(0x9aaa98), rim: C(0x4e5e58) },
   [T.CAVE]: { base: C(0x5a5056), alt: C(0x52484e), dark: C(0x3a3238), light: C(0x766a70), rim: C(0x221c22) },
   [T.LIME]: { base: C(0xa49c8c), alt: C(0x9a9282), dark: C(0x7a7266), light: C(0xc4bcaa), rim: C(0x5a544a) },
+  [T.ICE]: { base: C(0xcfe2ec), alt: C(0xbcd4e2), dark: C(0x9ab8cc), light: C(0xe8f4fa), rim: C(0x7c9cb2) },
   [T.CWALL]: { base: C(0x0c0a0e), alt: C(0x0c0a0e), dark: C(0x08070a), light: C(0x141118), rim: C(0x050406) },
   [T.DEEP]: { base: C(0x40586a), alt: C(0x3a5062), dark: C(0x2e4252), light: C(0x4a6476), rim: C(0x24343f) },
 };
 // which material sits "on top" at a boundary
-const RANK = { [T.CWALL]: 9, [T.CAVE]: 4, [T.LIME]: 4, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.YARD]: 6, [T.PATH]: 6, [T.GRASS]: 7 };
+const RANK = { [T.ICE]: 3, [T.CWALL]: 9, [T.CAVE]: 4, [T.LIME]: 4, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.YARD]: 6, [T.PATH]: 6, [T.GRASS]: 7 };
 
 function smoothNoise(x, y, s) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;

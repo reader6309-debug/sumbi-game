@@ -177,8 +177,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
       const inside = x >= 0 && y >= 0 && x < d.LW && y < d.LH;
       if (inside) {
         const t = L.at(x, y); typ[i] = t; distMask[i] = d.k + 1;
-        if (WATER(t) && d.base > 0.8) { typ[i] = T.LIME; land[i] = 1; elev[i] = d.base + Math.max(0, lh(x, y)) - 0.12; } // a stream up in the hills (영실's 얼음 내) is frozen over: flat ice you walk straight across, never a pit to fall into
-        else if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
+        if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
         else { land[i] = 1; elev[i] = d.base + lh(x, y); }
         if (L.walls.has(`${x},${y}`)) walls0.push(i);
       } else if (land[i]) {

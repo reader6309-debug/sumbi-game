@@ -117,6 +117,8 @@ const districts = [];
 if (ISLAND) for (const d of DISTRICT_DEFS) { // build each small place with its own builder (at its own small size) and keep what it puts in the scene
   setDims(56, 44);
   const local = d.build(); local.W = 56; local.H = 44;
+  // up in the hills (영실) the stream is frozen solid: ice you walk across at ground level — drawn and walked as ground, never a hole
+  if (d.name === 'yeongsil') for (let y = 0; y < 44; y++) for (let x = 0; x < 56; x++) if (WATER(local.at(x, y))) local.set(x, y, T.ICE);
   for (const site of shrineSites(d.name)) if (site.clear) { const [x0, y0, x1, y1] = site.clear; local.objects = local.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1)); }
   const before = new Set(scene.children);
   const lw = buildWorld(scene, local, sky);
@@ -625,7 +627,7 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('pointerdown', () => unlock());
 const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle: () => { saveGame(gatherState(), true); setActiveSlot(-1); location.href = location.pathname; }, canSave: () => SLOT >= 0 && !TEST && !INTRO, inTutorial: () => !!INTRO,
-  onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
+  onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onHome: () => goHome(), canHome: () => !INTRO && !TITLE && !ENDING, onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
 { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
 
 // 섬의 삶: 들판의 검은 숨(높이 따라), 꼭대기 보따리, 산비탈의 표고·더덕
@@ -1097,6 +1099,37 @@ function buildExitMarks() { // 길목 표시: 길가의 나무 이정표, 굴 �
   }
 }
 buildExitMarks();
+// 집으로 돌아가기 (설정 창): 어디에 있든 하도리 할망 집 마당으로. 섬 안에서는 그 자리에서 옮겨 주고, 굴 속에서는 섬으로 나온다.
+function goHome() {
+  if (leaving) return;
+  const fighting = boss && (boss.st.started || !['sleep', 'free'].includes(boss.st.phase)) && boss.st.phase !== 'free';
+  if (fighting) { toast('싸움 중에는 집으로 돌아갈 수 없다', '큰 것과의 싸움을 먼저 끝내자'); return; }
+  if (cut?.active() || cine.busy() || dq || choiceCb) { toast('지금은 돌아갈 수 없다', '이야기가 끝나면 다시 해 보자'); return; }
+  stats.inc('travels');
+  if (ISLAND) {
+    const [hx, hy] = [vx(17), vy(22)];
+    if (Math.hypot(player.fx - hx, player.fy - hy) < 3) { toast('이미 할망 집 앞이다', ''); return; }
+    leaving = true;
+    cine.irisClose(() => {
+      if (sea?.active()) sea.exit(true);
+      if (economy.fishing()) economy.stopFish();
+      player.fx = player.tx = hx; player.fy = player.ty = hy; player.dir = 'down'; player.moving = 0; player.run = false;
+      vel.x = vel.y = 0; vault = null; walkAuto = null; bumpT = 0; extPush.x = extPush.y = 0;
+      player.place(); if (riding) riding.tx = hx, riding.ty = hy; // the horse comes home with you
+      camTarget.copy(camGoal());
+      leaving = false; exitArmed = false; exitStill = 0;
+      cine.irisOpen(1.2);
+      toast('하도리 할망 집으로 돌아왔다', '');
+    }, 0.9);
+    return;
+  }
+  // 굴이나 다른 곳: 섬의 집으로 (장면을 바꿔 다시 연다)
+  leaving = true;
+  const home = saved.islandHome ? { map: 'jeju', spawn: saved.islandHome } : { map: 'village', spawn: [17, 22] };
+  const state = gatherState({ ...home, dir: 'down', enter: false });
+  sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame(state, true);
+  cine.irisClose(() => { location.href = location.pathname; }, 1.0);
+}
 function goTo(ex) {
   leaving = true; stats.inc('travels');
   // leaving the lake after the snake is freed: the ending, once

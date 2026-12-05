@@ -4,7 +4,7 @@ import { T, WATER } from './map.js';
 
 const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const rgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const LAND = { [T.SAND]: rgb('#ead9a6'), [T.ROCK]: rgb('#b4a68c'), [T.GRASS]: rgb('#d9d09c'), [T.MEADOW]: rgb('#ddcf97'), [T.FOREST]: rgb('#a9b98a'), [T.ALPINE]: rgb('#e6e2d4'),
+const LAND = { [T.SAND]: rgb('#ead9a6'), [T.ROCK]: rgb('#b4a68c'), [T.GRASS]: rgb('#d9d09c'), [T.MEADOW]: rgb('#ddcf97'), [T.FOREST]: rgb('#a9b98a'), [T.ALPINE]: rgb('#e6e2d4'), [T.ICE]: rgb('#d4e4ee'),
   [T.PATH]: rgb('#c8ab7c'), [T.YARD]: rgb('#dccca4'), [T.SOIL]: rgb('#a8946e'), [T.FIELD]: rgb('#c9b98a') };
 
 // icons and their colours (the same badges as the village map)

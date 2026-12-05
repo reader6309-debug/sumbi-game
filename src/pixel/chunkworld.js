@@ -14,9 +14,9 @@ const PAL = {
   [T.DEEP]: [0x40586a, 0x3a5062], [T.SEA]: [0x8a9a8a, 0x7e8e80], [T.SHALLOW]: [0xd9cfa2, 0xcfc596], [T.SAND]: [0xf4e8c4, 0xece0b6],
   [T.ROCK]: [0x545a66, 0x4a505c], [T.GRASS]: [0x8cbd68, 0x80b25e], [T.PATH]: [0xdcc28e, 0xd2b884], [T.YARD]: [0xd8bf8a, 0xceb47e],
   [T.SOIL]: [0x6e4e36, 0x664830], [T.FIELD]: [0x9a8a4e, 0x8e7e44], [T.FOREST]: [0x4e6a3a, 0x445e32], [T.MEADOW]: [0xb4a860, 0xaa9e56],
-  [T.ALPINE]: [0x86906a, 0x7a8460], [T.LIME]: [0xcfe2ec, 0xbcd2e0], // (LIME on the island = frozen stream ice)
+  [T.ALPINE]: [0x86906a, 0x7a8460], [T.ICE]: [0xcfe2ec, 0xbcd2e0], // frozen stream
 };
-const RANK = { [T.LIME]: 3, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.MEADOW]: 6, [T.YARD]: 6, [T.PATH]: 7, [T.GRASS]: 7, [T.FOREST]: 8, [T.ALPINE]: 8 };
+const RANK = { [T.ICE]: 3, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3, [T.ROCK]: 4, [T.SOIL]: 5, [T.FIELD]: 5, [T.MEADOW]: 6, [T.YARD]: 6, [T.PATH]: 7, [T.GRASS]: 7, [T.FOREST]: 8, [T.ALPINE]: 8 };
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 
 export function createIslandWorld(scene, map, sky, { snow } = {}) {

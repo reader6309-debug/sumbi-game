@@ -12,7 +12,7 @@ export const ACTIONS = [
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Space: '스페이스', Enter: 'Enter', Tab: 'Tab', Backspace: '←Back' };
 const label = (code) => NAMES[code] ?? (code || '').replace(/^Key/, '').replace(/^Digit/, '');
 
-export function createSettings({ onChange, onSave, onTitle, canSave = () => false, inTutorial = () => false, onQuit, onSkipTutorial }) {
+export function createSettings({ onChange, onSave, onTitle, canSave = () => false, inTutorial = () => false, onQuit, onSkipTutorial, onHome, canHome = () => false }) {
   let bind = {};
   try { bind = JSON.parse(localStorage.getItem('sumbi_keys') || '{}'); } catch (e) { bind = {}; }
   for (const k of Object.keys(bind)) if (MOVE[k] || /^Arrow|^Escape$|^Enter$/.test(bind[k] ?? '')) delete bind[k]; // old saves could have moved the arrows away
@@ -20,7 +20,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
   const key = (a) => bind[a.id] ?? a.def;
   const el = document.createElement('div'); el.id = 'settings'; el.className = 'hide'; document.body.appendChild(el);
   let row = 0, waiting = false;
-  const rows = () => [...(canSave() ? [{ save: true }, { title: true }] : inTutorial() ? [{ skipTut: true }, { quit: true }] : []), ...ACTIONS.map((a) => ({ a })), { vol: true }, { reset: true }];
+  const rows = () => [...(canSave() ? [{ save: true }, { title: true }] : inTutorial() ? [{ skipTut: true }, { quit: true }] : []), ...ACTIONS.map((a) => ({ a })), { vol: true }, ...(canHome() ? [{ home: true }] : [])];
   function draw() {
     el.innerHTML = `<b>설정</b><div class="list">` + rows().map((r, i) => {
       const on = i === row ? 'on' : '';
@@ -29,16 +29,34 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
       if (r.title) return `<div class="${on} big"><span>저장하고 시작 화면으로</span><em></em></div>`;
       if (r.skipTut) return `<div class="${on} big"><span>튜토리얼 건너뛰기</span><em></em></div>`;
       if (r.quit) return `<div class="${on} big"><span>시작 화면으로 나가기</span><em></em></div>`;
-      if (r.reset) return `<div class="${on}"><span>처음 키로 되돌리기</span><em></em></div>`;
+      if (r.home) return `<div class="${on} big"><span>집으로 돌아가기</span><em>하도리 할망 집</em></div>`;
       return `<div class="${on}"><span>${r.a.name}</span><em>${waiting && i === row ? '키를 누르세요…' : label(key(r.a))}</em></div>`;
-    }).join('') + `</div><small>↑↓ 고르기 · E 바꾸기 (방향키는 언제나 이동) · ←→ 소리 · Esc 닫기</small>`;
+    }).join('') + `</div><small>↑↓ 고르기 (꾹 누르면 쭉) · E 정하기 · ←→ 소리 · Esc 닫기</small>`;
+    el.querySelector('.list > .on')?.scrollIntoView({ block: 'nearest' });
   }
   const open = () => { row = 0; waiting = false; el.classList.remove('hide'); draw(); };
-  const close = () => { el.classList.add('hide'); waiting = false; };
+  const close = () => { el.classList.add('hide'); waiting = false; stopHold(); };
   const isOpen = () => !el.classList.contains('hide');
   function save() { try { localStorage.setItem('sumbi_keys', JSON.stringify(bind)); localStorage.setItem('sumbi_vol', String(getVolume())); } catch (e) { /* ignore */ } onChange?.(); }
+  // 방향키를 꾹 누르고 있으면 쭉: 처음 한 칸, 잠깐 쉬었다가 같은 빠르기로 계속 (컴퓨터마다 다른 키 반복 대신)
+  let holdCode = null, holdTimer = 0;
+  function stopHold() { clearTimeout(holdTimer); holdTimer = 0; holdCode = null; }
+  function startHold(code) {
+    stopHold(); holdCode = code;
+    const t0 = performance.now(), gap = code === 'ArrowLeft' || code === 'ArrowRight' ? 110 : 75;
+    let done = 0; // steps counted by time, so a slow frame never makes it stutter or fall behind
+    const tick = () => {
+      if (!isOpen() || waiting || holdCode !== code) { stopHold(); return; }
+      const due = Math.max(0, Math.floor((performance.now() - t0 - 260) / gap) + 1);
+      while (done < due && holdCode === code) { done++; handle(code, true); }
+      if (holdCode === code) holdTimer = setTimeout(tick, 30);
+    };
+    holdTimer = setTimeout(tick, 260);
+  }
+  addEventListener('keyup', (e) => { if (e.code === holdCode) stopHold(); });
+  addEventListener('blur', stopHold);
   // raw key while the panel is open
-  function handle(code) {
+  function handle(code, held = false) {
     if (waiting) {
       if (/^Arrow|^Enter$/.test(code)) { sfx('blip'); draw(); return; } // the arrows always move; Enter stays for menus
       if (code !== 'Escape') {
@@ -49,11 +67,13 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
       waiting = false; draw(); return;
     }
     if (code === 'Escape' || code === 'KeyP') { close(); return; }
-    if (code === 'ArrowDown') row = Math.min(rows().length - 1, row + 1);
-    if (code === 'ArrowUp') row = Math.max(0, row - 1);
+    const n = rows().length;
+    if (code === 'ArrowDown') { if (row >= n - 1) { if (held) { stopHold(); return; } row = 0; } else row++; } // a fresh press at either end goes round; holding stops at the end
+    if (code === 'ArrowUp') { if (row <= 0) { if (held) { stopHold(); return; } row = n - 1; } else row--; }
+    if (!held && code.startsWith('Arrow')) startHold(code);
     const r = rows()[row];
     if (r.vol && (code === 'ArrowLeft' || code === 'ArrowRight')) { setVolume(Math.max(0, Math.min(1, getVolume() + (code === 'ArrowRight' ? 0.1 : -0.1)))); sfx('pick'); save(); }
-    if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.save) { close(); onSave?.(); return; } if (r.title) { onTitle?.(); return; } if (r.skipTut) { close(); onSkipTutorial?.(); return; } if (r.quit) { onQuit?.(); return; } if (r.reset) { bind = {}; save(); } else if (r.a) waiting = true; }
+    if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.save) { close(); onSave?.(); return; } if (r.title) { onTitle?.(); return; } if (r.skipTut) { close(); onSkipTutorial?.(); return; } if (r.quit) { onQuit?.(); return; } if (r.home) { close(); onHome?.(); return; } if (r.a) waiting = true; }
     draw();
   }
   // translate a pressed key into the game's default key for that action

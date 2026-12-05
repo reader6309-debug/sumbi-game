@@ -5,7 +5,7 @@
 // W, H are live: the open island (jeju.js) resizes them before anything else reads them
 export let W = 56, H = 44;
 export function setDims(w, h) { W = w; H = h; }
-export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9, CAVE: 10, CWALL: 11, LIME: 12, FOREST: 13, MEADOW: 14, ALPINE: 15 };
+export const T = { DEEP: 0, SEA: 1, SHALLOW: 2, SAND: 3, ROCK: 4, GRASS: 5, PATH: 6, YARD: 7, SOIL: 8, FIELD: 9, CAVE: 10, CWALL: 11, LIME: 12, FOREST: 13, MEADOW: 14, ALPINE: 15, ICE: 16 }; // ICE: a frozen stream — solid ground
 export const WATER = (t) => t <= T.SHALLOW;
 
 export function shoreRow(x) { return Math.round(8 + Math.sin(x * 0.23) * 0.8 + Math.sin(x * 0.07 + 1) * 1.0); }
