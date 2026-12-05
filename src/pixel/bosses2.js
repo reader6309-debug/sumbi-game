@@ -68,9 +68,21 @@ function frame(ctx, { name, sub, hp, zone, onReset }) {
   const inZone = (x, y, m = 0) => ((x - zone.x) / (zone.rx + m)) ** 2 + ((y - zone.y) / (zone.ry + m)) ** 2 < 1;
   function start() { st.started = true; bar.show(true); bar.set(st.hp / st.hpMax); ctx.onStart?.(); ctx.title(name, sub); ctx.shake(0.4); sfx('roar'); }
   function reset() { st.hp = st.hpMax; st.started = false; st.away = 0; bar.show(false); tg.clear(); sh.clear(); ctx.onReset?.(); onReset?.(); }
-  function watchLeave(dt, P) { // walking out of the arena calms the boss down (and it heals)
-    if (!st.started) return false;
-    if (!inZone(P.x, P.y, 2.5)) { st.away += dt; if (st.away > 3) { reset(); ctx.toast(`${name}이(가) 다시 잠잠해졌다.`, '도망쳐 나오면 힘을 되찾는다'); return true; } } else st.away = 0;
+  // once the fight starts there is no walking away: a wall of black breath rings the arena until one of you falls
+  const wallMat = new THREE.MeshBasicMaterial({ color: 0x6a2aa8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.6, 64, 1, true).translate(0, 1.3, 0), wallMat);
+  wall.scale.set(zone.rx + 0.3, 1, zone.ry + 0.3); wall.position.set(zone.x, 0, zone.y); wall.visible = false; ctx.scene.add(wall);
+  let warned = false, wt = 0;
+  function watchLeave(dt, P) {
+    wt += dt;
+    const on = st.started && st.phase !== 'free' && st.phase !== 'dying';
+    wall.visible = on || wallMat.opacity > 0.01; wallMat.opacity += ((on ? 0.22 + 0.06 * Math.sin(wt * 3) : 0) - wallMat.opacity) * Math.min(1, dt * 3);
+    if (!on) return false;
+    const dx = (P.x - zone.x) / (zone.rx - 0.2), dy = (P.y - zone.y) / (zone.ry - 0.2), r = Math.hypot(dx, dy);
+    if (r > 1) { // step back inside
+      const pl = ctx.player; pl.fx = zone.x + (dx / r) * (zone.rx - 0.2) - 0.5; pl.fy = zone.y + (dy / r) * (zone.ry - 0.2) - 0.5; pl.place?.();
+      if (!warned) { warned = true; ctx.toast('검은 숨의 벽이 길을 막는다!', '싸움이 끝나기 전에는 나갈 수 없다'); setTimeout(() => { warned = false; }, 4000); }
+    }
     return false;
   }
   return { st, bar, tg, sh, inZone, start, reset, watchLeave };
@@ -179,7 +191,7 @@ function giantVox() {
 function armVox() { const v = new Vox(); v.box(-2, -14, -2, 2, 0, 2, (x, y, z) => (h3(x, y, z) < 0.3 ? 0x3e424a : 0x5e626c)); v.box(-3, -19, -3, 3, -14, 3, 0x4a4e58); v.box(-3, -19, 3, 3, -17, 3, 0x9a4ad8); return v; }
 export function createGiant(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const F = frame(ctx, { name: '오백장군 바위 거인', sub: '검은 숨에 깨어난 장군 바위', hp: 30, zone: Z });
+  const F = frame(ctx, { name: '오백장군 바위 거인', sub: '검은 숨에 깨어난 장군 바위', hp: 72, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(giantVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);
@@ -203,10 +215,14 @@ export function createGiant(ctx) {
     const d = Math.hypot(P.x - pos.x, P.y - pos.y);
     if (st.phase === 'sleep') { if (F.inZone(P.x, P.y, -1.5)) { st.phase = 'walk'; st.mt = 0; F.start(); } }
     else if (st.phase === 'walk') {
-      const v = new THREE.Vector2(P.x - pos.x, P.y - pos.y).normalize().multiplyScalar((1.3 + rage) * dt); if (d > 1.8) pos.add(v);
+      // once awake it hunts you across all of 영실: far away it breaks into a thundering run
+      const far = d > 7 ? Math.min(2.4, (d - 7) * 0.4 + 1.2) : 0;
+      const v = new THREE.Vector2(P.x - pos.x, P.y - pos.y).normalize().multiplyScalar((1.3 + rage + far) * dt); if (d > 1.8) pos.add(v);
+      pos.x = Math.max(1.5, Math.min(ctx.W - 2.5, pos.x)); pos.y = Math.max(1.5, Math.min(ctx.H - 2.5, pos.y));
+      if (far && Math.random() < dt * 2.2) { ctx.shake(0.12); sfx('wall'); }
       face = Math.atan2(P.x - pos.x, P.y - pos.y);
       if (st.mt > 1.2 && d < 3.2) { st.phase = 'raise'; st.mt = 0; slamAt = new THREE.Vector2(pos.x + Math.sin(face) * 1.6, pos.y + Math.cos(face) * 1.6); tg.ring(slamAt.x, slamAt.y, 2.4, 1.05 - rage * 0.25); }
-      else if (st.mt > 2.6) { st.phase = 'throw'; st.mt = 0; }
+      else if (st.mt > (d > 6 ? 1.6 : 2.6)) { st.phase = 'throw'; st.mt = 0; }
     } else if (st.phase === 'raise') {
       arms.forEach((a) => { a.rotation.x = -Math.min(2.6, st.mt * 3); });
       if (st.mt > 1.05 - rage * 0.25) { st.phase = 'slam'; st.mt = 0; }
@@ -222,7 +238,7 @@ export function createGiant(ctx) {
     } else if (st.phase === 'dying') {
       g.rotation.x = Math.min(1.4, st.mt * 0.9); if (st.mt > 2) { st.phase = 'free'; bar.show(false); ctx.onDefeat(); }
     }
-    if (F.watchLeave(dt, P)) { st.phase = 'sleep'; pos.set(Z.x, Z.y + 1); arms.forEach((a) => { a.rotation.x = 0; }); }
+    // no calming down by walking away: the giant follows you anywhere in 영실 until one of you falls
     if (st.phase === 'walk') { const s = Math.sin(t * 6) * 0.3; arms[0].rotation.x = s; arms[1].rotation.x = -s; }
     g.position.set(pos.x, 0, pos.y); g.rotation.y = face;
     body.material = st.flash > 0 ? FLASH_WARM : voxMat;

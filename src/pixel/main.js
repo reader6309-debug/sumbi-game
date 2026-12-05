@@ -38,6 +38,9 @@ import { createQuestLog } from './quests.js';
 import { createStats } from './stats.js';
 import { createSkillInfo } from './skillinfo.js';
 import { voxMat } from './voxel.js';
+import { createCutscene } from './cutscene.js';
+import { createStory } from './story.js';
+import { buildSkirt } from './skirt.js';
 
 const params = new URLSearchParams(location.search);
 const STILL = params.has('still');
@@ -94,6 +97,7 @@ if (!map.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.a
 const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
 // weather by region (Jeju in winter)
 const weather = createWeather(scene, INTRO ? 'sea' : CAVE ? 'cave' : VILLAGE ? 'village' : NEWAREA ? MAPNAME : 'oreum');
+const skirt = buildSkirt(scene, map); if (skirt) applySnow(skirt.material, 'ground');
 applySnow(voxMat); applySnow(world.ground.material, 'ground'); if (world.hill) applySnow(world.hill.material, 'ground');
 let lantern = null;
 if (CAVE) { // underground: no sun; the player carries a small warm lantern
@@ -258,6 +262,7 @@ function enemySpots() {
   }
   return out;
 }
+let cut = null; // 컷신 (created once the post-processing exists)
 const shakeV = { a: 0 };
 // 통계 (K)
 const stats = createStats({ bag, dexPct: () => dex.pct(), worldName: () => `${WORLDNAME} · ${HERO.name}` });
@@ -265,24 +270,27 @@ if (!INTRO && !TITLE) stats.add('areas', MAPNAME);
 function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] ?? 0) + v; return o; }
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
+  tough: VILLAGE || INTRO ? null : CAVE ? { hp: 1.7, dmg: 1.5 } : NEWAREA ? { hp: 2, dmg: 2 } : { hp: 1.3, dmg: 1 }, // 던전일수록 질기고 아프다
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => stats.inc('swings'), onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => stats.inc('hurt', n), onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => { if (!boss) return false; const g = mergeFx(closet.fx(), economy.fx()); const m = d * (1 + (g.atk ?? 0)); return boss.hit(x, z, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0), src); }, // a better weapon cracks armor faster
   useShield: () => economy.useShield(),
-  busy: () => !!dq || !!choiceCb || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen() || economy.isOpen() || economy.fishing(),
+  busy: () => !!cut?.active() || !!dq || !!choiceCb || closet.isOpen() || sleeping || growthSel >= 0 || settings.isOpen() || economy.isOpen() || economy.fishing(),
   inWater: () => WATER(map.at(player.tx, player.ty)) && !player.moving,
   shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   onDeath: (revive) => {
     if (INTRO) { intro.end(); return; }
     stats.inc('deaths');
+    // every fall ends at home: you wake in 할망 집 at full strength, and whatever you were fighting is whole again
     cine.irisClose(() => {
-      const [sx, sy] = VILLAGE ? [25, 22] : CAVE ? [46, 29] : NEWAREA ? map.spawnAt : [26, 2]; // cave: wake by the ember in the column room · new areas: back at the way in
-      player.tx = player.fx = sx; player.ty = player.fy = sy; player.dir = 'down'; player.moving = 0; player.place();
-      revive(); updateCamera(1); if (boss && boss.st.phase !== 'free' && boss.st.phase !== 'sleep') boss.retreat();
-      setTimeout(() => { cine.irisOpen(1.4); toast('눈앞이 캄캄해졌다…', CAVE ? '불씨 곁에서 정신을 차렸다 · 큰 뱀의 부서진 갑옷은 그대로다' : '정신을 차려 보니 누군가 길목까지 옮겨 놓았다.'); }, 700);
+      revive(); leaving = true;
+      const state = gatherState({ map: 'village', spawn: [17, 22], dir: 'down', woke: true, hours: Math.max(hours, 7) });
+      state.hp = state.hpMax ?? combat.st.hpMax;
+      sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame(state, true);
+      location.href = location.pathname;
     }, 1.3);
   },
 });
@@ -384,7 +392,7 @@ const BOSSDEF = {
 const BD = BOSSDEF[MAPNAME];
 if (BD && map.zones.boss && !INTRO && !TITLE && !ENDING) {
   const Z = map.zones.boss;
-  boss = BD.make({
+  boss = BD.make({ W, H,
     scene, map, player, saved, zone: Z, done: !!saved[BD.flag],
     spark: (p, n, k) => combat.fx(p, n, k), hurt: (n) => combat.hurt(n), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 3.6),
@@ -634,11 +642,56 @@ function saveGame(state, quiet) {
   if (!quiet) toast(ok ? '게임을 저장했다.' : '저장하지 못했다.', ok ? `${WORLDNAME} · ${HERO.name}` : '브라우저 저장 공간을 확인해 주세요');
   return ok;
 }
+// ---------------- 길목: every road out of an area is marked — posts, a sign with where it goes, light, and arrows on the ground
+let walkAuto = null;
+function exitTiles(e) { return e.tiles ?? Array.from({ length: e.x1 - e.x0 + 1 }, (_, i) => [e.x0 + i, e.y]); }
+function exitDir(e) { const [x, y] = exitTiles(e)[0]; return x <= 0 ? [-1, 0] : x >= W - 1 ? [1, 0] : y <= 0 ? [0, -1] : [0, 1]; }
+function exitCenter(e) { const T2 = exitTiles(e); return [T2.reduce((a, [x]) => a + x, 0) / T2.length, T2.reduce((a, [, y]) => a + y, 0) / T2.length]; }
+function nearExit(x, y) { return !!map.exits?.some((e) => { const [cx, cy] = exitCenter(e); return Math.hypot(cx - x, cy - y) < 8; }); }
+function buildExitMarks() {
+  if (!map.exits || TITLE || INTRO) return;
+  const gh = (x, z) => (map.surface ? map.surface(x, z) : 0);
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 0.9 }), capMat = new THREE.MeshStandardMaterial({ color: 0x3a2a20, roughness: 0.9 });
+  const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 1 });
+  for (const e of map.exits) {
+    const [cx, cy] = exitCenter(e), [dx, dy] = exitDir(e), px = -dy, py = dx, half = exitTiles(e).length / 2 + 0.55;
+    const locked = e.need === 'final';
+    const g = new THREE.Group(); scene.add(g);
+    const bx = cx + 0.5 - dx * 0.6, bz = cy + 0.5 - dy * 0.6; // the gate stands just inside the edge
+    for (const s of [-1, 1]) { // 정주석처럼 두 기둥과 금줄
+      const x = bx + px * half * s, z = bz + py * half * s, h = gh(x, z);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.5, 0.16), postMat); post.position.set(x, h + 0.75, z); post.castShadow = true; g.add(post);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.1, 0.24), capMat); cap.position.set(x, h + 1.52, z); g.add(cap);
+    }
+    const rope = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(px) * half * 2 + 0.04, 0.04, Math.abs(py) * half * 2 + 0.04), ropeMat); rope.position.set(bx, gh(bx, bz) + 1.3, bz); g.add(rope);
+    for (let i = -1; i <= 1; i++) { const tag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.06), new THREE.MeshStandardMaterial({ color: i ? 0xf4f0e6 : 0xd8303a })); tag.position.set(bx + px * i * half * 0.5, gh(bx, bz) + 1.17, bz + py * i * half * 0.5); g.add(tag); }
+    // soft light curtain between the posts
+    const curtain = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, 2.2), new THREE.MeshBasicMaterial({ color: locked ? 0x6a4a9a : 0xffe2a0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    curtain.position.set(bx + dx * 0.15, gh(bx, bz) + 1.1, bz + dy * 0.15); curtain.rotation.y = Math.atan2(px, py) + Math.PI / 2; g.add(curtain);
+    // the sign: where this road goes
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d');
+    c2.fillStyle = 'rgba(40,30,24,.82)'; c2.beginPath(); c2.roundRect(8, 16, 496, 96, 22); c2.fill(); c2.strokeStyle = locked ? '#9a7ad8' : '#f0c870'; c2.lineWidth = 6; c2.stroke();
+    c2.fillStyle = '#fff6e0'; c2.font = '700 48px Galmuri11, sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+    const arrow = dx > 0 ? ' ▶' : dx < 0 ? '◀ ' : dy < 0 ? '▲ ' : '▼ ';
+    c2.fillText(dx > 0 ? `${e.label}${arrow}` : `${arrow}${e.label}`, 256, 66);
+    const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true }));
+    sign.scale.set(2.6, 0.65, 1); sign.position.set(bx - dx * 0.4, gh(bx, bz) + 2.25, bz - dy * 0.4); sign.renderOrder = 5; g.add(sign);
+    // arrows on the ground, flowing outward
+    const chev = []; const triGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.32, 0, 0.12), new THREE.Vector3(0.32, 0, 0.12), new THREE.Vector3(0, 0, -0.26)]);
+    for (let k = 0; k < 3; k++) {
+      const m = new THREE.Mesh(triGeo, new THREE.MeshBasicMaterial({ color: locked ? 0xb090ff : 0xffd070, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const x = cx + 0.5 - dx * (1.2 + k * 0.9), z = cy + 0.5 - dy * (1.2 + k * 0.9); m.position.set(x, gh(x, z) + 0.05, z); m.rotation.y = Math.atan2(-dx, -dy); g.add(m); chev.push(m);
+    }
+    world.anims.push((tt) => { chev.forEach((m, k) => { m.material.opacity = 0.15 + 0.6 * Math.max(0, Math.sin(tt * 3 - k * 0.9)); }); curtain.material.opacity = 0.09 + 0.05 * Math.sin(tt * 2); sign.material.opacity = Math.min(1, 0.35 + 6 / (1 + Math.hypot(player.fx - cx, player.fy - cy))); });
+  }
+}
+buildExitMarks();
 function goTo(ex) {
   leaving = true; stats.inc('travels');
   // leaving the lake after the snake is freed: the ending, once
   const ending = CAVE && ex.to === 'village' && saved.bossDone && !saved.endingSeen;
-  const state = gatherState({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, ...(ending ? { ending: true, hours: 17.4 } : {}) });
+  const state = gatherState({ map: ex.to, spawn: ex.tiles ? ex.spawn : [ex.spawn[0] + (player.tx - ex.x0), ex.spawn[1]], dir: ex.dir, enter: true, ...(ending ? { ending: true, hours: 17.4 } : {}) });
+  const [odx, ody] = exitDir(ex); walkAuto = { dx: odx, dy: ody, t: 1.1 }; // keep walking out along the road while the screen closes
   sessionStorage.setItem('sumbi', JSON.stringify(state));
   saveGame({ ...state, ending: false, endingSeen: state.endingSeen || ending }, true); // autosave at every area change
   cine.irisClose(() => { location.href = location.pathname; }, 1.0);
@@ -678,6 +731,17 @@ function inputVec() {
 }
 function updatePlayer(dt) {
   if (combat.gliding()) return;
+  if (walkAuto) { // walking out of (or into) an area on the road: no input, the camera keeps you in frame
+    const sp = 3.4 * dt, rem = walkAuto.to ? Math.hypot(walkAuto.to[0] - player.fx, walkAuto.to[1] - player.fy) : Infinity;
+    const st = Math.min(sp, rem);
+    player.fx += walkAuto.dx * st; player.fy += walkAuto.dy * st; player.dir = walkAuto.dx > 0 ? 'right' : walkAuto.dx < 0 ? 'left' : walkAuto.dy > 0 ? 'down' : 'up';
+    player.moving = 1; player.run = false; player.anim += dt * 7; player.lastStep = t; player.yawWant = null;
+    stepSound.d += st; if (stepSound.d > 0.75) { stepSound.d = 0; sfx('step', { soft: map.inland || CAVE }); }
+    player.place();
+    walkAuto.t -= dt;
+    if (walkAuto.to && rem <= sp + 1e-4) { player.fx = walkAuto.to[0]; player.fy = walkAuto.to[1]; player.tx = Math.round(player.fx); player.ty = Math.round(player.fy); player.moving = 0; player.place(); walkAuto = null; }
+    return;
+  }
   const halt = () => { vel.x = vel.y = 0; player.moving = 0; player.run = false; };
   if (TITLE) { halt(); return; }
   if ((intro && intro.busy()) || (ending && ending.busy()) || cine.busy() || dq || sleeping || combat.st.dead) { halt(); return; }
@@ -757,8 +821,13 @@ const stepSound = { d: 0 };
 const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 8.6, 16.5);
 const camTarget = new THREE.Vector3();
 function updateCamera(dt) {
+  if (cut?.cam.on) { camera.position.copy(cut.cam.pos); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
+    if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.5; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.5; }
+    return; }
   const goal = new THREE.Vector3(player.fx + 0.5, params.has('close') ? 0.9 : 0.4, player.fy + 0.5);
-  if (!params.has('close')) { goal.x = Math.max(12, Math.min(W - 12, goal.x)); goal.z = Math.max(2, Math.min(H - 9, goal.z)); }
+  // the frame stops short of the map's edge so the void beyond stays hidden — but never so far that you walk out of the picture,
+  // and not at all on the road out of an area
+  if (!params.has('close') && !walkAuto && !nearExit(player.fx, player.fy)) { goal.x = Math.max(7.5, Math.min(W - 7.5, goal.x)); goal.z = Math.max(2, Math.min(H - 5.5, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
   camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom); camera.position.y += cine.cam.lift;
   camera.lookAt(camTarget);
@@ -815,6 +884,11 @@ const grade = new ShaderPass({
     }`,
 });
 composer.addPass(grade);
+// 컷신과 이야기 장면
+cut = createCutscene({ camera, fill: N });
+function camGoal() { const g = new THREE.Vector3(player.fx + 0.5, 0.4, player.fy + 0.5); if (!nearExit(player.fx, player.fy)) { g.x = Math.max(7.5, Math.min(W - 7.5, g.x)); g.z = Math.max(2, Math.min(H - 5.5, g.z)); } return g; }
+const story = createStory({ scene, cut, player, grade, inWater: () => WATER(map.at(player.tx, player.ty)), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
+  gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; } });
 composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -946,6 +1020,7 @@ function questGoal(q) {
 function storyGoal() {
   if (INTRO) return introGoal();
   if (ENDING || TITLE) return null;
+  if (cut?.active()) return null; // no beacon or trail inside a story scene
   if (boss && (boss.st.started || !['sleep', 'free'].includes(boss.st.phase)) && boss.st.phase !== 'free') return null; // in a boss fight: no trail, no beacon
   const main = mainQuest();
   if (main && !main.locked) return questGoal(main); // 초반: 무조건 안내
@@ -1067,8 +1142,8 @@ function loop() {
   t += dt;
   if (!STILL && !sleeping) hours += dt / 60;
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
-  updatePlayer(dt);
-  if (!TITLE && !INTRO) stats.tick(dt);
+  if (!cut.active()) updatePlayer(dt);
+  if (!TITLE && !INTRO && !cut.active()) stats.tick(dt);
   player.update(dt, t);
   combat.update(dt, t);
   cine.update(dt, t);
@@ -1091,6 +1166,7 @@ function loop() {
     if (closet.give('acc', 'pinwheel')) setTimeout(() => cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 8L8 1L13 4Z" fill="%23c8283a"/><path d="M8 8L15 8L12 13Z" fill="%232a5aa8"/><path d="M8 8L8 15L3 12Z" fill="%23f2c33a"/><path d="M8 8L1 8L4 3Z" fill="%233a9a5a"/></svg>'), kicker: '전설 장신구', title: '영등할망의 바람개비', desc: '바람의 여신이 남긴 바람개비 · 걸음 +15% · 세 번 휘두를 때마다 바람 칼날' }), 4200);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);
+  cut.update(dt); story.update(dt);
   updateCamera(dt);
   updateOccluders(dt);
   const st = sky.update(date, hours, new THREE.Vector3(player.fx, 0, player.fy), t);
@@ -1151,8 +1227,9 @@ window.__player = player; window.__combat = combat; window.__cine = cine; window
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag,
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),
+  lastBreath: (done) => { for (const e of combat.enemies) e.dying = e.dying || 0.001; combat.st.inv = 99; story.lastBreath(done); },
   finish: () => {
-    const state = { introDone: true, arrived: true, map: 'village', spawn: [9, 11], dir: 'down', hours: 10.5, bag: {}, talked: {}, hero: HERO, world: WORLDNAME };
+    const state = { introDone: true, arrived: true, map: 'village', spawn: [9, 11], dir: 'down', hours: 7.3, bag: {}, talked: {}, hero: HERO, world: WORLDNAME };
     sessionStorage.setItem('sumbi', JSON.stringify(state)); saveGame(state, true);
     location.href = location.pathname;
   },
@@ -1179,11 +1256,19 @@ if (TITLE) {
   });
 } else if (!STILL && !INTRO && !ENDING) {
   cine.arrive(...AREA);
-  if (saved.arrived) {
-    saved.arrived = false;
-    setTimeout(() => toast('사흘 뒤, 육지에서 온 돛배가 포구에 닿았다.', '할망 집은 마을 길 남쪽, 정낭 세 개가 걸린 집이다.'), 4200);
-    setTimeout(() => toast('어디로 갈지 모르겠다면', '오른쪽 「다음 할 일」 카드 · 바닥의 빛 발자국 · 미니맵 화살표를 따라가자'), 10500);
-    setTimeout(() => toast('네 신당의 힘을 모으는 것이 첫 목표다', '불씨 · 자맥질 · 돌담 · 방패연 · J로 퀘스트 목록 · Esc로 조작 설정'), 17000);
+  if (saved.enter && !params.has('spawn')) { // come in along the road from beyond the edge
+    const [dx, dy] = DIRS[player.dir] ?? [0, 0], to = [player.fx, player.fy];
+    player.fx -= dx * 2.2; player.fy -= dy * 2.2; player.place();
+    walkAuto = { dx, dy, t: 9, to }; updateCamera(1);
+  }
+  if (saved.woke) { saved.woke = false; setTimeout(() => toast('할망 집에서 눈을 떴다.', '쓰러진 나를 누군가 집까지 데려다 놓았다 · 검은 숨들도 힘을 되찾았다'), 2600); }
+  if (saved.arrived) { // 사흘 뒤: the story scene that explains why the four powers must be won back
+    saved.arrived = false; walkAuto = null;
+    story.arrival({ npcs, sum: sumTaken ? null : sum, hero: HERO, after: () => {
+      saveGame(gatherState(), true);
+      setTimeout(() => toast('할망의 숨결이 불턱 옆에 내려앉았다', '빛나는 숨결 옆에서 E · 오른쪽 「다음 할 일」 카드와 빛 발자국을 따라가자'), 900);
+      setTimeout(() => toast('배고프면 F', '음식마다 채워 주는 체력과 숨이 다르다 · 장터에서 사고, 갯가에서 줍고, 낚시도 한다'), 8000);
+    } });
   }
 }
 loop();

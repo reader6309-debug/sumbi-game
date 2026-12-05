@@ -60,6 +60,9 @@ const SFX = {
   rumble: () => { noise(1.2, { type: 'lowpass', f: 120, gain: 0.5, attack: 0.1 }); },
   roar: () => { tone(70, 1.4, { type: 'sawtooth', f2: 45, gain: 0.18, attack: 0.15, vib: 6 }); noise(1.4, { type: 'bandpass', f: 300, f2: 150, q: 1.5, gain: 0.25, attack: 0.15 }); },
   vent: () => noise(0.8, { type: 'bandpass', f: 500, f2: 250, q: 0.7, gain: 0.15, attack: 0.1 }),
+  thunder: () => { noise(2.4, { type: 'lowpass', f: 900, f2: 60, gain: 0.7, attack: 0.02 }); noise(0.25, { type: 'highpass', f: 1800, gain: 0.25 }); tone(48, 2.2, { type: 'sawtooth', f2: 30, gain: 0.12, attack: 0.05 }); },
+  wave: () => { noise(3.2, { type: 'lowpass', f: 380, f2: 900, q: 0.4, gain: 0.32, attack: 1.2 }); noise(2.0, { type: 'bandpass', f: 1400, f2: 600, q: 0.6, gain: 0.08, attack: 1.4, at: 1.0 }); },
+  glow: () => { [523, 784, 1047, 1568].forEach((f, i) => tone(f, 2.2, { type: 'sine', gain: 0.05, at: i * 0.22, vib: 4, attack: 0.3 })); },
   chime: () => { [784, 988, 1175].forEach((f, i) => tone(f, 1.0, { gain: 0.08, at: i * 0.18, vib: 3 })); },
 };
 export function sfx(name, o) { if (!ctx || muted) return; try { SFX[name]?.(o); } catch (e) { /* never let sound break the game */ } }

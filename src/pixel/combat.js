@@ -15,7 +15,7 @@ export const SKILLS = {
     use: ['자맥질을 얻으면 바다에 들어가 헤엄칠 수 있다', '【물에서】 C: 잠수 (숨 25) · 잠수하는 동안 공격이 닿지 않고 1.6배 빨리 헤엄친다 · 바닥에서 보말 · 구쟁기 · 메역을 따 온다', '【물에서】 물 위로 솟구칠 때 물기둥 · 넓은 둘레 (3칸)에 큰 피해 3', '【땅에서】 C: 숨비소리 파동 (숨 30) · 둘레 2칸 적에게 피해 2 · 멀리 밀쳐 내고, 날아오는 검은 구슬을 터뜨리고, 잠깐 아무것도 닿지 않는다 (공격 겸 방어)'],
     tip: '둘러싸였을 때 쓰는 기술. 물가에서 싸우면 잠수로 피하고, 올라오면서 반격하자.' },
   dodam: { name: '돌담 세우기', shrine: '영실 · 바위 거인', cost: 15, desc: '눈앞에 돌담을 세워 길을 막는다',
-    use: ['C: 바라보는 칸에 돌담을 세운다 (숨 15)', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
+    use: ['C: 바라보는 칸과 그 옆 칸, 두 칸 너비 돌담을 세운다 (숨 15 · 한 번에 세 벌까지)', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
     tip: '바람이 부는 쪽에 돌담을 세우면 그 뒤에서는 밀리지 않는다.' },
   yeon: { name: '방패연', shrine: '섭지코지 · 돌개바람', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다',
     use: ['C: 바라보는 쪽으로 몇 칸을 날아간다 (숨 25)', '갈라진 땅 · 낭떠러지를 건넌다', '날아가는 동안 공격이 닿지 않는다 · 돌진을 피하는 데 쓴다'],
@@ -177,7 +177,7 @@ export function createCombat(ctx) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.7, 32).rotateX(-Math.PI / 2), warnMat()); ring.position.y = 0.04;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32).rotateX(-Math.PI / 2), warnMat()); disc.position.y = 0.03;
     scene.add(g, lane, ring, disc);
-    const e = { kind, K, g, model, mat, rig, eyeMat, lane, ring, disc, x, y, hp: K.hp, kb: new THREE.Vector2(), stun: 0, flash: 0, yaw: 0, wander: new THREE.Vector2(), wt: 0, dying: 0, smokeT: 0,
+    const e = { kind, K, g, model, mat, rig, eyeMat, lane, ring, disc, x, y, hp: Math.round(K.hp * (ctx.tough?.hp ?? 1)), kb: new THREE.Vector2(), stun: 0, hpScaled: 1, flash: 0, yaw: 0, wander: new THREE.Vector2(), wt: 0, dying: 0, smokeT: 0,
       home: new THREE.Vector2(x, y), t0: Math.random() * 10, mode: 'move', mt: 0, cd: rnd(0.8, 2), aim: new THREE.Vector2() };
     enemies.push(e);
     return e;
@@ -192,8 +192,10 @@ export function createCombat(ctx) {
   function spawnEnemies() {
     if (!ctx.enemySpots) return;
     const kinds = ['grunt', 'jar', 'grunt', 'brute', 'grunt', 'jar', 'brute'];
-    ctx.enemySpots.forEach(([x, y], i) => makeEnemy(x + 0.5, y + 0.5, kinds[i % kinds.length]));
+    ctx.enemySpots.forEach(([x, y], i) => { makeEnemy(x + 0.5, y + 0.5, kinds[i % kinds.length]); if (late()) makeEnemy(x + 0.5 + rnd(-1.2, 1.2), y + 0.5 + rnd(-1.2, 1.2), kinds[(i + 3) % kinds.length]); });
   }
+  // after all four powers: the black breath knows you now — more of them, and they notice you from much farther
+  function late() { return ['bulssi', 'heom', 'dodam', 'yeon'].every((k) => st.skills.includes(k)); }
   spawnEnemies();
   if (ctx.params.get('foe')) ctx.params.get('foe').split(',').forEach((k, i) => makeEnemy(player.tx + 0.5 + (i - 1) * 2.2, player.ty - 2.5, k)); // test staging
   let respawnT = 0;
@@ -316,17 +318,26 @@ export function createCombat(ctx) {
       m.position.set(p.x + f.x * 0.5, surf(p.x, p.y) + 0.7, p.y + f.y * 0.5);
       scene.add(m); embers.push({ m, light, v: f.clone().multiplyScalar(9.5), d: 0, sp: 0 }); sfx('ember');
       player.model.userData.rig.arms[1].rotation.x = -2.2; castPose = 0.25;
-    } else if (id === 'dodam') {
-      const tx = player.tx + f.x, ty = player.ty + f.y;
-      if (!tileFree(tx, ty) || enemies.some((e) => !e.dying && Math.floor(e.x) === tx && Math.floor(e.y) === ty) || world.horses.some((h) => h.tx === tx && h.ty === ty)) { ctx.toast('여기에는 돌담을 세울 수 없다.'); return; }
+    } else if (id === 'dodam') { // a two-stone-wide wall: the tile ahead and the one beside it
+      // the wall always rises clear in front of the body, never on top of it
+      const ax = Math.abs(f.x) >= Math.abs(f.y) ? Math.sign(f.x) : 0, ay = ax ? 0 : Math.sign(f.y);
+      const tx = ax > 0 ? Math.ceil(player.fx + 0.79) : ax < 0 ? Math.floor(player.fx - 0.79) : Math.round(player.fx);
+      const ty = ay > 0 ? Math.ceil(player.fy + 0.79) : ay < 0 ? Math.floor(player.fy - 0.79) : Math.round(player.fy);
+      const side = [-ay, ax];
+      const ok = (x, y) => tileFree(x, y) && !enemies.some((e) => !e.dying && Math.floor(e.x) === x && Math.floor(e.y) === y) && !world.horses.some((h) => h.tx === x && h.ty === y) && !(x === player.tx && y === player.ty);
+      const spots = [[tx, ty], [tx + side[0], ty + side[1]]].filter(([x, y]) => ok(x, y));
+      if (!spots.length) { ctx.toast('여기에는 돌담을 세울 수 없다.'); return; }
       if (!useBreath(SKILLS.dodam.cost)) return;
-      const V = new Vox(); VM.addWallTile(V, 0, 0, { base: 0, courses: 3 });
-      const m = voxMesh(V, 1 / 8, [0, 0, 0]); m.castShadow = m.receiveShadow = true;
-      m.position.set(tx, surf(tx + 0.5, ty + 0.5) - 0.5, ty); scene.add(m);
-      world.solids.add(`${tx},${ty}`); sfx('wall');
-      placed.push({ m, tx, ty, rise: 0, sink: 0, y0: surf(tx + 0.5, ty + 0.5) });
-      for (let i = 0; i < 10; i++) spark(new THREE.Vector3(tx + 0.5 + rnd(-0.5, 0.5), placed.at(-1).y0 + 0.05, ty + 0.5 + rnd(-0.5, 0.5)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 1.2), rnd(-0.8, 0.8)), life: 0.6, size: 0.09, grow: 1.2 });
-      if (placed.filter((w) => !w.sink).length > 3) { const old = placed.find((w) => !w.sink); old.sink = 0.001; world.solids.delete(`${old.tx},${old.ty}`); }
+      for (const [wx, wy] of spots) {
+        const V = new Vox(); VM.addWallTile(V, 0, 0, { base: 0, courses: 3 });
+        const m = voxMesh(V, 1 / 8, [0, 0, 0]); m.castShadow = m.receiveShadow = true;
+        m.position.set(wx, surf(wx + 0.5, wy + 0.5) - 0.5, wy); scene.add(m);
+        world.solids.add(`${wx},${wy}`);
+        placed.push({ m, tx: wx, ty: wy, rise: 0, sink: 0, y0: surf(wx + 0.5, wy + 0.5) });
+        for (let i = 0; i < 10; i++) spark(new THREE.Vector3(wx + 0.5 + rnd(-0.5, 0.5), placed.at(-1).y0 + 0.05, wy + 0.5 + rnd(-0.5, 0.5)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 1.2), rnd(-0.8, 0.8)), life: 0.6, size: 0.09 });
+      }
+      sfx('wall');
+      while (placed.filter((w) => !w.sink).length > 6) { const old = placed.find((w) => !w.sink); old.sink = 0.001; world.solids.delete(`${old.tx},${old.ty}`); }
       ctx.shake(0.08);
     } else if (id === 'yeon') {
       let land = null;
@@ -411,6 +422,7 @@ export function createCombat(ctx) {
 
   // ---------------------------------------------------------------- damage & death
   let hitsTaken = 0, gyulUsed = false, revived = false;
+  const foeDmg = (n) => Math.round(n * (ctx.tough?.dmg ?? 1)); // field foes in dungeons hit harder
   function hurtPlayer(n, from) {
     if (st.inv > 0 || st.dead || dive > 0) return;
     const g = G();
@@ -473,7 +485,7 @@ export function createCombat(ctx) {
       b.m.position.set(q.x, surf(q.x, q.y) + 0.28, q.y); b.m.rotation.x -= dt * 9; b.m.rotation.y = Math.atan2(TP[Math.max(0, Math.floor(b.i) - 1)].x - q.x, TP[Math.max(0, Math.floor(b.i) - 1)].y - q.y);
       if (Math.random() < dt * 10) spark(new THREE.Vector3(q.x, surf(q.x, q.y) + 0.05, q.y), { mat: dustMats[0], v: new THREE.Vector3(rnd(-0.5, 0.5), rnd(0.2, 0.6), rnd(-0.5, 0.5)), life: 0.5, size: 0.06, grow: 1 });
       if (placed.some((w) => !w.sink && w.tx === Math.floor(q.x) && w.ty === Math.floor(q.y))) b.hp = 0; // 돌담 stops it
-      if (Math.hypot(p.x - q.x, p.y - q.y) < 0.55 && !glide) { hurtPlayer(1); b.hp = 0; }
+      if (Math.hypot(p.x - q.x, p.y - q.y) < 0.55 && !glide) { hurtPlayer(foeDmg(1)); b.hp = 0; }
     }
   }
   function smashBoulders(hit) { for (const b of boulders) if (b.m.position.distanceTo(new THREE.Vector3(hit.x, b.m.position.y, hit.y)) < 0.9) { b.hp = 0; return true; } return false; }
@@ -509,7 +521,7 @@ export function createCombat(ctx) {
         if (b.t > 1.6 + b.ph * 0.3) { b.mode = 'dive'; b.t = 0; b.vel.copy(P).sub(b.pos).normalize().multiplyScalar(7); }
         if (d > 9) { b.mode = 'roost'; b.cd = 2; }
       } else if (b.mode === 'dive') {
-        if (d < 0.5 && !glide) { hurtPlayer(1); b.mode = 'climb'; b.t = 0; }
+        if (d < 0.5 && !glide) { hurtPlayer(foeDmg(1)); b.mode = 'climb'; b.t = 0; }
         if (b.t > 0.6) { b.mode = 'climb'; b.t = 0; }
       } else if (b.mode === 'climb') { b.vel.lerp(new THREE.Vector3(b.vel.x, 4, b.vel.z), Math.min(1, dt * 4)); if (b.t > 0.7) { b.mode = 'circle'; b.t = 0; } }
       if (b.mode !== 'roost') b.pos.addScaledVector(b.vel, dt);
@@ -653,7 +665,7 @@ export function createCombat(ctx) {
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 0.001;
       const toP = new THREE.Vector2(dx / d, dy / d);
       let mx = 0, my = 0, spd = 0, face = null;
-      const aggro = d < 6.5 && !(dive > 0) && !st.dead;
+      const aggro = d < (late() ? 10.5 : 6.5) && !(dive > 0) && !st.dead;
       e.mt += dt;
       if (e.stun > 0) e.mode = e.mode === 'dash' ? 'recover' : e.mode;
       else if (e.mode === 'move') {
@@ -677,13 +689,13 @@ export function createCombat(ctx) {
           if (e.kind === 'brute') {
             e.mode = 'recover'; e.mt = 0; ctx.shake(0.3); sfx('rumble');
             for (let k = 0; k < 26; k++) { const an = (k / 26) * Math.PI * 2; spark(new THREE.Vector3(e.x + Math.cos(an) * 0.4, surf(e.x, e.y) + 0.1, e.y + Math.sin(an) * 0.4), { mat: k % 2 ? smokeMats[1] : dustMats[0], v: new THREE.Vector3(Math.cos(an) * 4, rnd(0.3, 1), Math.sin(an) * 4), life: 0.45, size: 0.1, grow: 1.5 }); }
-            if (d < 1.7 && !glide) hurtPlayer(2);
+            if (d < 1.7 && !glide) hurtPlayer(foeDmg(2));
           }
         }
       } else if (e.mode === 'dash') {
         mx = e.aim.x; my = e.aim.y; spd = 8.5; face = e.aim;
         if (Math.random() < dt * 40) spark(new THREE.Vector3(e.x, surf(e.x, e.y) + 0.5, e.y), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(0, rnd(0.2, 0.6), 0), life: 0.5, size: 0.09, grow: 2 });
-        if (d < 0.7 && !glide) hurtPlayer(1);
+        if (d < 0.7 && !glide) hurtPlayer(foeDmg(1));
         if (e.mt > 0.33) { e.mode = 'recover'; e.mt = 0; }
       } else if (e.mode === 'recover') {
         if (e.mt > (e.kind === 'brute' ? 1.0 : e.kind === 'jar' ? 0.4 : 0.7)) { e.mode = 'move'; e.mt = 0; e.cd = e.kind === 'jar' ? rnd(1.8, 2.8) : rnd(1.2, 2.2); }
@@ -733,17 +745,18 @@ export function createCombat(ctx) {
       o.m.position.y = surf(ox, oz) + 0.85;
       if (Math.random() < dt * 30) spark(o.m.position.clone(), { mat: smokeMats[Math.floor(Math.random() * 3)], v: new THREE.Vector3(rnd(-0.2, 0.2), rnd(0.2, 0.5), rnd(-0.2, 0.2)), life: 0.5, size: 0.07, grow: 1.5 });
       let gone = o.d > 8 || (!tileFree(Math.floor(ox), Math.floor(oz)) && !WATER(map.at(Math.floor(ox), Math.floor(oz))));
-      if (!gone && Math.hypot(ox - p.x, oz - p.y) < 0.5) { hurtPlayer(1); gone = true; }
+      if (!gone && Math.hypot(ox - p.x, oz - p.y) < 0.5) { hurtPlayer(foeDmg(1)); gone = true; }
       if (!gone && swing > 0.1 && Math.hypot(ox - (p.x + facing().x * 0.9), oz - (p.y + facing().y * 0.9)) < 0.7) gone = true; // cut it
       if (gone) { for (let k = 0; k < 10; k++) spark(o.m.position.clone(), { mat: smokeMats[k % 3], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.3, 1.5), rnd(-1.5, 1.5)), life: 0.5, size: 0.08, grow: 1.5 }); scene.remove(o.m); orbs.splice(i, 1); }
     }
     // respawn a few when the field has been cleared for a while
-    if (ctx.enemySpots && enemies.length < ctx.enemySpots.length) {
+    const L = late();
+    if (ctx.enemySpots && enemies.length < ctx.enemySpots.length * (L ? 2 : 1)) {
       respawnT += dt;
-      if (respawnT > 40) {
+      if (respawnT > (L ? 14 : 40)) {
         respawnT = 0;
         const free = ctx.enemySpots.filter(([x, y]) => Math.hypot(x + 0.5 - p.x, y + 0.5 - p.y) > 10 && !enemies.some((e) => Math.hypot(e.home.x - x - 0.5, e.home.y - y - 0.5) < 1));
-        if (free.length) { const [x, y] = free[Math.floor(Math.random() * free.length)]; makeEnemy(x + 0.5, y + 0.5, ['grunt', 'jar', 'brute'][Math.floor(Math.random() * 3)]); }
+        for (let n = 0; n < (L ? 2 : 1) && free.length; n++) { const [x, y] = free.splice(Math.floor(Math.random() * free.length), 1)[0]; makeEnemy(x + 0.5, y + 0.5, ['grunt', 'jar', 'brute'][Math.floor(Math.random() * 3)]); }
       }
     }
     for (let i = heals.length - 1; i >= 0; i--) {

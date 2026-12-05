@@ -39,7 +39,7 @@ export function createBoss(ctx) {
   const Z = map.zones.boss;
   const done = !!ctx.saved.bossDone;
   const N = 16, SP = 0.62;
-  const ARMORED = [3, 6, 9, 12], AHP = 4, MASK = 5; // the first dungeon's guardian: a fair fight
+  const ARMORED = [2, 4, 6, 8, 10, 12], AHP = 6, MASK = 9; // the first dungeon's guardian: six armour plates and a hard mask
   const g = new THREE.Group(); scene.add(g);
   const mat = voxMat.clone(); mat.emissive = new THREE.Color(0xffffff); mat.emissiveIntensity = 0;
   const segs = [];
@@ -154,7 +154,7 @@ export function createBoss(ctx) {
       if (st.mt > 0.95) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'lunge') {
       hv.copy(st.aim); speed = 15; st.headY = Math.max(0.15, st.headY - dt * 4);
-      if (hp.distanceTo(P) < 0.85) ctx.hurt(2);
+      if (hp.distanceTo(P) < 0.85) ctx.hurt(3);
       if (st.mt > 0.42 || !inArena(hp.x + hv.x * 0.6, hp.y + hv.y * 0.6)) { st.phase = 'recoil'; st.mt = 0; ctx.shake(0.25); }
     } else if (st.phase === 'recoil') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
@@ -181,7 +181,7 @@ export function createBoss(ctx) {
     lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 0.95) : 0;
     lane.position.set(hp.x, 0.04, hp.y); lane.rotation.y = Math.atan2(st.aim.x, st.aim.y) + Math.PI;
     // body contact
-    if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(1); break; } }
+    if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(2); break; } }
     // black breath seeping from armor
     if (st.phase !== 'free') for (const s of segs) if (s.armor && s.ahp > 0 && Math.random() < dt * 6) sparkle(s.m.position.clone().setY(0.9), 1, 'smoke');
     if (st.phase === 'free' && Math.random() < dt * 8) sparkle(segs[Math.floor(Math.random() * N)].m.position.clone().setY(0.8), 1, 'gold');

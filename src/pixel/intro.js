@@ -24,6 +24,7 @@ export function createIntro(ctx) {
     { text: '갯가로 걸어 보자', hint: () => `${arrows()}방향키를 눌러 걷는다 · 누르고 있으면 계속 걷는다`, done: () => st.moved >= 3 },
     { text: '달려 보자', hint: () => `${arrows()}${kbd('run')} 를 누른 채로 방향키`, done: () => st.ran > 0.8 },
     { text: '갯바위의 보말이나 소라를 주워 보자', hint: () => `미니맵 <b class="gold">★</b>을 따라 북쪽 갯바위로 · <b class="gold">반짝이는 것</b> 옆에서 ${kbd('act')}`, done: () => bag.bomal + bag.gujaenggi + bag.meyeok > st.startBag },
+    { text: '주운 것을 먹어 숨을 채워 보자', hint: () => `<kbd>F</kbd> 보따리를 열고 ↑↓로 고른 뒤 ${kbd('act')} · 음식마다 채워 주는 <b class="gold">체력</b>과 <b class="gold">숨</b>이 다르다`, done: () => st.ate },
     { text: '지도를 펼쳐 보자', hint: () => `${kbd('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },
     { text: '바다로 들어가자', hint: () => `${arrows()}미니맵 <b class="gold">★</b> 쪽 물가로 걸어 들어간다`, done: () => WATER(map.at(player.tx, player.ty)) },
     { text: '물속으로 자맥질해 보자', hint: () => `${kbd('skill')} · 숨을 쓴다`, done: () => combat.diving() },
@@ -37,7 +38,7 @@ export function createIntro(ctx) {
   }
   function nextStep() {
     st.step++; st.waiting = false;
-    if (st.step === 6) { // the black breath shows itself for the last lesson
+    if (st.step === 7) { // the black breath shows itself for the last lesson
       for (let i = 0; i < 2; i++) { const e = combat.spawn(player.fx + 0.5 + (i ? 2.5 : -2.5), Math.max(1.5, player.fy - 1.5), 'grunt'); e.hp = 2; }
       ctx.toast('물빛이… 검다?', '');
     }
@@ -72,8 +73,12 @@ export function createIntro(ctx) {
   function end() {
     if (st.ending) return; st.ending = true;
     goal.classList.add('hide');
-    el.classList.remove('play'); el.classList.add('dark');
+    const toDark = () => { el.classList.remove('play'); el.classList.add('dark'); };
     playMusic(null, { fade: 2.5 });
+    if (ctx.lastBreath) { st.fog = 0.6; ctx.lastBreath(() => { toDark(); after(); }); return; } // a last look at her before the dark
+    toDark(); after();
+  }
+  function after() {
     setTimeout(async () => {
       await caption(['숨이 다했다.', '그날, 순덕 할망은 끝내 물 밖으로 나오지 않았다.'], 3000);
       await caption(['사흘 뒤'], 2400);
@@ -88,6 +93,7 @@ export function createIntro(ctx) {
     if (k !== lastTile) { lastTile = k; st.moved++; }
     if (player.run && player.moving) st.ran += dt;
     if (ctx.mapOpen()) st.mapSeen = true;
+    const forage = bag.bomal + bag.gujaenggi + bag.meyeok; if (forage < (st.forage ?? 0)) st.ate = true; st.forage = forage;
     const alive = combat.enemies.filter((e) => !e.dying).length;
     if (alive < prevEnemies) st.kills += prevEnemies - alive;
     prevEnemies = alive;
