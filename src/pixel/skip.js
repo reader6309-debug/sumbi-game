@@ -11,7 +11,14 @@ function ensure() {
   el.innerHTML = '<kbd>Esc</kbd><span>길게 눌러 건너뛰기</span><i><b></b></i>';
   document.body.appendChild(el);
 }
-function show() { el?.classList.toggle('on', stack.length > 0); }
+// the skip only exists while something is actually being shown: a cutscene, a power-gain scene, the prologue, the tutorial's
+// captions, the ending. In ordinary play there is nothing to skip, so no hint and Esc belongs to the settings as usual.
+function presenting() {
+  const b = document.body;
+  return b.classList.contains('cinema') || b.classList.contains('cutting') || !!document.querySelector('#lb.on, #get.on, #prologue, #credits, #intro .cap.on');
+}
+const live = () => stack.length > 0 && presenting();
+function show() { el?.classList.toggle('on', live()); }
 export function skippable(fn, alive = null) { // alive(): optional check — once it says no, the entry quietly leaves (no stale hint over gameplay)
   ensure();
   const h = { fn, alive }; stack.push(h); show();
@@ -23,12 +30,12 @@ export const skipActive = () => stack.length > 0;
 // After a skip the held Esc is swallowed until it is let go, so it never falls through into the settings.
 addEventListener('keydown', (e) => {
   if (e.code !== 'Escape') return;
-  if (swallow || stack.length) { e.preventDefault(); e.stopImmediatePropagation(); }
-  if (!swallow && stack.length) holding = true;
+  if (swallow || live()) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!swallow && live()) holding = true;
 }, true);
 addEventListener('keyup', (e) => {
   if (e.code !== 'Escape') return;
-  if (swallow || stack.length) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (swallow || live()) { e.preventDefault(); e.stopImmediatePropagation(); }
   holding = false; swallow = false;
 }, true);
 addEventListener('blur', () => { holding = false; });
@@ -36,7 +43,8 @@ addEventListener('blur', () => { holding = false; });
 function tick(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
   for (let i = stack.length - 1; i >= 0; i--) { let ok = true; try { ok = !stack[i].alive || stack[i].alive(); } catch (e) { ok = false; } if (!ok) { stack.splice(i, 1); show(); } }
-  if (stack.length && el) {
+  show();
+  if (live() && el) {
     hold = holding ? hold + dt / HOLD : Math.max(0, hold - dt * 3);
     el.querySelector('b').style.width = `${Math.min(1, hold) * 100}%`;
     el.classList.toggle('holding', hold > 0.02);

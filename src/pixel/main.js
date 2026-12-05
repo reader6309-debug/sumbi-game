@@ -1519,7 +1519,8 @@ function updateClimate(dt) {
   }
   if (sea?.active()) return;
   if (fogHold) { scene.fog.near = fogHold[0]; scene.fog.far = fogHold[1]; return; } // a cutscene wants the far horizon
-  const [n0, f0] = weather.W.fog ?? [70, 260];
+  let [n0, f0] = weather.W.fog ?? [70, 260];
+  if (boss?.st?.started && !boss.st.done) { n0 = Math.max(n0, 80); f0 = Math.max(f0, 260); } // in a boss fight you always see the whole arena
   scene.fog.near += (n0 - scene.fog.near) * Math.min(1, dt * 0.4); scene.fog.far += (f0 - scene.fog.far) * Math.min(1, dt * 0.4);
   const fl = weather.flash?.() ?? 0; flashEl.style.opacity = String(fl * 0.55);
   if (fl > 0.95 && t - lastFlash > 1) { lastFlash = t; setTimeout(() => sfx('thunder'), 300 + Math.random() * 900); }

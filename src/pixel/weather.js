@@ -25,7 +25,7 @@ export const WEATHER = {
     mods: { regen: 0.85, run: 1.15, atk: 1.0, def: 1.0, ember: 0.8 }, note: '제주 북쪽 바닷가의 겨울 · 숨 회복 조금 느림 · 불씨가 바람에 짧게 날아감' },
   midsnow: { name: '함박눈', feel: '추움', icon: '❄', snow: 1.0, wind: new THREE.Vector2(0.8, 0.5), cover: 0.72, gust: 0.4, fog: [70, 240],
     mods: { regen: 0.7, run: 1.3, atk: 0.9, def: 1.2, ember: 1.0 }, note: '중산간의 눈 · 숨 회복 느림 · 손이 곱아 공격 약해짐 · 몸국을 먹으면 추위를 잊는다' },
-  blizzard: { name: '눈보라', feel: '몹시 추움', icon: '❄', snow: 1.5, wind: new THREE.Vector2(3.0, 1.0), cover: 0.95, gust: 1.2, fog: [36, 150],
+  blizzard: { name: '눈보라', feel: '몹시 추움', icon: '❄', snow: 1.15, wind: new THREE.Vector2(3.0, 1.0), cover: 0.8, gust: 1.2, fog: [58, 210],
     mods: { regen: 0.55, run: 1.5, atk: 0.85, def: 1.3, ember: 0.9 }, note: '한라산 높은 곳 · 앞이 잘 안 보인다 · 숨이 아주 빨리 찬다 · 몸국과 따뜻한 음식을 챙기자' },
   humid: { name: '곶자왈 안개', feel: '눅눅함', icon: '🌫', snow: 0, rain: 0, mist: 1, wind: new THREE.Vector2(0.2, 0.1), cover: 0.05, gust: 0.1, fog: [30, 130],
     mods: { regen: 1.0, run: 1.1, atk: 1.0, def: 1.0, ember: 0.7 }, note: '겨울에도 따뜻하고 습한 숲 · 이끼와 고사리 · 불씨가 눅눅해 약해진다' },
