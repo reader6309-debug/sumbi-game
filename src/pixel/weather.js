@@ -147,5 +147,5 @@ export function createWeather(scene, kind) {
     flash = Math.max(0, flash - dt * 3);
     if (W.kind === 'storm' && Math.random() < dt * 0.06) flash = 1;
   }
-  return { update, W, set, flash: () => flash };
+  return { update, W, set, flash: () => flash, hide: (on) => { for (const L of [snowL, rainL, mistL]) L.pts.visible = !on; } };
 }

@@ -74,7 +74,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
   const beaches = byKind('beach');
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = idx(x, y);
-    if (!land[i]) { elev[i] = -Math.min(55, 1.5 + dLand[i] * 0.9); continue; }
+    if (!land[i]) { const d = dLand[i]; elev[i] = (d <= 16 ? -(0.6 + d * 0.35) : -Math.min(14, 6.2 + (d - 16) * 0.25)) * 40; continue; } // the sea floor, deep enough to swim down into (the sea is drawn deeper than true scale so a 해녀 has room): a wide shelf, then the dark drop
     const dc = dCoast[i], ds = Math.hypot(x + 0.5 - sx, y + 0.5 - sy);
     const t = dc / (dc + ds * 1.05);
     let e = SUMMIT.h * Math.pow(t, 1.75) + 1 + (fbm(x / 40, y / 40, 3) - 0.5) * 24 * Math.min(1, dc / 30);
@@ -119,7 +119,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
     const R = Math.max(10, b.rT); for (let y = Math.floor(b.y - R); y <= b.y + R; y++) for (let x = Math.floor(b.x - R); x <= b.x + R; x++) {
       if (!inb(x, y)) continue; const i = idx(x, y); const d = Math.hypot(x - b.x, y - b.y) / R; if (d >= 1) continue;
       if (land[i] && dCoast[i] < 9) { sandAt[i] = 1; elev[i] = Math.min(elev[i], 0.5 + dCoast[i] * 0.6); }
-      else if (!land[i] && dLand[i] < 14) elev[i] = Math.max(elev[i], -0.8 - dLand[i] * 0.35); // gentle shallow bay
+      else if (!land[i] && dLand[i] < 14) elev[i] = Math.max(elev[i], -(0.3 + dLand[i] * 0.22) * 40); // gentle sandy bay
     }
   }
   // metres → game units

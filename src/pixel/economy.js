@@ -17,6 +17,7 @@ export const GEAR = {
     sword: { name: '바람의 숨결이 깃든 검', price: 45, fx: { atk: 0.35, reach: 0.2 }, desc: '공격 +35% · 범위 +20% · 휘두르면 바람이 따른다' },
     bow: { name: '한라의 숨결이 깃든 활', price: 60, fx: { bow: 1 }, desc: '화살을 쏜다 · 멀리서 잡귀를 맞힌다 (3연사 마지막 화살은 관통)' },
     hwal_gold: { name: '용왕의 숨결이 깃든 작살', price: 120, fx: { atk: 0.6, reach: 0.4, thirdPlus: 1 }, desc: '공격 +60% · 범위 +40% · 3연타 마지막 일격 +1' },
+    halmang: { name: '순덕 할망의 빗창', price: null, fx: { atk: 0.9, reach: 0.35, thirdPlus: 1, waterBreath: -0.4 }, desc: '공격 +90% · 범위 +35% · 물속에서 숨이 덜 찬다 · 할망이 마지막 물질에 들고 간 빗창 · 사고팔 수 없다' },
     seolmun: { name: '설문대할망의 숨결이 깃든 창', price: 320, fx: { atk: 1.3, reach: 0.5, thirdPlus: 1 }, desc: '공격 +130% · 범위 +50% · 섬을 빚은 거인 할망의 창 · 큰 싸움을 위한 무기' },
   },
   armor: {
@@ -45,6 +46,8 @@ export const GEAR = {
     golden: { name: '황금 전복', price: 50, heal: 99, sta: 100, extra: 100, maxUp: 1, desc: '모두 채우고, 이번 지역에서 체력 한 칸이 늘어난다' },
     gukbap: { name: '주막 국밥', price: 0, heal: 6, sta: 50, desc: '주모가 말아 준 뜨끈한 국밥' },
     rawJeonbok: { name: '전복', price: 0, heal: 2, sta: 10, desc: '큰 잡귀가 흩어지며 남긴 날전복 · 체력 한 칸' },
+    sora: { name: '소라', price: 0, heal: 1, sta: 25, desc: '물질로 딴 소라 · 구워 먹으면 쫄깃하다' },
+    gusal: { name: '구살 (성게)', price: 0, heal: 1, sta: 35, desc: '물질로 딴 성게 · 노란 알이 달다 · 숨이 오래 간다' },
     pyogo: { name: '표고버섯', price: 0, heal: 2, sta: 30, desc: '한라산 숲 그늘 고목에서 딴 표고 · 구우면 고소하다' },
     deodeok: { name: '더덕', price: 0, heal: 3, sta: 25, desc: '산비탈에서 캔 뿌리 · 씹을수록 기운이 난다' },
     obunjagi: { name: '오분자기', price: 0, heal: 1, sta: 5, desc: '전복을 닮은 작은 제주 조개 · 체력 반 칸' },

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createIslandLife } from './islandlife.js';
 import { createLandmarks } from './landmarks.js';
+import { createUndersea } from './undersea.js';
 import { installSkin, weatherPic, paintSign } from './uiskin.js';
 import { PROJ } from './data/coast.js';
 installSkin();
@@ -205,6 +206,7 @@ class Actor {
     const tt = Math.max(this.fx - x0, this.fy - y0);
     let h = map.surface ? map.surface(this.fx + 0.5, this.fy + 0.5) : 0;
     if (WATER(map.at(Math.round(this.fx), Math.round(this.fy)))) h = (map.open ? map.surface(this.fx + 0.5, this.fy + 0.5) : 0) - 0.42;
+    if (this === player && sea?.active()) h = sea.depthAt(this.fx, this.fy);
     this.group.position.set(this.fx + 0.5, h, this.fy + 0.5);
   }
   frame() {}
@@ -342,6 +344,7 @@ if (!INTRO && !TITLE) stats.add('areas', MAPNAME);
 function mergeFx(a, b) { const o = { ...a }; for (const [k, v] of Object.entries(b)) o[k] = (o[k] ?? 0) + v; return o; }
 const cine = createCinematic({ scene, player });
 const combat = createCombat({
+  under: () => !!sea?.active(), diveDown: () => { if (!sea) return false; if (sea.active()) { sea.exit(); return true; } if (sea.canDive(player.tx, player.ty)) { sea.enter(); return true; } return false; },
   tough: VILLAGE || INTRO ? null : { // 던전일수록 질기고, 신당의 힘을 되찾을수록(이야기가 갈수록) 세상의 검은 숨도 세진다
     // 난이도 곡선: 네 힘을 찾기 전에는 쉬움~보통(잘 피하면 평이하게), 힘을 되찾을수록 · 엔딩에 가까울수록 단단하고 아프게
     get hp() { const n = powerN(); return (CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0); },
@@ -629,6 +632,28 @@ function talkFolk(fx, fy) {
   if (m) { talkingTo = m; m.a.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[player.dir]; say(`장돌뱅이 · ${m.name.split(' · ')[0]} 어귀`, [['어서 옵서. 먼 길 가는 사람헌티 필요한 건 다 이수다.', '어서 오세요. 먼 길 가는 사람에게 필요한 건 다 있어요.']], () => { talkingTo = null; economy.market(); }); return true; }
   return false;
 }
+// 바닷속: 자맥질(C)로 물속 바닥까지 · 물질 · 용왕 제단 · 할망의 마지막 물질
+const sea = ISLAND && !INTRO && !TITLE && !ENDING ? createUndersea({ scene, map, world, player, combat, bag, saved, toast, hud, say, stats, home: [vx(26), vy(shoreRow(26))], swim: (t2) => combat.canSwim(t2),
+  weatherHide: (on) => { weather.hide(on); sky.dome.visible = !on; }, reward: (site) => shrineReward(site), breathMul: () => Math.max(0.3, 1 + (mergeFx(closet.fx(), economy.fx()).waterBreath ?? 0)),
+  onStory: () => halmangMemory() }) : null;
+window.__sea = sea;
+// 할망의 마지막 물질: 궤 끝의 숨구멍에서 할망의 테왁과 빗창을 찾는다 — 짧은 기억의 장면, 그리고 할망의 빗창
+function halmangMemory() {
+  sea.exit(true);
+  cut.play(async (c) => {
+    c.bars(true); await c.fade(0.85, 0.8, true); sfx('sumbi');
+    await c.narr('궤 끝의 작은 숨구멍. 거기, 주황빛 테왁 하나와 손때 묻은 빗창이 있었다.', '', 4.2);
+    await c.say('@voice', '물속에선 욕심 내지 말라. 숨이 남았을 때 올라오는 게 상군이란다.', '— 순덕 할망의 목소리');
+    await c.say('@voice', '그날은… 검은 물이 너무 빨리 밀려왔지. 그래서 여기 숨을 남겼단다. 네가 올 줄 알았으니까.', '');
+    await c.say('@voice', '이 빗창을 가져가거라. 전복 대신, 이번엔 검은 숨을 떼어 내렴.', '');
+    await c.narr('호오이—', '물 위로 떠오르며, 할망의 숨비소리를 처음으로 따라 불렀다.', 4);
+    await c.fade(0, 1.2, true);
+  }).then(() => {
+    bag.gear.owned = bag.gear.owned ?? []; if (!bag.gear.owned.includes('weapon:halmang')) bag.gear.owned.push('weapon:halmang'); bag.gear.weapon = 'halmang';
+    bag.sum = (bag.sum ?? 0) + 1; hud(); stats.inc('story');
+    cine.fanfare({ icon: SKILL_ICONS.heom, kicker: '할망의 마지막 물질', title: '순덕 할망의 빗창', desc: `공격 +90% · 물속에서 숨이 덜 찬다 · 숨결 ${bag.sum} / 40` });
+  });
+}
 const marks = ISLAND && !INTRO && !TITLE && !ENDING ? createLandmarks({ scene, map, world, player, paintSign }) : null; // 명소
 window.__life = life; window.__marks = marks; setTimeout(() => { window.__isle = isleShrines; }, 0);
 // 흩어진 숨결
@@ -826,6 +851,7 @@ function act() {
   }
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
+  if (sea?.tryAct(fx, fy)) return;
   if (life?.tryAct(fx, fy)) return;
   if (talkFolk(fx, fy)) return;
   const it = items.find((i) => !i.taken && ((i.x === fx && i.y === fy) || (i.x === player.tx && i.y === player.ty)));
@@ -1061,6 +1087,7 @@ const stepSound = { d: 0 };
 // ---------------- camera
 const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vector3(0, 8.6, 16.5);
 const camTarget = new THREE.Vector3();
+let underK = 0;
 function updateCamera(dt) {
   if (cut?.cam.on) { camera.position.copy(cut.cam.pos); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
     if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.5; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.5; }
@@ -1070,7 +1097,8 @@ function updateCamera(dt) {
   // and not at all on the road out of an area
   if (!params.has('close') && !map.open && !walkAuto && !nearExit(player.fx, player.fy)) { goal.x = Math.max(7.5, Math.min(W - 7.5, goal.x)); goal.z = Math.max(2, Math.min(H - 5.5, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
-  camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom); camera.position.y += cine.cam.lift;
+  underK += ((sea?.active() ? 1 : 0) - underK) * Math.min(1, dt * 3);
+  camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom * (1 - underK * 0.66)); camera.position.y += cine.cam.lift;
   camera.lookAt(camTarget);
   if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.6; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.6; }
 }
@@ -1233,6 +1261,7 @@ function updateClimate(dt) {
     const k = climateAt(player.fx, player.fy);
     if (k && weather.set(k)) { drawWchip(); wchip.classList.remove('turn'); void wchip.offsetWidth; wchip.classList.add('turn'); } // the weather card turns over as the sky changes
   }
+  if (sea?.active()) return;
   const [n0, f0] = weather.W.fog ?? [70, 260];
   scene.fog.near += (n0 - scene.fog.near) * Math.min(1, dt * 0.4); scene.fog.far += (f0 - scene.fog.far) * Math.min(1, dt * 0.4);
   const fl = weather.flash?.() ?? 0; flashEl.style.opacity = String(fl * 0.55);
@@ -1470,6 +1499,7 @@ function loop() {
   life?.update(dt, t);
   updateFolk(dt);
   marks?.update(dt, t);
+  sea?.update(dt, t);
   // 숨결 4줌마다 할망의 힘: 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
   if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 4) > (bag.growthGiven ?? 0)) {
     bag.growthGiven = (bag.growthGiven ?? 0) + 1; openGrowth(); toast(`숨결 ${bag.growthGiven * 4}줌 · 할망의 힘`, '체력과 숨 중 하나를 키우자 (←→ 고르기 · E)');
@@ -1497,7 +1527,7 @@ function loop() {
     riding.head.rotation.x = player.moving ? Math.sin(t * 14) * 0.12 : 0.05;
   } else if (player.model) player.model.position.y = 0;
   for (const f of world.anims) f(t);
-  scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3).lerp(new THREE.Color(1.0, 0.85, 0.78), 0.4 * (1 - st.night));
+  if (!sea?.active()) scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3).lerp(new THREE.Color(1.0, 0.85, 0.78), 0.4 * (1 - st.night));
   const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
   for (const ms of world.matsList ?? [world.mats]) { if (ms.paper) ms.paper.emissiveIntensity = lampOn * 2.4; if (ms.pool) ms.pool.opacity = lampOn * 0.7; }
   for (const l of world.lights) {

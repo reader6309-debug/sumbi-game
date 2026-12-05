@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 
-export const WISP_COUNT = { village: 8, oreum: 10, cave: 5, cliff: 3, yeongsil: 2, wind: 2, jeju: 19 }; // the island: 19 by the named places + 굴 5 + 할망 1 + 신당 10 + 보스 4 + 오름 정상 1 = 40 // + 할망 1 · 신당 4 · 오름 정상 1 · 보스 4 = 40
+export const WISP_COUNT = { village: 8, oreum: 10, cave: 5, cliff: 3, yeongsil: 2, wind: 2, jeju: 16 }; // the island: 16 by the named places + 굴 5 + 할망 1 + 신당 12 (용왕 제단 포함) + 보스 4 + 오름 정상 1 + 할망의 마지막 물질 1 = 40 // + 할망 1 · 신당 4 · 오름 정상 1 · 보스 4 = 40
 export const WISP_TOTAL = Object.values(WISP_COUNT).reduce((a, b) => a + b, 0); // 33
 
 const START = { village: [20, 20], oreum: [26, 3], cave: [7, 5] };

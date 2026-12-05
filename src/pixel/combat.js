@@ -383,6 +383,7 @@ export function createCombat(ctx) {
         if (!useBreath(SKILLS.heom.landCost)) return;
         sumbiWave(p, 2.3, 2); return;
       }
+      if (ctx.diveDown?.()) return; // on the island: down to the sea floor (or back up)
       if (dive > 0 || !useBreath(25)) return;
       dive = 1.8 + (G().dive ?? 0); st.inv = Math.max(st.inv, dive); sfx('splash');
       for (let i = 0; i < 16; i++) spark(new THREE.Vector3(p.x + rnd(-0.3, 0.3), 0.05, p.y + rnd(-0.3, 0.3)), { mat: waterMats[i % 2], v: new THREE.Vector3(rnd(-1.5, 1.5), rnd(1, 3), rnd(-1.5, 1.5)), g: 8, life: 0.7, size: 0.06 });
@@ -571,7 +572,7 @@ export function createCombat(ctx) {
     st.breathMax = (st.baseBreath ?? (st.baseBreath = st.breathMax)) + (gx.breathMax ?? 0);
     if (gx.noBreath) { st.breath = st.breathMax; st.breathWait = 0; }
     else if (player.run && player.moving) { st.breath -= 16 * (MODS().run ?? 1) * Math.max(0.2, 1 + (gx.run ?? 0)) * dt; st.breathWait = 0.6; if (st.breath <= 0) { st.breath = 0; player.run = false; } }
-    if (water && !gx.noBreath) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * Math.max(0.2, 1 + (gx.waterBreath ?? 0)) * dt; st.breathWait = 0.6; }
+    if (water && !gx.noBreath && !ctx.under?.()) { st.breath -= (dive > 0 ? 10 : map.at(player.tx, player.ty) === T.SEA ? 5 : 2.5) * Math.max(0.2, 1 + (gx.waterBreath ?? 0)) * dt; st.breathWait = 0.6; }
     topUp();
     if (st.breathWait > 0) st.breathWait -= dt; else st.breath += 22 * (MODS().regen ?? 1) * (1 + (gx.regen ?? 0)) * dt;
     if (gx.heal) { healT += dt; if (healT >= gx.heal) { healT = 0; if (st.hp < st.hpMax && !st.dead) { st.hp++; drawHp(); } } }
