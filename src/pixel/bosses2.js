@@ -189,7 +189,7 @@ function wingVox(side) {
 }
 export function createBird(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: '용머리 해안을 맴도는 바다새의 왕', hp: 50, zone: Z });
+  const F = frame(ctx, { name: '검은 숨의 큰 새', sub: ctx.island ? '산방산 꼭대기를 맴도는 바다새의 왕' : '용머리 해안을 맴도는 바다새의 왕', hp: 50, zone: Z });
   const { st, bar, tg, sh } = F;
   const g = new THREE.Group(); scene.add(g);
   const body = voxMesh(birdVox(), E, [0, 0, 0]); body.castShadow = true; g.add(body);

@@ -506,7 +506,7 @@ function makeBoss(key, Z, base = 0) {
   const BD = BOSSDEF[key];
   const grp = new THREE.Group(); grp.position.y = base; scene.add(grp); // a boss up a mountain stands on its own floor
   return BD.make({ W, H, ground: ISLAND ? (x, z) => map.surface(x, z) - base : null,
-    scene: grp, map, player, saved, zone: Z, done: !!saved[BD.flag], power: bossPower(),
+    scene: grp, map, player, saved, zone: Z, done: !!saved[BD.flag], power: bossPower(), island: ISLAND,
     spark: (p, n, k) => combat.fx(base ? p.clone().setY(p.y + base) : p, n, k), hurt: (n) => combat.hurt(bossBlow(key, n)), toast, shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
     title: (a, b) => cine.areaTitle(a, b, 3.6),
     onStart: () => { dex.seen('foe', BD.dex); playMusic('boss', { fade: 0.6 }); },
@@ -562,6 +562,9 @@ function updateGauntlet(dt) {
     }
   }
 }
+// 싸움터는 비워 둔다: 억새·나무·바위 장식이 큰 것과의 싸움을 가리지 않게
+if (map.open && bossSites.length) { map.keep ??= new Uint8Array(map.W * map.H);
+  for (const b of bossSites) { const Z = b.Z; for (let y = Math.floor(Z.y - Z.ry - 2); y <= Z.y + Z.ry + 2; y++) for (let x = Math.floor(Z.x - Z.rx - 2); x <= Z.x + Z.rx + 2; x++) if (map.inb(x, y) && ((x + 0.5 - Z.x) / (Z.rx + 1.5)) ** 2 + ((y + 0.5 - Z.y) / (Z.ry + 1.5)) ** 2 <= 1) map.keep[map.idx(x, y)] = 1; } }
 function pickBoss() { // the boss whose place you are at (made the first time you come near)
   if (CAVE) return;
   let best = null, bd = 1e9;
@@ -1752,7 +1755,7 @@ function loop() {
   if (STILL && frames > 10) { window.__done = true; return; }
   if (LOGIC) setTimeout(loop, 0); else requestAnimationFrame(loop);
 }
-window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__stats = stats; window.__intro = () => intro; window.__boss = boss; window.__saved = saved; window.__bossSegs = () => (boss ? boss.segPos() : []);
+window.__player = player; window.__combat = combat; window.__cine = cine; window.__map = map; window.__eco = economy; window.__closet = closet; window.__dex = dex; window.__world = world; window.__shrines = shrines; window.__qlog = () => qlog; window.__quests = () => questList(); window.__bag = bag; window.__stats = stats; window.__intro = () => intro; window.__boss = boss; window.__bossNow = () => boss; window.__saved = saved; window.__bossSegs = () => (boss ? boss.segPos() : []);
 const intro = INTRO ? createIntro({
   scene, player, map, combat, grade, toast, bag, off: [VD?.ox ?? 0, VD?.oy ?? 0], flash: () => { const f = $('#hurt'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
   keyName: (id) => settings.keyLabel(id), mapOpen: () => mapui.isOpen(),
