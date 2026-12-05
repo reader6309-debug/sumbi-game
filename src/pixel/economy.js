@@ -3,6 +3,7 @@
 //  쓰기 — 장터(숨결이 깃든 무기·갑옷, 음식), 갈옷집·보부상(옷·장신구), 목장 말 뽑기
 //  탈것 — 내 말(H로 부르기), 들녘의 흑우(느리지만 힘이 세다)
 import * as THREE from 'three';
+import { pic } from './uiskin.js';
 import { voxMesh } from './voxel.js';
 import * as VM from './voxmodels.js';
 import { WATER } from './map.js';
@@ -260,7 +261,7 @@ export function createEconomy(ctx) {
     };
     openPanel({
       title: '주막 홀짝판 · 주모', footer: '←→ 판돈 · ↑↓ 고르기 · E 걸기 · Esc 일어나기',
-      top: () => `<div class="cardbox"><i>✊</i><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '주모가 엽전을 한 움큼 쥐었다. 홀일까, 짝일까?')}</span></div>${stakes(bet)}`,
+      top: () => `<div class="cardbox"><i>${pic('fist')}</i><span>${msg || ((bag.don ?? 0) < BETS[0] ? BROKE : '주모가 엽전을 한 움큼 쥐었다. 홀일까, 짝일까?')}</span></div>${stakes(bet)}`,
       key: (c) => { if (c === 'ArrowRight' || c === 'ArrowLeft') { bet = moveBet(bet, c); return true; } return false; },
       rows: () => [{ label: '홀 (엽전 수가 홀수)', right: '×1.9', on: () => play(true) }, { label: '짝 (엽전 수가 짝수)', right: '×1.9', on: () => play(false) }],
     });

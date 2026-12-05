@@ -133,11 +133,11 @@ export function buildMap() {
   for (let i = objects.length - 1; i >= 0; i--) { const o = objects[i]; if (o.x >= 50 && o.y >= 20.6 && o.y <= 23.4) objects.splice(i, 1); } // keep the road east clear (trees, signs)
   const M = { g, at, walls, objects, yards, name: 'village', height: () => 0, exits: [{ y: H - 1, x0: 26, x1: 27, to: 'oreum', spawn: [26, 1], dir: 'down', label: '오름 들녘' },
     { tiles: [[55, 21], [55, 22]], to: 'cliff', spawn: [53, 21], dir: 'left', label: '용머리 해안' },
-    { tiles: [[24, 3], [25, 3], [26, 3], [27, 3]], to: 'final', spawn: [28, 41], dir: 'up', label: '검은 숨의 섬', need: 'final' }] };
+    { tiles: [[24, 3], [25, 3], [26, 3], [27, 3]], to: 'final', spawn: [28, 41], dir: 'up', label: '우도', need: 'final' }] };
   const ps2 = shoreRow(6), bs2 = shoreRow(20);
   placeSigns(M, [
     { x: 50, y: 19, title: '동쪽 길', lines: [['→ 용머리 해안 · 바다의 신당', ''], ['큰길을 따라 동쪽 끝으로 가면 바다 절벽이 나온다.', '']] },
-    { x: 24, y: 24, title: '숨비마을', lines: [['어서 오세요, 숨비마을', ''], ['← 불턱 · 포구      ↑ 갯가      → 갈옷집 · 원담', ''], ['↓ 보리밭 · 오름 들녘', '']] },
+    { x: 24, y: 24, title: '하도리', lines: [['어서 오세요, 하도리', ''], ['← 불턱 · 포구      ↑ 갯가      → 갈옷집 · 원담', ''], ['↓ 보리밭 · 오름 들녘', '']] },
     { x: 17, y: bs2 + 2, title: '불턱', lines: [['불턱 · 해녀들이 물질 전후로 불을 피워 몸을 녹이던 돌담 쉼터', ''], ['여기서 물질 기술도 배우고 마을 소식도 나눴어요.', '']] },
     { x: 5, y: ps2 + 2, title: '도대불', lines: [['도대불 · 밤바다에 나간 배가 돌아올 때 길을 밝혀 주던 옛 등대', ''], ['밤이 되면 불이 켜집니다.', '']] },
     { x: 41, y: shoreRow(41) + 1, title: '원담', lines: [['원담 · 바다에 돌을 둥글게 쌓아 물고기를 잡던 담', ''], ['밀물에 들어온 물고기가 썰물이면 담 안에 갇혀요.', '']] },
@@ -264,13 +264,13 @@ export function buildOreumMap() {
   const M = { g, at, walls, objects, yards: [], name: 'oreum', heights, trail: trailSet, trailPts, inland: true, lookout, memorial,
     height: (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? 0 : heights[y * W + x],
     surface: oreumSurface,
-    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '숨비마을' },
+    exits: [{ y: 0, x0: 26, x1: 27, to: 'village', spawn: [26, H - 2], dir: 'up', label: '하도리' },
       { y: H - 1, x0: 26, x1: 27, to: 'yeongsil', spawn: [26, 1], dir: 'down', label: '영실' },
       { tiles: [[48, 7], [49, 7]], to: 'cave', spawn: [7, 3], dir: 'down', label: '불의 신당' }] };
   placeSigns(M, [
     { x: 46, y: 9, title: '굴 입구 비석', lines: [['비석에 새긴 글: "거문오름 불길이 바다로 흘러간 길"', ''], ['오름에서 흘러나온 용암이 바다까지 흐르며 굴을 여럿 만들었다고 한다.', ''], ['땅 아래로 이어진 굴 입구. 불의 신당이 잠들어 있다고 한다.', '']] },
     { x: lookout[0] + 1, y: lookout[1] + 1, onHill: true, title: '오름 정상', lines: [['오름 정상', ''], ['들녘이 한눈에 내려다보인다. (M 지도)', '']] },
-    { x: 28, y: 13, title: '갈림길', lines: [['↑ 숨비마을    ← 본향당 · 제주마 목장    → 오름 오르는 길', '']] },
+    { x: 28, y: 13, title: '갈림길', lines: [['↑ 하도리    ← 본향당 · 제주마 목장    → 오름 오르는 길', '']] },
     { x: 10, y: 22, title: '제주마 목장', lines: [['제주마 목장', ''], ['나라에 바치는 귀한 말(공마)이니 놀라게 하지 마세요.', ''], ['말 앞에서 E를 누르면 올라탈 수 있다.', '']] },
     { x: 11, y: 10, title: '본향당', lines: [['본향당: 마을을 지키는 본향신을 모신 당', ''], ['신목에 물색 천을 걸고 무사를 빌었어요. 조용히 들어가세요.', '']] },
     { x: trail[0].x - 1, y: trail[0].y - 1, title: '오름 오르는 길', lines: [['오름 오르는 길 · 정상까지', ''], ['송이는 밟으면 부서지니 길로만 다니세요.', ''], ['길에 검은 숨이 새어 나오는 구멍이 있어요. 조심!', '']] },

@@ -1,6 +1,7 @@
 // 장면 연출: 지역에 들어설 때 큰 지역 이름 카드와 내려앉는 카메라, 장면을 넘길 때 물빛 테두리의
 // 홍채(iris) 전환, 신당 능력을 얻을 때 레터박스·빛기둥·능력 카드.
 import * as THREE from 'three';
+import { skippable } from './skip.js';
 import { sfx } from './audio.js';
 
 export function createCinematic({ scene, player }) {
@@ -54,16 +55,17 @@ export function createCinematic({ scene, player }) {
   pillar.visible = rays.visible = false; scene.add(pillar, rays);
   let fan = null;
   function fanfare({ icon, kicker, title, desc }, done) {
-    st.busy = 1; setTimeout(() => sfx('get'), 1000);
+    st.busy = 1; const T = [setTimeout(() => sfx('get'), 1000)];
     $('#lb').classList.add('on');
-    fan = { t: 0, done };
+    fan = { t: 0, done, T };
+    fan.off = skippable(() => { if (!fan) return; fan.T.forEach(clearTimeout); fan.t = 5.79; const gg = $('#get'); gg.classList.remove('on', 'off'); $('#lb').classList.remove('on'); });
     player.dir = 'down';
     const g = $('#get');
     g.querySelector('img').src = icon; g.querySelector('small').textContent = kicker;
     g.querySelector('h1').textContent = title; g.querySelector('p').textContent = desc;
-    setTimeout(() => { g.classList.remove('off'); g.classList.add('on'); }, 1100);
-    setTimeout(() => { g.classList.add('off'); }, 4600);
-    setTimeout(() => { g.classList.remove('on', 'off'); $('#lb').classList.remove('on'); }, 5300);
+    T.push(setTimeout(() => { g.classList.remove('off'); g.classList.add('on'); }, 1100));
+    T.push(setTimeout(() => { g.classList.add('off'); }, 4600));
+    T.push(setTimeout(() => { g.classList.remove('on', 'off'); $('#lb').classList.remove('on'); }, 5300));
   }
 
   setR(maxR());
@@ -93,7 +95,7 @@ export function createCinematic({ scene, player }) {
       rays.position.set(player.group.position.x, player.group.position.y + 0.9, player.group.position.z);
       pillarMat.opacity = 0.32 * glow; rayMat.opacity = 0.45 * glow * (0.8 + 0.2 * Math.sin(t * 9));
       rays.rotation.y = t * 0.9; pillar.scale.set(1 + Math.sin(t * 3) * 0.05, 1, 1 + Math.sin(t * 3) * 0.05);
-      if (f > 5.8) { fan.done?.(); fan = null; st.busy = 0; st.raise = 0; }
+      if (f > 5.8) { const fd = fan.done; fan.off(); fan = null; st.busy = 0; st.raise = 0; fd?.(); }
     }
     cam.zoom = zoom; cam.lift = lift;
     // raised arms (item-get pose)

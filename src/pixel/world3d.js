@@ -2,6 +2,7 @@
 // cast shadows and glow at night. Ground and sea are flat pixel planes; walls and
 // houses are pixel-textured 3D blocks; trees, props and people are upright pixel cards.
 import * as THREE from 'three';
+import { paintSign } from './uiskin.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { W, H, T, WATER, trailDist } from './map.js';
 import { bakeGround } from './ground.js';
@@ -317,7 +318,11 @@ export function buildWorld(scene, map, sky) {
         pit.scale.set(1.45, 1, 1.0); pit.position.y = 0.03; m.add(pit);
         break;
       }
-      case 'sign': { m = voxMesh(VM.signVox(), E, [0, 0, 0]); block(o.x, o.y); break; }
+      case 'sign': { // the board carries its words (the place it stands for), burnt into the wood
+        m = new THREE.Group(); m.add(voxMesh(VM.signVox(), E, [0, 0, 0]));
+        if (o.title) { const face = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.5), new THREE.MeshStandardMaterial({ map: paintSign(THREE, o.title), roughness: 0.9 })); face.position.set(E / 2, 7.5 * E, E + 0.004); m.add(face); }
+        block(o.x, o.y); break;
+      }
       case 'harubang': { m = voxMesh(VM.harubang(), S, [0, 0, 0]); m.rotation.y = o.ry ?? 0; block(o.x, o.y); break; }
       case 'bangsatap': { m = voxMesh(VM.bangsatap(), E, [0, 0, 0]); block(o.x, o.y); break; }
       case 'tuft': tuftSpots.push(o); break;

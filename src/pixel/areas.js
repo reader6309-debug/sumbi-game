@@ -66,7 +66,7 @@ export function buildCliffMap() {
   scatter(M, 'tuft', T.GRASS, 0.12, 13);
   scatter(M, 'camellia', T.GRASS, 0.03, 14);
   for (const [x, y] of [[50, 33], [30, 36], [12, 34]]) M.objects.push({ kind: 'harubang', x: x + 0.5, y: y + 0.5, ry: 0.4 });
-  M.exits.push({ tiles: [[55, 21], [55, 22]], to: 'village', spawn: [53, 21], dir: 'left', label: '숨비마을' });
+  M.exits.push({ tiles: [[55, 21], [55, 22]], to: 'village', spawn: [53, 21], dir: 'left', label: '하도리' });
   M.enemySpots = [[33, 22], [28, 26], [45, 30], [22, 24], [36, 33]];
   M.spawnAt = [53, 21];
   placeSigns(M, [
@@ -162,11 +162,11 @@ export function buildFinalMap() {
   M.zones.clefts = [36, 31];
   scatter(M, 'rock', T.ROCK, 0.06, 41, {}, (x, y) => y > 30 && y < 38);
   scatter(M, 'pine', T.SAND, 0.05, 42);
-  M.exits.push({ tiles: [[27, 42], [28, 42], [29, 42]], to: 'village', spawn: [26, 5], dir: 'down', label: '숨비마을 앞바다' });
+  M.exits.push({ tiles: [[27, 42], [28, 42], [29, 42]], to: 'village', spawn: [26, 5], dir: 'down', label: '하도 앞바다' });
   M.enemySpots = [[20, 39], [36, 39], [16, 28], [40, 28]];
   M.spawnAt = [28, 41];
   placeSigns(M, [
-    { x: 30, y: 39, title: '검은 숨의 섬', lines: [['바다 안개 너머의 작은 섬. 모든 검은 숨이 여기서 흘러나온다.', ''], ['갈라진 땅은 방패연(C)으로 건너자.', '']] },
+    { x: 30, y: 39, title: '우도', lines: [['바다 안개 너머의 작은 섬. 모든 검은 숨이 여기서 흘러나온다.', ''], ['갈라진 땅은 방패연(C)으로 건너자.', '']] },
   ]);
   return M;
 }
@@ -175,5 +175,5 @@ export const NEW_AREAS = {
   cliff: { build: buildCliffMap, title: ['용머리 해안', '바다의 신당 · 검은 날개가 맴도는 절벽'], music: 'oreum' },
   yeongsil: { build: buildYeongsilMap, title: ['영실', '돌의 신당 · 오백장군 바위 골짜기'], music: 'oreum' },
   wind: { build: buildWindMap, title: ['섭지코지', '바람의 신당 · 거꾸로 부는 바람'], music: 'oreum' },
-  final: { build: buildFinalMap, title: ['검은 숨의 섬', '모든 검은 숨이 흘러나오는 곳'], music: 'cave' },
+  final: { build: buildFinalMap, title: ['우도', '모든 검은 숨이 흘러나오는 곳'], music: 'cave' },
 };

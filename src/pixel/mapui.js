@@ -132,7 +132,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
   document.body.appendChild(mini);
   const mg = mini.getContext('2d');
   const big = document.createElement('div'); big.id = 'bigmap'; big.className = 'hide';
-  big.innerHTML = `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망이 그린 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>M · Esc 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
+  big.innerHTML = `<div class="sheet"><div class="hd"><b>${areaName}</b><span>할망이 그린 물질 지도</span></div><canvas></canvas><div class="legend"></div><small>Tab 닫기 · 지나온 길은 물빛 선으로 남는다</small></div>`;
   document.body.appendChild(big);
   const bc = big.querySelector('canvas'); bc.width = base.width; bc.height = base.height;
   const bg = bc.getContext('2d');

@@ -2,6 +2,7 @@
 // 대본은 async 함수다. 도우미는 Promise를 돌려주고, 매 프레임 update(dt)가 그것을 진행한다.
 // Esc를 길게 누르면 건너뛴다: 그때부터 모든 기다림이 즉시 끝나고, 대본은 마지막 상태까지 단숨에 흘러간다.
 import * as THREE from 'three';
+import { skippable } from './skip.js';
 import { sfx } from './audio.js';
 
 export function createCutscene({ camera, fill = (t) => t }) {
@@ -11,7 +12,7 @@ export function createCutscene({ camera, fill = (t) => t }) {
     <div class="sub"><b></b><p></p><small></small><em>E</em></div>
     <div class="cards"></div>
     <div class="chapter"><small></small><h1></h1><p></p></div>
-    <div class="skip"><span>Esc 길게 눌러 건너뛰기</span><i></i></div>`;
+`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s);
   const st = { active: false, skip: false, hold: 0, holding: false };
@@ -118,24 +119,23 @@ export function createCutscene({ camera, fill = (t) => t }) {
       job(h, null).then(() => { if (advance) advance(); });
     });
   }
-  // ---- input while a scene runs: E/Space/Enter moves the words on, holding Esc skips. Nothing reaches the game.
+  // ---- input while a scene runs: E/Space/Enter moves the words on; holding Esc skips (skip.js, the same everywhere). Nothing reaches the game.
   function onKey(e) {
     if (!st.active) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    if (e.type === 'keydown') {
-      if (e.code === 'Escape') { st.holding = true; return; }
-      if (!e.repeat && ['KeyE', 'Space', 'Enter', 'KeyZ'].includes(e.code)) advance?.();
-    } else if (e.code === 'Escape') st.holding = false;
+    if (e.type === 'keydown' && !e.repeat && ['KeyE', 'Space', 'Enter', 'KeyZ'].includes(e.code)) advance?.();
   }
   addEventListener('keydown', onKey, true); addEventListener('keyup', onKey, true);
 
   // ---- run a script
   async function play(script, { onSkip } = {}) {
     st.active = true; st.skip = false; st.hold = 0; jobs = []; advance = null;
+    const offSkip = skippable(skipNow);
     el.classList.remove('hide'); document.body.classList.add('cinema', 'cutting');
     cam.pos.copy(camera.position); cam.look.set(0, 0, 0);
     const c = { wait, tween, shot, follow, walk, face, say, narr, fade, bars, chapter, cards, place, get skipping() { return st.skip; } };
     try { await script(c); } catch (err) { console.error(err); }
+    offSkip();
     if (st.skip) onSkip?.();
     for (const s of ['.sub', '.narr', '.chapter', '.cards']) $(s).classList.remove('on', 'off');
     $('.veil').style.opacity = '0'; $('.white').style.opacity = '0';
@@ -144,7 +144,7 @@ export function createCutscene({ camera, fill = (t) => t }) {
     setTimeout(() => { if (!st.active) el.classList.add('hide'); }, 800);
   }
   function skipNow() {
-    if (st.skip) return; st.skip = true; sfx('iris');
+    if (st.skip) return; st.skip = true;
     const list = jobs; jobs = [];
     for (const j of list) { try { j.fn?.(1, 0); } catch (e) { /* skipping */ } j.res(); }
     advance?.();
@@ -152,10 +152,6 @@ export function createCutscene({ camera, fill = (t) => t }) {
 
   function update(dt) {
     if (!st.active) return;
-    // hold Esc for a second to skip
-    st.hold = st.holding ? st.hold + dt : Math.max(0, st.hold - dt * 2);
-    $('.skip i').style.width = `${Math.min(1, st.hold) * 100}%`; el.classList.toggle('holding', st.hold > 0.05);
-    if (st.hold >= 1) skipNow();
     for (const j of [...jobs]) {
       j.t += dt; const k = Math.min(1, j.t / j.dur);
       const stop = j.fn ? j.fn(k, dt) : false;

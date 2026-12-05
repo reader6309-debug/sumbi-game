@@ -39,7 +39,7 @@ export const DEX = {
     moksa: ['목자 만석', '나라에 바칠 말을 기르는 목자. 백마 소문을 알고 있다.'],
   } },
   places: { name: '장소', items: {
-    village: ['숨비마을', '제주목 동쪽 하도의 바닷가 마을. 할망이 살던 곳.'],
+    village: ['하도리', '제주목 동쪽 끝의 바닷가 마을. 할망이 살던 곳.'],
     oreum: ['오름 들녘', '억새가 눈을 이고 선 중산간 들판. 목장과 본향당이 있다.'],
     cave: ['불의 신당', '거문오름 용암이 바다까지 흘러간 길. 용암동굴이 이어진다.'],
     haesin: ['해신당', '요왕(용왕)께 뱃길과 물질의 무사를 빌던 바닷가 당.'],
@@ -51,7 +51,7 @@ export const DEX = {
     cliff: ['용머리 해안', '바위가 용의 머리처럼 바다로 뻗은 절벽. 바다의 신당이 있다.'],
     yeongsil: ['영실', '오백장군 바위가 늘어선 한라산 골짜기. 돌의 신당이 있다.'],
     wind: ['섭지코지', '바람이 거꾸로 부는 곶. 바람의 신당이 있다.'],
-    final: ['검은 숨의 섬', '마을 앞바다 안개 너머의 섬. 모든 검은 숨이 흘러나오던 곳.'],
+    final: ['우도', '성산 앞바다 건너의 소 누운 모양 섬. 검은 안개에 덮여 모든 검은 숨이 흘러나오던 곳.'],
   } },
 };
 
@@ -80,7 +80,7 @@ export function createDex(ctx) {
     const cur = E[row];
     el.innerHTML = `<b>섬 도감</b><div class="pct">채운 만큼 ${total()}%</div><div class="tabs">${TABS.map(([, n], i) => `<span class="${i === tab ? 'on' : ''}">${n}</span>`).join('')}</div>
       <div class="grid">${E.map((e, i) => `<div class="${i === row ? 'on' : ''} ${e.ok ? 'ok' : e.seen ? 'seen' : 'no'} ${e.cat === 'places' ? 'pl' : ''}" ${e.color && e.ok ? `style="border-color:${e.color}"` : ''}>${e.ok || e.seen ? `<img src="${ctx.icon(e.cat, e.id)}">` : '<i>?</i>'}<span>${e.ok ? e.name : e.seen ? '???' : ''}</span></div>`).join('')}</div>
-      <div class="detail">${cur ? (cur.ok ? `<b ${cur.color ? `style="color:${cur.color}"` : ''}>${cur.name}</b><p>${cur.text}</p>` : cur.seen ? '<p>본 적은 있다. 그림자만 어렴풋이 기억난다.</p>' : '<p>아직 만나지 못했다.</p>') : ''}</div><small>Q 종류 · ↑↓ · A/D 고르기 · ←→ 메뉴 · Esc 닫기</small>`;
+      <div class="detail">${cur ? (cur.ok ? `<b ${cur.color ? `style="color:${cur.color}"` : ''}>${cur.name}</b><p>${cur.text}</p>` : cur.seen ? '<p>본 적은 있다. 그림자만 어렴풋이 기억난다.</p>' : '<p>아직 만나지 못했다.</p>') : ''}</div><small>방향키로 고르기 · Tab 닫기</small>`;
   }
   const open = () => { el.classList.remove('hide'); draw(); };
   const close = () => el.classList.add('hide');
@@ -96,7 +96,7 @@ export function createDex(ctx) {
     else if (code === 'Escape' || code === 'KeyB') { close(); return; }
     draw();
   }
-  return { seen, found, open, close, isOpen, key, pct: total };
+  return { seen, found, open, close, isOpen, key, pct: total, atTop: () => row < 4 };
 }
 
 // ---------------------------------------------------------------- pictures

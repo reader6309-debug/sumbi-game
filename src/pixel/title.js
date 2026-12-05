@@ -1,8 +1,9 @@
 // 시작 화면: 월드 세 칸 중 고르기 · 새 월드 만들기(주인공 성별·이름, 월드 이름) · 검은 화면 위 첫 이야기.
 import { listSlots, deleteSlot, SLOTS, josa } from './saves.js';
+import { skippable } from './skip.js';
 import { sfx, unlock } from './audio.js';
 
-const AREA_NAME = { village: '숨비마을', oreum: '오름 들녘', cave: '불의 신당' };
+const AREA_NAME = { jeju: '제주 섬', village: '하도리', oreum: '김녕 들녘', cave: '김녕사굴' };
 const when = (t) => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export function showTitle({ onLoad, onNew }) {
@@ -17,7 +18,7 @@ export function showTitle({ onLoad, onNew }) {
     return `<div class="slot ${on}" data-i="${i}">
       <div class="who ${h.gender === 'f' ? 'f' : 'm'}"></div>
       <div class="info"><b>${s.world || '이름 없는 월드'}</b>
-        <span>${h.name || '…'} · ${AREA_NAME[s.state?.map] ?? '숨비마을'} · 할망의 숨결 ${s.state?.bag?.sum ?? 0}/40</span>
+        <span>${h.name || '…'} · ${AREA_NAME[s.state?.map] ?? '제주 섬'} · 할망의 숨결 ${s.state?.bag?.sum ?? 0}/40</span>
         <small>${s.savedAt ? `마지막 저장 ${when(s.savedAt)}` : ''}</small></div>
       ${confirmDel === i ? '<em class="del">지우려면 한 번 더 Delete</em>' : ''}</div>`;
   }
@@ -88,8 +89,9 @@ export function prologue(hero, world, done) {
     ['', '— 오랜 세월 수많은 아이들에게 모험을 건네준 「젤다의 전설」과 닌텐도에 존경을 담아 —'],
   ];
   let i = 0;
+  const offSkip = skippable(() => { i = lines.length; next(); });
   const next = () => {
-    if (i >= lines.length) { el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 1200); return; }
+    if (i >= lines.length) { if (next.out) return; next.out = true; offSkip(); clearTimeout(next.h); el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 1200); return; }
     const [a, b] = lines[i++];
     el.innerHTML = `<p class="${a ? '' : 'credit'}">${a || b}</p>${a && b ? `<p class="sub">${b}</p>` : ''}<small>E 넘기기</small>`;
     sfx(i === 1 ? 'chime' : 'blip');
@@ -99,7 +101,6 @@ export function prologue(hero, world, done) {
     if (!el.isConnected) { removeEventListener('keydown', onKey, true); return; }
     e.preventDefault(); e.stopImmediatePropagation();
     if (['KeyE', 'Enter', 'Space'].includes(e.code)) next();
-    if (e.code === 'Escape') { i = lines.length; next(); }
   }, true);
   next();
 }

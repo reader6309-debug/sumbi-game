@@ -1,5 +1,6 @@
 // 엔딩: 불의 신당을 깨고 바닷가로 나오면, 해 질 녘 바다 위로 할망의 숨결이 떠오른다.
 import * as THREE from 'three';
+import { skippable } from './skip.js';
 import { buildCharacter } from './voxmodels.js';
 import { sfx, playMusic } from './audio.js';
 import { HALMANG } from './intro.js';
@@ -63,10 +64,10 @@ export function playEnding(ctx) {
     for (let i = motes.length - 1; i >= 0; i--) { const m = motes[i]; m.position.addScaledVector(m.userData.v, dt); m.userData.v.y *= 0.995; m.rotation.y += dt * 3; if (m.position.y > 9) { scene.remove(m); motes.splice(i, 1); } }
   }
   function finish() {
-    if (st.done) return; st.done = true;
+    if (st.done) return; st.done = true; offSkip?.();
     credits.classList.add('out'); lb?.classList.remove('on'); document.body.classList.remove('cinema');
     setTimeout(() => { credits.remove(); ctx.onDone(); }, 1500);
   }
-  addEventListener('keydown', (e) => { if (st.rolled && !st.done && e.code === 'Escape') finish(); });
+  const offSkip = skippable(() => finish()); // Esc 길게: the whole ending, from the first frame
   return { update, busy: () => !st.done };
 }

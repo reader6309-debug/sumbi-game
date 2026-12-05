@@ -106,7 +106,8 @@ export function createStory(env) {
   }
 
   // ------------------------------------------------------------ 사흘 뒤: 손주의 귀향
-  async function arrival({ npcs, sum, hero, after }) {
+  async function arrival({ npcs, sum, hero, after, off = [0, 0] }) {
+    const X = (x) => x + off[0], Z = (z) => z + off[1], V = (x, y, z) => [X(x), y, Z(z)]; // the village may sit anywhere on the island
     const N = (id) => npcs.find((n) => n.id === id)?.actor;
     const old = N('old'), sang = N('sang'), okja = N('okja');
     const W2 = (x, y) => [x + 0.5, y + 0.5]; // tile → world
@@ -116,7 +117,7 @@ export function createStory(env) {
     const wisp = keep(new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.6, 1.8), transparent: true, opacity: 0 })));
     const wLight = new THREE.PointLight(0x8cf0ff, 0, 4, 1.6); wisp.add(wLight);
     const twLight = new THREE.PointLight(0xffd8a0, 0, 3, 1.6); tw.add(twLight);
-    const heroTile = [17.9, 11.4];
+    const heroTile = [X(17.9), Z(11.4)];
     let lift = 1;
     const setLift = (v) => { lift = v; grade.uniforms.uLift.value = v; };
 
@@ -124,10 +125,10 @@ export function createStory(env) {
       c.bars(true);
       await c.fade(1, 0);
       // put everyone in place
-      boat.position.set(7.0, -0.38, -9);
-      player.cutY = 0.2; player.fx = 6.5; player.fy = -9.9; player.dir = 'down'; c.place(player);
+      boat.position.set(X(7.0), -0.38, Z(-9));
+      player.cutY = 0.2; player.fx = X(6.5); player.fy = Z(-9.9); player.dir = 'down'; c.place(player);
       if (old) { c.face(old, 'left'); } if (sang) c.face(sang, 'down'); if (okja) c.face(okja, 'left');
-      const [ox, oz] = old ? W2(old.fx, old.fy) : [20.5, 11.5];
+      const [ox, oz] = old ? W2(old.fx, old.fy) : [X(20.5), Z(11.5)];
       tw.position.set(ox - 0.3, 0.62, oz + 0.15);
       sfx('wave');
       await c.narr('사흘 동안, 바다는 아무것도 돌려주지 않았다.', '', 3.4);
@@ -135,33 +136,33 @@ export function createStory(env) {
 
       // the boat comes in from the open sea
       playMusic('arrival', { fade: 3, loop: false });
-      await c.shot([14.5, 3.6, -5.5], [7.0, 0.4, 2.0]);
+      await c.shot(V(14.5, 3.6, -5.5), V(7.0, 0.4, 2.0));
       c.fade(0, 2.4);
-      const sail = c.tween(9.5, (k) => { boat.position.z = -9 + k * 17.6; boat.rotation.z = Math.sin(k * 20) * 0.02; player.fx = 6.5; player.fy = boat.position.z - 0.5 - 0.9; c.place(player); }, (k) => 1 - (1 - k) ** 2);
-      c.shot([11.5, 2.8, 1.5], [7.0, 0.6, 8.6], 9.5, (k) => k);
+      const sail = c.tween(9.5, (k) => { boat.position.z = Z(-9) + k * 17.6; boat.rotation.z = Math.sin(k * 20) * 0.02; player.fx = X(6.5); player.fy = boat.position.z - 0.5 - 0.9; c.place(player); }, (k) => 1 - (1 - k) ** 2);
+      c.shot(V(11.5, 2.8, 1.5), V(7.0, 0.6, 8.6), 9.5, (k) => k);
       await c.narr('육지에서 부고를 받은 손주가 바닷길을 건너 섬으로 돌아왔다.', '', 4.4);
       await c.narr('어린 날 여름마다 숨비소리를 듣던, 할망의 바다로.', '', 3.6);
       await sail;
 
       // a closer look, then the hop onto the rocks
-      await c.shot([9.9, 1.7, 5.6], [6.9, 0.8, 8.3]);
+      await c.shot(V(9.9, 1.7, 5.6), V(6.9, 0.8, 8.3));
       player.dir = 'down';
       await c.say('{name}', '……할망.', '');
       player.dir = 'down';
       const [fx0, fy0] = [player.fx, player.fy];
-      await c.tween(0.55, (k) => { player.fx = fx0 + (6.0 - fx0) * k; player.fy = fy0 + (10.0 - fy0) * k; player.moving = 1; player.place(); player.group.position.y = 0.2 * (1 - k) + Math.sin(k * Math.PI) * 0.5; });
+      await c.tween(0.55, (k) => { player.fx = fx0 + (X(6.0) - fx0) * k; player.fy = fy0 + (Z(10.0) - fy0) * k; player.moving = 1; player.place(); player.group.position.y = 0.2 * (1 - k) + Math.sin(k * Math.PI) * 0.5; });
       player.cutY = null; player.moving = 0; c.place(player); sfx('step');
 
       // up the shore to the 불턱, the camera walking alongside
       c.follow(player, [0.9, 4.4, -6.2], 0.7, 2.4);
-      const walk = c.walk(player, [[8, 11], [10, 12], [16, 12], heroTile], 2.3);
+      const walk = c.walk(player, [[X(8), Z(11)], [X(10), Z(12)], [X(16), Z(12)], heroTile], 2.3);
       await c.wait(1.2);
       await c.narr('불턱에는 함께 물질하던 해녀들이 모여 있었다.', '', 3.4);
       await walk;
       c.face(player, 'right');
 
       // the women at the 불턱
-      await c.shot([19.2, 5.2, 4.0], [19.4, 0.7, 11.1], 1.6);
+      await c.shot(V(19.2, 5.2, 4.0), V(19.4, 0.7, 11.1), 1.6);
       if (okja) c.face(okja, 'left');
       await c.say('옥자 삼춘', '아이고, {name:아}… 이 먼 길을 혼자 완?', '아이고, {name:아}… 이 먼 길을 혼자 왔니?');
       await c.say('춘자 할망', '이거 느네 할망 테왁이여.', '이건 너희 할머니 테왁이야.');
@@ -191,17 +192,17 @@ export function createStory(env) {
 
       // a wisp of breath leaves the float and settles by the 불턱
       wisp.position.copy(tw.position).add(new THREE.Vector3(0, 0.25, 0)); wisp.material.opacity = 1; wLight.intensity = 3;
-      const target = sum ? sum.position.clone() : new THREE.Vector3(19, 0.9, 8.9);
+      const target = sum ? sum.position.clone() : new THREE.Vector3(X(19), 0.9, Z(8.9));
       const a = wisp.position.clone(), ctl = a.clone().lerp(target, 0.5).add(new THREE.Vector3(0, 1.8, 0));
-      c.shot([22.8, 2.3, 8.6], [18.6, 1.0, 9.8], 2.6);
+      c.shot(V(22.8, 2.3, 8.6), V(18.6, 1.0, 9.8), 2.6);
       await c.tween(2.8, (k) => { const q = new THREE.Vector3(); q.copy(a).multiplyScalar((1 - k) ** 2).addScaledVector(ctl, 2 * k * (1 - k)).addScaledVector(target, k * k); wisp.position.copy(q); twLight.intensity = 4 * (1 - k); });
       if (sum) sum.visible = true; wisp.material.opacity = 0; wLight.intensity = 0; sfx('chime');
       await c.say('춘자 할망', '…순덕이 숨이여. 할망 숨이 아직 이 바당에 남아 이신 거라.', '…순덕이의 숨이야. 할머니의 숨이 아직 이 바다에 남아 있는 거야.');
 
       // then the sea answers: black breath rising on the horizon
       playMusic('fog', { fade: 2 });
-      await c.shot([19.6, 2.1, 12.3], [21.5, 3.4, -14], 2.2);
-      fx.start([{ x: 8, y: -0.3, z: -18, size: 2.4, rate: 7, rise: 2.6 }, { x: 27, y: -0.3, z: -24, size: 3.2, rate: 9, rise: 3.0 }, { x: 44, y: -0.3, z: -16, size: 2.2, rate: 6, rise: 2.4 }]);
+      await c.shot(V(19.6, 2.1, 12.3), V(21.5, 3.4, -14), 2.2);
+      fx.start([{ x: X(8), y: -0.3, z: Z(-18), size: 2.4, rate: 7, rise: 2.6 }, { x: X(27), y: -0.3, z: Z(-24), size: 3.2, rate: 9, rise: 3.0 }, { x: X(44), y: -0.3, z: Z(-16), size: 2.2, rate: 6, rise: 2.4 }]);
       sfx('thunder'); env.shake(0.5);
       c.tween(2.5, (k) => setLift(1 - k * 0.32));
       await c.wait(1.6);

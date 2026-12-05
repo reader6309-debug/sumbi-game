@@ -37,7 +37,9 @@ export function createShrines(ctx) {
   const { scene, map, world, player, mapName } = ctx;
   const done = ctx.saved.shrines ?? {};
   const surf = (x, y) => (map.surface ? map.surface(x, y) : 0);
-  const sites = shrineSites(mapName);
+  // on the open island a place's puzzles sit at its offset
+  const ox = ctx.ox ?? 0, oy = ctx.oy ?? 0, mv = (p) => [p[0] + ox, p[1] + oy];
+  const sites = shrineSites(mapName).map((s0) => { const s = { ...s0 }; for (const k of ['altar']) if (s[k]) s[k] = mv(s[k]); for (const k of ['targets', 'stones', 'posts', 'lamps']) if (s[k]) s[k] = s[k].map(mv); if (s.clear) s.clear = [s.clear[0] + ox, s.clear[1] + oy, s.clear[2] + ox, s.clear[3] + oy]; return s; });
   const S = 1 / 16, E = 1 / 8;
   const anims = [];
 

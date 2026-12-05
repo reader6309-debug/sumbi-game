@@ -108,7 +108,7 @@ function columnVox(seed, h) {
   return v;
 }
 function basaltRing(ctx, zone) {
-  const surf = (x, z) => (ctx.map?.surface ? ctx.map.surface(x, z) : 0);
+  const surf = (x, z) => (ctx.ground ? ctx.ground(x, z) : ctx.map?.surface ? ctx.map.surface(x, z) : 0);
   const geos = [0, 1, 2].map((k) => { const v = columnVox(k * 13 + 1, 22 + k * 4); return { v, h: (22 + k * 4) * E }; });
   const meshes = geos.map((g) => ({ g, im: null, list: [] }));
   const rx = zone.rx + 0.55, ry = zone.ry + 0.55, per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));

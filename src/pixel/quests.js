@@ -1,11 +1,12 @@
 // 퀘스트 목록 (J): every task with where to go and how to do it. Guidance (beacon, trail, minimap arrow)
 // only follows the quest you choose to track — wandering stays free.
 import { sfx } from './audio.js';
+import { pic } from './uiskin.js';
 
 export function createQuestLog(ctx) {
   const el = document.createElement('div'); el.id = 'qlog'; el.className = 'hide'; document.body.appendChild(el);
   let open = false, row = 0;
-  const AREA = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴', cliff: '용머리 해안', yeongsil: '영실', wind: '섭지코지', final: '검은 숨의 섬' };
+  const AREA = { village: '바닷가 마을', oreum: '오름 들녘', cave: '김녕굴', cliff: '용머리 해안', yeongsil: '영실', wind: '섭지코지', final: '우도' };
 
   function sorted() {
     const all = ctx.list();
@@ -18,15 +19,15 @@ export function createQuestLog(ctx) {
     const todo = L.filter((q) => !q.done && !q.locked).length;
     el.innerHTML = `<b>퀘스트</b><span class="pct">할 수 있는 일 ${todo}개 · 빨리 끝낼 수 있는 순</span>
       <div class="cols"><ul>${L.map((q, i) => `<li class="${i === row ? 'on' : ''} ${q.done ? 'done' : q.locked ? 'locked' : ''} ${q.main && !q.done ? 'main' : ''}">
-        <i>${q.done ? '✔' : q.locked ? '🔒' : q.id === tracked ? '★' : '·'}</i><span>${q.title}</span><em>${q.done ? '완료' : q.locked ? '잠김' : `${AREA[q.area] ?? ''} · 약 ${q.est}분`}</em></li>`).join('')}</ul>
+        <i>${pic(q.done ? 'done' : q.locked ? 'closed' : q.id === tracked ? 'track' : 'todo')}</i><span>${q.title}</span><em>${q.done ? '완료' : q.locked ? '잠김' : `${AREA[q.area] ?? ''} · 약 ${q.est}분`}</em></li>`).join('')}</ul>
       <div class="detail">${cur ? `<h4>${cur.title}</h4>
-        <p class="where">📍 ${AREA[cur.area] ?? ''} · ${cur.where}</p>
-        ${cur.locked ? `<p class="lock">🔒 ${cur.locked}</p>` : ''}
+        <p class="where">${pic('pin')} ${AREA[cur.area] ?? ''} · ${cur.where}</p>
+        ${cur.locked ? `<p class="lock">${pic('closed')} ${cur.locked}</p>` : ''}
         <ol>${cur.how.map((h) => `<li>${h}</li>`).join('')}</ol>
         ${cur.progress ? `<p class="prog">${cur.progress}</p>` : ''}
         ${cur.reward ? `<p class="prog">얻는 힘 · ${cur.reward}</p>` : ''}
         ${cur.done ? '<p class="ok">이미 끝낸 일이다.</p>' : cur.locked ? '' : cur.main && ctx.storyLocked?.() ? '<p class="trk">이야기 퀘스트 · 길 안내가 언제나 켜져 있다</p>' : cur.id === tracked ? '<p class="trk">★ 추적 중 · E를 다시 누르면 추적을 멈춘다</p>' : '<p class="trk">E · 이 퀘스트를 추적한다 (빛기둥·빛 발자국·미니맵이 길을 알려 준다)</p>'}` : ''}</div></div>
-      <small>↑↓ 고르기 · E 추적 켜기/끄기 · J · Esc 닫기</small>`;
+      <small>↑↓ 고르기 · E 추적 켜기/끄기 · Tab 닫기</small>`;
   }
   function show() { open = true; row = 0; const t = ctx.tracked(); const L = sorted(); const i = L.findIndex((q) => q.id === t); if (i >= 0) row = i; render(); el.classList.remove('hide'); sfx('blip'); }
   function close() { open = false; el.classList.add('hide'); }
@@ -44,5 +45,5 @@ export function createQuestLog(ctx) {
     }
     render();
   }
-  return { open: show, close, isOpen: () => open, key };
+  return { open: show, close, isOpen: () => open, key, atTop: () => row === 0 };
 }

@@ -2,6 +2,7 @@
 // 새 월드마다 반드시 거친다. 할 일 하나를 끝내야 다음 할 일이 열린다.
 // 마지막 할 일을 마치면 해무가 밀려오고 검은 숨이 솟구친다. 숨이 다하면 "사흘 뒤" → 본 이야기.
 import * as THREE from 'three';
+import { skippable } from './skip.js';
 import { WATER } from './map.js';
 import { sfx, playMusic } from './audio.js';
 
@@ -46,11 +47,13 @@ export function createIntro(ctx) {
   }
   function caption(lines, ms = 2600) {
     return new Promise((res) => {
-      let i = 0;
+      let i = 0, h = 0, over = false;
+      const off = skippable(() => { over = true; clearTimeout(h); cap.classList.remove('on'); res('skip'); });
       const next = () => {
-        if (i >= lines.length) { cap.classList.remove('on'); setTimeout(res, 600); return; }
+        if (over) return;
+        if (i >= lines.length) { over = true; off(); cap.classList.remove('on'); setTimeout(res, 600); return; }
         cap.textContent = lines[i++]; cap.classList.remove('on'); void cap.offsetWidth; cap.classList.add('on');
-        setTimeout(next, ms);
+        h = setTimeout(next, ms);
       };
       next();
     });
@@ -67,7 +70,9 @@ export function createIntro(ctx) {
   function beginFog() {
     st.stage = 'fog'; st.t = 0;
     playMusic('fog', { fade: 3 });
-    ctx.toast('바다가… 검게 물든다.', '해무가 밀려온다');
+    ctx.toast('바다가… 검게 물든다.', '검은 숨이 몰려온다 · 버틸 수 있을 만큼 버티자');
+    st.spawnT = 1.2; st.gap = 3.0; st.final = 0;
+    combat.st.floorHp = 1; combat.st.noHeal = true; // she is not killed by a blow: the dark takes her when she has nothing left
   }
   function end() {
     if (st.ending) return; st.ending = true;
@@ -79,8 +84,7 @@ export function createIntro(ctx) {
   }
   function after() {
     setTimeout(async () => {
-      await caption(['숨이 다했다.', '그날, 순덕 할망은 끝내 물 밖으로 나오지 않았다.'], 3000);
-      await caption(['사흘 뒤'], 2400);
+      if (await caption(['숨이 다했다.', '그날, 순덕 할망은 끝내 물 밖으로 나오지 않았다.'], 3000) !== 'skip') await caption(['사흘 뒤'], 2400);
       ctx.finish();
     }, 1800);
   }
@@ -102,16 +106,28 @@ export function createIntro(ctx) {
     }
     if (st.stage === 'fog') {
       st.t += dt;
-      st.fog = Math.min(1, st.fog + dt / 7);
+      // the haze only thickens a little while she fights; the grey comes at the very end
+      if (!st.final) st.fog = Math.min(0.34 + 0.12 * Math.min(1, st.t / 60), st.fog + dt / 10);
+      // the black breath comes slowly, then faster and faster, more at once, from every side
       st.spawnT -= dt;
-      if (st.spawnT <= 0 && st.spawned < 12) {
-        st.spawnT = 1.8; st.spawned++;
-        const a = Math.random() * Math.PI * 2, r = 3.5 + Math.random() * 2;
-        combat.spawn(Math.max(1, Math.min(54, player.fx + 0.5 + Math.cos(a) * r)), Math.max(1, Math.min(8, player.fy + 0.5 + Math.sin(a) * r * 0.5)), Math.random() < 0.3 ? 'jar' : 'grunt');
+      const alive = combat.enemies.filter((e) => !e.dying).length;
+      if (st.spawnT <= 0 && !st.final && alive < 26) {
+        st.gap = Math.max(0.28, st.gap * 0.86); st.spawnT = st.gap;
+        const n = st.t < 14 ? 1 : st.t < 30 ? 2 : 3;
+        for (let k = 0; k < n; k++) {
+          st.spawned++;
+          const a = Math.random() * Math.PI * 2, r = 3.2 + Math.random() * 2.4;
+          const kind = st.t > 22 && Math.random() < 0.22 ? 'brute' : Math.random() < 0.3 ? 'jar' : 'grunt';
+          const [ox, oy] = ctx.off ?? [0, 0]; // the village's place on the island
+          combat.spawn(Math.max(ox + 1, Math.min(ox + 54, player.fx + 0.5 + Math.cos(a) * r)), Math.max(oy + 1, Math.min(oy + 13, player.fy + 0.5 + Math.sin(a) * r * 0.6)), kind);
+        }
       }
       combat.st.breathWait = 0.6; // no catching breath in the fog
-      combat.st.breath = Math.max(0, combat.st.breath - dt * 4);
-      if (combat.st.hp <= 0 || combat.st.breath <= 0 || st.t > 40) end();
+      combat.st.breath = Math.max(4, combat.st.breath - dt * 1.2);
+      // past a point no one could hold it back: the cold black water seeps in, however well she fights
+      if (st.t > 48) { st.seep = (st.seep ?? 0) + dt; if (st.seep > 3.2) { st.seep = 0; if (combat.st.hp > 1) { combat.st.hp -= 1; combat.redraw(); ctx.flash?.(); } } }
+      if (!st.final && combat.st.hp <= 1) { st.final = st.t; ctx.toast('숨이… 모자라다.', ''); }
+      if (st.final) { st.fog = Math.min(1, st.fog + dt / 2.6); combat.st.inv = 9; if (st.t - st.final > 2.8) { combat.st.floorHp = 0; end(); } }
     }
     const f = st.fog;
     scene.fog.near = base.near + (2.5 - base.near) * f; scene.fog.far = base.far + (13 - base.far) * f;
@@ -120,5 +136,5 @@ export function createIntro(ctx) {
   }
   // 설정 → 튜토리얼 건너뛰기: straight to the story
   function skip() { if (st.ending) return; st.ending = true; goal.classList.add('hide'); el.classList.remove('play'); el.classList.add('dark'); playMusic(null, { fade: 1 }); setTimeout(() => ctx.finish(), 900); }
-  return { update, st, end, skip, busy: () => st.ending || st.stage === 'opening' };
+  return { update, st, end, skip, fog: beginFog, busy: () => st.ending || st.stage === 'opening' };
 }

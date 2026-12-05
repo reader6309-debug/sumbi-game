@@ -1,0 +1,50 @@
+// 건너뛰기: 게임 안의 모든 연출(프롤로그 · 컷신 · 튜토리얼 자막 · 힘 얻는 장면 · 엔딩)은 같은 방법으로 넘긴다 — Esc를 길게.
+// 연출이 시작될 때 skippable(넘길 때 할 일)을 부르고, 끝나면 돌려받은 함수를 부른다. 맨 위(가장 최근)의 것 하나만 넘어간다.
+import { sfx } from './audio.js';
+
+const stack = [];
+const HOLD = 0.7; // seconds
+let el = null, hold = 0, holding = false, swallow = false, last = 0;
+function ensure() {
+  if (el) return;
+  el = document.createElement('div'); el.id = 'skiphint';
+  el.innerHTML = '<kbd>Esc</kbd><span>길게 눌러 건너뛰기</span><i><b></b></i>';
+  document.body.appendChild(el);
+}
+function show() { el?.classList.toggle('on', stack.length > 0); }
+export function skippable(fn) {
+  ensure();
+  const h = { fn }; stack.push(h); show();
+  return () => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); show(); };
+}
+export const skipActive = () => stack.length > 0;
+
+// capture phase, registered first: while something can be skipped, Esc belongs to the skip and to nothing else.
+// After a skip the held Esc is swallowed until it is let go, so it never falls through into the settings.
+addEventListener('keydown', (e) => {
+  if (e.code !== 'Escape') return;
+  if (swallow || stack.length) { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (!swallow && stack.length) holding = true;
+}, true);
+addEventListener('keyup', (e) => {
+  if (e.code !== 'Escape') return;
+  if (swallow || stack.length) { e.preventDefault(); e.stopImmediatePropagation(); }
+  holding = false; swallow = false;
+}, true);
+addEventListener('blur', () => { holding = false; });
+
+function tick(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+  if (stack.length && el) {
+    hold = holding ? hold + dt / HOLD : Math.max(0, hold - dt * 3);
+    el.querySelector('b').style.width = `${Math.min(1, hold) * 100}%`;
+    el.classList.toggle('holding', hold > 0.02);
+    if (hold >= 1) {
+      hold = 0; holding = false; swallow = true; sfx('iris');
+      const h = stack.pop(); show();
+      try { h.fn(); } catch (err) { console.error(err); }
+    }
+  } else hold = 0;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);

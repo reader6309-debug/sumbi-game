@@ -137,7 +137,7 @@ export function createWardrobe(ctx, saved) {
       }).join('') : '<div class="empty">아직 없다</div>';
     }
     const title = st.mode === 'shop' ? SHOPS[st.shop] : '옷장';
-    const help = st.mode === 'shop' ? '←→ 종류 · ↑↓ 고르기 · E 사기/팔기 · Esc 나가기' : 'Q 종류 · ↑↓ 고르기 · E 입기 · ←→ 메뉴 · Esc 닫기';
+    const help = st.mode === 'shop' ? '←→ 종류 · ↑↓ 고르기 · E 사기/팔기 · Esc 나가기' : '↑↓ 고르기 · ←→ 종류 · E 입기 · Tab 닫기';
     const cur = R[st.row];
     el.innerHTML = `<b>${title}</b><div class="don">엽전 <strong>${ctx.bag.don}</strong></div>${head}<div class="list">${body}</div>${tab.id !== 'sell' ? detail(cur) : ''}<small>${help}</small>`;
     const trial = { ...st.wear };

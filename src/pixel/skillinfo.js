@@ -13,7 +13,7 @@ export function createSkillInfo(ctx) {
       ${has ? `<div class="head"><img src="${ICONS[id]}"><div><h3>${s.name}</h3><p>${s.desc}</p><small>얻은 곳 · ${s.shrine} · 숨 ${s.cost}${s.landCost ? ` (땅 ${s.landCost})` : ''}</small></div></div>
         <ul>${s.use.map((u) => `<li>${u}</li>`).join('')}</ul><div class="tip"><b>요령</b> ${s.tip}</div>`
       : `<div class="head locked"><i>?</i><div><h3>아직 얻지 못한 힘</h3><p>${s.shrine}의 신을 깨우면 얻는다.</p></div></div>`}
-      <small class="foot">↑↓ 다른 힘 · ${owned.length > 1 ? 'Q 쓸 힘 바꾸기 · ' : ''}←→ 메뉴 · Esc 닫기</small>`;
+      <small class="foot">←→ 다른 힘 · ${owned.length > 1 ? 'Q 쓸 힘 바꾸기 · ' : ''}Tab 닫기</small>`;
   }
   function show() { open = true; const cur = ctx.current(); sel = Math.max(0, ORDER.indexOf(cur)); el.classList.remove('hide'); draw(); sfx('blip'); }
   function close() { open = false; el.classList.add('hide'); }

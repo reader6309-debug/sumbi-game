@@ -92,6 +92,16 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
       if (land[i]) elev[i] += add; else if (add > 6) { elev[i] = add - 4; land[i] = 1; } // 일출봉 stands in the sea
     }
   }
+  // 산방산 정상: a level shelf of rock on top of the bell-shaped mountain — the great bird's nest
+  let birdArena = null;
+  { const o = oreums.find((q) => q.id === 'sanbang'); if (o) {
+    const top = elev[idx(Math.round(o.x), Math.round(o.y))] - 6, R = 11;
+    for (let y = Math.floor(o.y - R - 4); y <= o.y + R + 4; y++) for (let x = Math.floor(o.x - R - 4); x <= o.x + R + 4; x++) {
+      if (!inb(x, y)) continue; const i = idx(x, y), d = Math.hypot(x + 0.5 - o.x, y + 0.5 - o.y);
+      if (d < R) elev[i] = top + (fbm(x / 3, y / 3, 9) - 0.5) * 1.2; else if (d < R + 4) elev[i] = Math.min(elev[i], top + (d - R) * 6);
+    }
+    birdArena = { x: o.x, y: o.y, rx: 8.5, ry: 6.2, base: top / M_PER_UNIT };
+  } }
   // the 백록담 crater at the summit
   for (let y = Math.floor(sy - 14); y <= sy + 14; y++) for (let x = Math.floor(sx - 14); x <= sx + 14; x++) {
     if (!inb(x, y)) continue; const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy) / 12; if (d >= 1) continue;
@@ -147,7 +157,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
     }
     const ox = Math.round(ax - d.anchorLocal[0]), oy = Math.round(ay - d.anchorLocal[1]);
     let base = d.base;
-    if (base == null) { let sum = 0, n = 0; for (let y = 0; y < LH; y += 4) for (let x = 0; x < LW; x += 4) { const X = x + ox, Y = y + oy; if (inb(X, Y) && land[idx(X, Y)]) { sum += elev[idx(X, Y)]; n++; } } base = n ? sum / n / M_PER_UNIT : 0; }
+    if (base == null) { let sum = 0, n = 0; for (let y = 0; y < LH; y += 4) for (let x = 0; x < LW; x += 4) { const X = x + ox, Y = y + oy; if (inb(X, Y) && land[idx(X, Y)]) { sum += elev[idx(X, Y)]; n++; } } base = n ? sum / n : 0; } // (heights are already in units here)
     return { ...d, k, ox, oy, base, LW, LH };
   });
   for (const d of D) {
@@ -158,12 +168,12 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
       const inside = x >= 0 && y >= 0 && x < d.LW && y < d.LH;
       if (inside) {
         const t = L.at(x, y); typ[i] = t; distMask[i] = d.k + 1;
-        if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2 * M_PER_UNIT) || -1.2 * M_PER_UNIT; }
-        else { land[i] = 1; elev[i] = (d.base + lh(x, y)) * M_PER_UNIT; }
+        if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
+        else { land[i] = 1; elev[i] = d.base + lh(x, y); }
         if (L.walls.has(`${x},${y}`)) walls0.push(i);
       } else if (land[i]) {
         const dx = Math.max(-x, x - d.LW + 1, 0), dy = Math.max(-y, y - d.LH + 1, 0), w = Math.min(1, Math.hypot(dx, dy) / M), k = w * w * (3 - 2 * w);
-        elev[i] = elev[i] * k + d.base * M_PER_UNIT * (1 - k);
+        elev[i] = elev[i] * k + d.base * (1 - k);
       }
     }
   }
@@ -273,7 +283,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
 
   const start = byId.hado;
   return {
-    name: 'jeju', open: true, W, H, typ, elev, land, walls: wallSet, wallBits: walls, solidBits: solid, road, crop, dCoast, dLand, districts: D, distMask,
+    name: 'jeju', open: true, W, H, typ, elev, land, walls: wallSet, wallBits: walls, solidBits: solid, road, crop, dCoast, dLand, districts: D, distMask, birdArena,
     at, height, surface, rawH, objects: [], yards: [], zones: {}, exits: [], places: P, oreums, houses, towers, islets: ISLETS.map((s) => ({ ...s, xy: toTile(s.lat, s.lon) })),
     summit: [sx, sy], spawnAt: [Math.round(start.x), Math.round(start.y) + 4], idx, inb, hash,
   };

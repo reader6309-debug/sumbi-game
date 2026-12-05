@@ -53,7 +53,7 @@ export function createStats(ctx) {
     el.innerHTML = `<b>통계</b><span class="sub">${ctx.worldName?.() ?? ''}</span>
       <div class="tabs">${TABS.map((t, i) => `<span class="${i === tab ? 'on' : ''}">${t}</span>`).join('')}</div>
       <div class="rows">${R.slice(scroll, scroll + 12).map(([k, v], i) => `<div class="${String(k).startsWith('—') ? 'head' : ''} ${(i + scroll) % 2 ? 'odd' : ''}"><span>${k}</span><em>${v}</em></div>`).join('')}</div>
-      <small>Q 종류 · ↑↓ 넘기기 · ←→ 메뉴 · Esc 닫기${R.length > 12 ? ` · ${scroll + 1}–${Math.min(R.length, scroll + 12)} / ${R.length}` : ''}</small>`;
+      <small>↑↓ 넘기기 · ←→ 종류 · Tab 닫기${R.length > 12 ? ` · ${scroll + 1}–${Math.min(R.length, scroll + 12)} / ${R.length}` : ''}</small>`;
   }
   function show() { open = true; tab = 0; scroll = 0; el.classList.remove('hide'); draw(); sfx('blip'); }
   function close() { open = false; el.classList.add('hide'); }
@@ -71,5 +71,5 @@ export function createStats(ctx) {
   function bet(n) { stake = n; lastDon -= n; inc('bets'); inc('betLosses'); inc('betLoss', n); }
   function won(w) { lastDon += w; S.betLosses--; inc('betWins'); S.betLoss -= stake; inc('betGain', w - stake); }
   function tick(dt) { inc('time', dt); watchPurse(); }
-  return { inc, add, open: show, close, isOpen: () => open, key, bet, won, tick, S, redraw: () => open && draw() };
+  return { inc, add, open: show, close, isOpen: () => open, key, atTop: () => scroll === 0, bet, won, tick, S, redraw: () => open && draw() };
 }
