@@ -263,7 +263,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
   const crop = new Uint8Array(N); // 0 none, 1 보리, 2 조, 3 메밀, 4 무, 5 쉬는 밭(풀)
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = idx(x, y), f = field[i]; if (f < 0) continue;
-    if (field[i + 1] !== f || field[i + W] !== f) { if (hash(x, y, 33) > 0.06 && (field[i + 1] >= 0 || field[i + W] >= 0)) walls[i] = 1; continue; }
+    if (field[i + 1] !== f || field[i + W] !== f) { if (hash(x, y, 33) > 0.06 && hash(x >> 2, y >> 2, 34) > 0.16 && (field[i + 1] >= 0 || field[i + W] >= 0)) walls[i] = 1; continue; } // 밭담 with 올레 gaps every so often: no field closes you in
     const c = 1 + Math.floor(hash(f, 0, 34) * 5); crop[i] = c; typ[i] = c === 5 ? T.GRASS : c === 4 ? T.SOIL : T.FIELD;
   }
   // field walls never cut a road

@@ -78,7 +78,7 @@ export function createIntro(ctx) {
     if (st.ending) return; st.ending = true;
     goal.classList.add('hide');
     const toDark = () => { el.classList.remove('play'); el.classList.add('dark'); };
-    playMusic(null, { fade: 2.5 });
+    playMusic('prologue', { fade: 2.5 }); // a quiet tune under her last breath and the words after — never silence
     if (ctx.lastBreath) { st.fog = 0.6; ctx.lastBreath(() => { toDark(); after(); }); return; } // a last look at her before the dark
     toDark(); after();
   }
@@ -135,6 +135,6 @@ export function createIntro(ctx) {
     ctx.grade.uniforms.uLift.value = 1 - f * 0.7;
   }
   // 설정 → 튜토리얼 건너뛰기: straight to the story
-  function skip() { if (st.ending) return; st.ending = true; goal.classList.add('hide'); el.classList.remove('play'); el.classList.add('dark'); playMusic(null, { fade: 1 }); setTimeout(() => ctx.finish(), 900); }
+  function skip() { if (st.ending) return; st.ending = true; goal.classList.add('hide'); el.classList.remove('play'); el.classList.add('dark'); playMusic('prologue', { fade: 1 }); setTimeout(() => ctx.finish(), 900); }
   return { update, st, end, skip, fog: beginFog, busy: () => st.ending || st.stage === 'opening' };
 }

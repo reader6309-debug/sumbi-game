@@ -31,7 +31,7 @@ import { createBoss } from './boss.js';
 import { NEW_AREAS } from './areas.js';
 import { createBird, createGiant, createWhirl, createRoot } from './bosses2.js';
 import { createIntro, HALMANG } from './intro.js';
-import { sfx, unlock, toggleMute, ambience, music } from './audio.js';
+import { sfx, unlock, toggleMute, ambience, music, soundAsleep } from './audio.js';
 import { createSettings } from './settings.js';
 import { listSlots, readSlot, writeSlot, activeSlot, setActiveSlot, fillName, josa } from './saves.js';
 import { showTitle, prologue } from './title.js';
@@ -91,6 +91,8 @@ const SLOT = activeSlot();
 let saved = {};
 try { saved = JSON.parse(sessionStorage.getItem('sumbi') || 'null') ?? (SLOT >= 0 ? readSlot(SLOT)?.state ?? {} : {}); } catch (e) { saved = {}; }
 const TITLE = !TEST && SLOT < 0;
+// from the tutorial's last breath straight into the arrival: keep the screen dark through the page change, so it never looks like a crash
+const bootCover = saved.arrived ? (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000;z-index:60;transition:opacity .8s'; document.body.appendChild(d); document.body.classList.add('cinema'); return d; })() : null;
 const HERO = saved.hero ?? { name: '바다', gender: params.get('g') ?? 'f' };
 const WORLDNAME = saved.world ?? '숨비';
 const ENDING = !TEST && !!saved.ending;
@@ -1858,7 +1860,7 @@ const ending = ENDING ? playEnding({
   onDone: () => { saved.endingSeen = true; saved.ending = false; saveGame(gatherState({ endingSeen: true }), true); toast('엔딩을 보았다. 모험은 계속된다.', '저장했다'); playMusic('village'); },
 }) : null;
 // background music for where we are
-if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : NEWAREA ? NEWAREA.music : 'oreum', { loop: !saved.arrived });
+if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : NEWAREA ? NEWAREA.music : 'oreum', { loop: true }); // (the arrival tune loops through its whole long scene)
 // (the village tune takes over when the arrival scene ends — see story.arrival's after())
 if (TITLE) {
   // start page over the living village
@@ -1883,6 +1885,9 @@ if (TITLE) {
   if (saved.woke) { saved.woke = false; setTimeout(() => toast('할망 집에서 눈을 떴다.', '쓰러진 나를 누군가 집까지 데려다 놓았다 · 검은 숨들도 힘을 되찾았다'), 2600); }
   if (saved.arrived) { // 사흘 뒤: the story scene that explains why the four powers must be won back
     saved.arrived = false; walkAuto = null;
+    if (bootCover) setTimeout(() => { bootCover.style.opacity = '0'; setTimeout(() => bootCover.remove(), 900); }, 400); // the cutscene's own black takes over
+    try { unlock(); } catch (e) { /* the browser may still want a key press for sound */ }
+    setTimeout(() => { if (soundAsleep()) { const h = document.createElement('div'); h.textContent = '♪ 소리를 들으려면 아무 곳이나 한 번 누르세요'; h.style.cssText = 'position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:70;font:13px Galmuri11;color:#f4ead6;background:rgba(10,14,20,.7);padding:6px 14px;border-radius:8px;pointer-events:none'; document.body.appendChild(h); const off = () => { h.remove(); removeEventListener('keydown', off); removeEventListener('pointerdown', off); }; addEventListener('keydown', off); addEventListener('pointerdown', off); setTimeout(off, 9000); } }, 1500);
     story.arrival({ npcs, sum: sumTaken ? null : sum, hero: HERO, off: [VD?.ox ?? 0, VD?.oy ?? 0], after: () => {
       playMusic('village', { fade: 4 });
       saveGame(gatherState(), true);

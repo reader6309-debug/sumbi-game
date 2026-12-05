@@ -17,6 +17,7 @@ function init() {
 }
 // browsers only allow sound after a key or click
 export function unlock() { init(); if (ctx.state === 'suspended') ctx.resume(); resumeMusic(); }
+export const soundAsleep = () => !ctx || ctx.state !== 'running';
 export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : volume; return muted; }
 export function setVolume(v) { volume = v; if (master && !muted) master.gain.value = v; }
 export function getVolume() { return volume; }
@@ -119,7 +120,8 @@ const tracks = {}; let curTrack = null; let wantTrack = null;
 export function playMusic(name, { loop = true, fade = 1.6, volume = 1 } = {}) {
   wantTrack = name;
   if (!ctx) return; // starts on the first key press (unlock)
-  if (curTrack && curTrack.name === name) return;
+  if (curTrack && curTrack.name === name) { // the same tune asked again: keep it going (and never leave it silent because it ran out)
+    curTrack.el.loop = loop || curTrack.el.loop; if (curTrack.el.ended || curTrack.el.paused) { curTrack.el.currentTime = 0; curTrack.el.play().catch(() => {}); } return; }
   const t = ctx.currentTime;
   if (curTrack) { const old = curTrack; old.g.gain.cancelScheduledValues(t); old.g.gain.setValueAtTime(old.g.gain.value, t); old.g.gain.linearRampToValueAtTime(0, t + fade); setTimeout(() => old.el.pause(), fade * 1000 + 100); }
   if (!name) { curTrack = null; return; }
