@@ -464,7 +464,8 @@ function blocked(x, y) {
 }
 const keys = {};
 addEventListener('pointerdown', () => unlock());
-const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle: () => { saveGame(gatherState(), true); setActiveSlot(-1); location.href = location.pathname; }, canSave: () => SLOT >= 0 && !TEST && !INTRO, onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
+const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle: () => { saveGame(gatherState(), true); setActiveSlot(-1); location.href = location.pathname; }, canSave: () => SLOT >= 0 && !TEST && !INTRO, inTutorial: () => !!INTRO,
+  onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
 { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
 
 // 흩어진 숨결
@@ -483,6 +484,7 @@ const skillInfo = createSkillInfo({ skills: () => combat.st.skills, current: () 
 // 퀘스트 목록 (J)
 const qlog = createQuestLog({ mapName: MAPNAME, toast, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
 addEventListener('keydown', (ev) => {
+  if (!ev.code) return; // autofill and IME send key events without a code
   unlock();
   if (TITLE) return;
   if (settings.isOpen()) { ev.preventDefault(); if (!ev.repeat) settings.handle(ev.code); return; }
@@ -521,7 +523,7 @@ addEventListener('keydown', (ev) => {
 addEventListener('keyup', (ev) => {
   keys[settings.remap(ev.code)] = false; keys[ev.code] = false;
   // macOS swallows the key-up of any key pressed while ⌘ is held: let go of everything when ⌘ is released
-  if (ev.key === 'Meta' || ev.code.startsWith('Meta')) releaseKeys();
+  if (ev.key === 'Meta' || (ev.code ?? '').startsWith('Meta')) releaseKeys();
 });
 // a key held while the window loses focus (⌘-Tab, a screenshot, another tab) never sends its key-up
 function releaseKeys() { for (const k in keys) keys[k] = false; }

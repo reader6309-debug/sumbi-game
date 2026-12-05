@@ -326,7 +326,9 @@ export function createCombat(ctx) {
       const ax = Math.abs(f.x) >= Math.abs(f.y) ? Math.sign(f.x) : 0, ay = ax ? 0 : Math.sign(f.y);
       const tx = ax > 0 ? Math.ceil(player.fx + 0.79) : ax < 0 ? Math.floor(player.fx - 0.79) : Math.round(player.fx);
       const ty = ay > 0 ? Math.ceil(player.fy + 0.79) : ay < 0 ? Math.floor(player.fy - 0.79) : Math.round(player.fy);
-      const side = [-ay, ax];
+      // the second stone goes on whichever side of the row you lean toward, so the wall covers you
+      const lean = ax ? player.fy - Math.round(player.fy) : player.fx - Math.round(player.fx), sg = lean < 0 ? -1 : 1;
+      const side = [Math.abs(ay) * sg, Math.abs(ax) * sg];
       const ok = (x, y) => tileFree(x, y) && !enemies.some((e) => !e.dying && Math.floor(e.x) === x && Math.floor(e.y) === y) && !world.horses.some((h) => h.tx === x && h.ty === y) && !(x === player.tx && y === player.ty);
       const spots = [[tx, ty], [tx + side[0], ty + side[1]]].filter(([x, y]) => ok(x, y));
       if (wallCd > 0) { ctx.toast('돌담의 힘이 아직 돌아오지 않았다.', `${Math.ceil(wallCd)}초 뒤에 다시 쓸 수 있다`); return; }
@@ -335,7 +337,9 @@ export function createCombat(ctx) {
       for (const [wx, wy] of spots) {
         const V = new Vox(); VM.addWallTile(V, 0, 0, { base: 0, courses: 3 });
         const m = voxMesh(V, 1 / 8, [0, 0, 0]); m.castShadow = m.receiveShadow = true;
-        m.position.set(wx, surf(wx + 0.5, wy + 0.5) - 0.5, wy); scene.add(m);
+        // the stones run across your path: facing left/right the wall turns to run up and down the screen
+        if (ax) { m.rotation.y = Math.PI / 2; m.position.set(wx, surf(wx + 0.5, wy + 0.5) - 0.5, wy + 1); } else m.position.set(wx, surf(wx + 0.5, wy + 0.5) - 0.5, wy);
+        scene.add(m);
         world.solids.add(`${wx},${wy}`);
         placed.push({ m, tx: wx, ty: wy, rise: 0, sink: 0, y0: surf(wx + 0.5, wy + 0.5), life: WALL_LIFE });
         for (let i = 0; i < 10; i++) spark(new THREE.Vector3(wx + 0.5 + rnd(-0.5, 0.5), placed.at(-1).y0 + 0.05, wy + 0.5 + rnd(-0.5, 0.5)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.3, 1.2), rnd(-0.8, 0.8)), life: 0.6, size: 0.09 });

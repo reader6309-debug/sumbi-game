@@ -27,7 +27,6 @@ export function createIntro(ctx) {
     { text: '주운 것을 먹어 숨을 채워 보자', hint: () => `<kbd>F</kbd> 보따리를 열고 ↑↓로 고른 뒤 ${kbd('act')} · 음식마다 채워 주는 <b class="gold">체력</b>과 <b class="gold">숨</b>이 다르다`, done: () => st.ate },
     { text: '지도를 펼쳐 보자', hint: () => `${kbd('map')} · 한 번 더 누르면 닫힌다`, done: () => st.mapSeen && !ctx.mapOpen() },
     { text: '바다로 들어가자', hint: () => `${arrows()}미니맵 <b class="gold">★</b> 쪽 물가로 걸어 들어간다`, done: () => WATER(map.at(player.tx, player.ty)) },
-    { text: '물속으로 자맥질해 보자', hint: () => `${kbd('skill')} · 숨을 쓴다`, done: () => combat.diving() },
     { text: '검은 숨을 빗창으로 물리치자', hint: () => `${kbd('attack')} · 연달아 누르면 3연타`, done: () => st.kills >= 2 },
   ];
 
@@ -38,7 +37,7 @@ export function createIntro(ctx) {
   }
   function nextStep() {
     st.step++; st.waiting = false;
-    if (st.step === 7) { // the black breath shows itself for the last lesson
+    if (st.step === 6) { // the black breath shows itself for the last lesson
       for (let i = 0; i < 2; i++) { const e = combat.spawn(player.fx + 0.5 + (i ? 2.5 : -2.5), Math.max(1.5, player.fy - 1.5), 'grunt'); e.hp = 2; }
       ctx.toast('물빛이… 검다?', '');
     }
@@ -119,5 +118,7 @@ export function createIntro(ctx) {
     scene.fog.color.lerp(new THREE.Color(0xb8bcc2), f);
     ctx.grade.uniforms.uLift.value = 1 - f * 0.7;
   }
-  return { update, st, end, busy: () => st.ending || st.stage === 'opening' };
+  // 설정 → 튜토리얼 건너뛰기: straight to the story
+  function skip() { if (st.ending) return; st.ending = true; goal.classList.add('hide'); el.classList.remove('play'); el.classList.add('dark'); playMusic(null, { fade: 1 }); setTimeout(() => ctx.finish(), 900); }
+  return { update, st, end, skip, busy: () => st.ending || st.stage === 'opening' };
 }

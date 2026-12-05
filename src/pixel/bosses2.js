@@ -68,26 +68,106 @@ function frame(ctx, { name, sub, hp, zone, onReset }) {
   const inZone = (x, y, m = 0) => ((x - zone.x) / (zone.rx + m)) ** 2 + ((y - zone.y) / (zone.ry + m)) ** 2 < 1;
   function start() { st.started = true; bar.show(true); bar.set(st.hp / st.hpMax); ctx.onStart?.(); ctx.title(name, sub); ctx.shake(0.4); sfx('roar'); }
   function reset() { st.hp = st.hpMax; st.started = false; st.away = 0; bar.show(false); tg.clear(); sh.clear(); ctx.onReset?.(); onReset?.(); }
-  // once the fight starts there is no walking away: a wall of black breath rings the arena until one of you falls
-  const wallMat = new THREE.MeshBasicMaterial({ color: 0x6a2aa8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 2.6, 64, 1, true).translate(0, 1.3, 0), wallMat);
-  wall.scale.set(zone.rx + 0.3, 1, zone.ry + 0.3); wall.position.set(zone.x, 0, zone.y); wall.visible = false; ctx.scene.add(wall);
+  // once the fight starts there is no walking away: the ground tears open and a ring of basalt columns (주상절리)
+  // bursts up around the arena, one after another, cracks glowing with black breath. They sink back when it is over.
+  const ring = basaltRing(ctx, zone);
   let warned = false, wt = 0;
   function watchLeave(dt, P) {
     wt += dt;
     const on = st.started && st.phase !== 'free' && st.phase !== 'dying';
-    wall.visible = on || wallMat.opacity > 0.01; wallMat.opacity += ((on ? 0.22 + 0.06 * Math.sin(wt * 3) : 0) - wallMat.opacity) * Math.min(1, dt * 3);
+    ring.update(dt, on);
     if (!on) return false;
     const dx = (P.x - zone.x) / (zone.rx - 0.2), dy = (P.y - zone.y) / (zone.ry - 0.2), r = Math.hypot(dx, dy);
     if (r > 1) { // step back inside
       const pl = ctx.player; pl.fx = zone.x + (dx / r) * (zone.rx - 0.2) - 0.5; pl.fy = zone.y + (dy / r) * (zone.ry - 0.2) - 0.5; pl.place?.();
-      if (!warned) { warned = true; ctx.toast('검은 숨의 벽이 길을 막는다!', '싸움이 끝나기 전에는 나갈 수 없다'); setTimeout(() => { warned = false; }, 4000); }
+      if (!warned) { warned = true; ctx.toast('현무암 기둥이 길을 막는다.', '싸움이 끝나기 전에는 나갈 수 없다'); setTimeout(() => { warned = false; }, 4000); }
     }
     return false;
   }
   return { st, bar, tg, sh, inZone, start, reset, watchLeave };
 }
 const P2 = (player) => new THREE.Vector2(player.fx + 0.5, player.fy + 0.5);
+
+// 주상절리 기둥: a six-sided basalt column with a broken top and a few glowing cracks
+function columnVox(seed, h) {
+  const v = new Vox(), R = 3.3;
+  const shade = (x, y, z) => { const r = h3(x + seed, y, z); return r < 0.12 ? 0x23262c : r < 0.55 ? 0x33373f : r < 0.9 ? 0x40444d : 0x50555f; };
+  for (let y = 0; y < h; y++) {
+    const top = h - 1 - Math.floor(h3(seed, 7, 1) * 3);
+    for (let x = -4; x <= 4; x++) for (let z = -4; z <= 4; z++) {
+      const q = Math.max(Math.abs(x) * 0.866 + Math.abs(z) * 0.5, Math.abs(z)); // hexagon
+      if (q > R) continue;
+      if (y > top && h3(x, y, z + seed) < 0.55) continue; // broken, uneven crown
+      const band = y % 7 === 0 && q > R - 1.1; // horizontal joints
+      v.set(x, y, z, band ? 0x1c1e23 : shade(x, y, z));
+    }
+  }
+  // black-breath cracks running up one face
+  let cx = Math.round(h3(seed, 3, 3) * 4 - 2);
+  if (seed % 2) for (let y = 3; y < h - 4; y++) { if (h3(seed, y, 9) < 0.3) cx += h3(seed, y, 8) < 0.5 ? -1 : 1; cx = Math.max(-2, Math.min(2, cx)); if (h3(seed, y, 4) < 0.7) v.set(cx, y, 3, y % 3 ? 0x5a2a88 : 0x7a3ab8); }
+  return v;
+}
+function basaltRing(ctx, zone) {
+  const surf = (x, z) => (ctx.map?.surface ? ctx.map.surface(x, z) : 0);
+  const geos = [0, 1, 2].map((k) => { const v = columnVox(k * 13 + 1, 22 + k * 4); return { v, h: (22 + k * 4) * E }; });
+  const meshes = geos.map((g) => ({ g, im: null, list: [] }));
+  const rx = zone.rx + 0.55, ry = zone.ry + 0.55, per = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
+  const n = Math.ceil(per / 0.78), cols = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, j = (h3(i, 1, 2) - 0.5) * 0.25;
+    const x = zone.x + Math.cos(a) * (rx + j), z = zone.y + Math.sin(a) * (ry + j), k = i % 3;
+    // tall at the back, knee-high on the camera side so the fight stays in view
+    const south = Math.max(0, Math.sin(a)), hs = 1 - south * 0.72 + (h3(i, 7, 7) - 0.5) * 0.15;
+    cols.push({ a, x, z, k, hs, crackOn: h3(i, 8, 8) < 0.35, s: 0.8 + h3(i, 4, 4) * 0.3, ry: h3(i, 5, 5) * 6.28, tilt: (h3(i, 6, 6) - 0.5) * 0.18, y0: surf(x, z), up: 0, delay: 0 });
+  }
+  for (const m of meshes) { m.list = cols.filter((c) => c.k === meshes.indexOf(m)); m.im = new THREE.InstancedMesh(voxMesh(m.g.v, E, [0, 0, 0]).geometry, voxMat, Math.max(1, m.list.length)); m.im.castShadow = m.im.receiveShadow = true; m.im.visible = false; ctx.scene.add(m.im); }
+  const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x9a4ad8).multiplyScalar(2.4), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const crack = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.08, 96).rotateX(-Math.PI / 2), glowMat); // the seam that splits open first
+  crack.scale.set(rx, 1, ry); crack.position.set(zone.x, surf(zone.x, zone.y) + 0.04, zone.y); crack.visible = false; ctx.scene.add(crack);
+  let state = 'down', t = 0;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  function draw() {
+    for (const m of meshes) {
+      let any = false;
+      m.list.forEach((c, i) => {
+        const h = m.g.h * c.s * c.hs, y = c.y0 - h * (1 - c.up) - 0.15;
+        e.set(c.tilt * c.up, c.ry, c.tilt * 0.6 * c.up); q.setFromEuler(e);
+        m4.compose(new THREE.Vector3(c.x, y, c.z), q, new THREE.Vector3(c.s, c.s * c.hs, c.s)); m.im.setMatrixAt(i, m4); if (c.up > 0.01) any = true;
+      });
+      m.im.instanceMatrix.needsUpdate = true; m.im.visible = any;
+    }
+  }
+  function update(dt, on) {
+    t += dt;
+    if (on && state === 'down') { // the seam glows, the ground shakes, then the columns burst up in a wave around the ring
+      state = 'rising'; t = 0; crack.visible = true; ctx.shake(0.5); sfx('rumble');
+      const P = P2(ctx.player), a0 = Math.atan2(P.y - zone.y, P.x - zone.x);
+      for (const c of cols) { let d = Math.abs(((c.a - a0 + Math.PI * 3) % (Math.PI * 2)) - Math.PI); c.delay = 0.45 + d / Math.PI * 0.9 + h3(c.x, c.z, 1) * 0.08; c.burst = false; }
+      if (!watched.warn) { watched.warn = 1; setTimeout(() => ctx.toast('땅이 갈라지며 현무암 기둥이 솟았다!', '싸움이 끝나기 전에는 나갈 수 없다'), 3200); }
+    }
+    if (!on && (state === 'rising' || state === 'up')) { state = 'sinking'; t = 0; sfx('rumble'); }
+    if (state === 'rising' || state === 'up') {
+      glowMat.opacity = state === 'up' ? Math.max(0.08, glowMat.opacity - dt * 0.6) : Math.min(0.75, t * 2);
+      let all = true;
+      for (const c of cols) {
+        const k = (t - c.delay) / 0.32;
+        if (k <= 0) { all = false; continue; }
+        if (!c.burst) { c.burst = true; ctx.spark(new THREE.Vector3(c.x, c.y0 + 0.2, c.z), 7, 'smoke'); if (Math.random() < 0.25) sfx('wall'); ctx.shake(0.12); }
+        c.up = k >= 1 ? 1 : 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2; // overshoot, then settle
+        if (k < 1) all = false;
+      }
+      if (all && state === 'rising') { state = 'up'; t = 0; }
+      draw();
+    } else if (state === 'sinking') {
+      glowMat.opacity = Math.max(0, glowMat.opacity - dt);
+      let any = false;
+      for (const c of cols) { c.up = Math.max(0, c.up - dt * (0.6 + h3(c.x, 2, c.z) * 0.6)); if (c.up > 0) any = true; else if (c.burst) { c.burst = false; ctx.spark(new THREE.Vector3(c.x, c.y0 + 0.1, c.z), 4, 'smoke'); } }
+      draw(); if (!any) { state = 'down'; crack.visible = false; }
+    }
+  }
+  const watched = {};
+  return { update };
+}
 
 // ---------------------------------------------------------------- 큰 새
 function birdVox() {
