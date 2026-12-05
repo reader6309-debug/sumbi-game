@@ -140,12 +140,12 @@ export function createStory(env) {
       if (env.summit) {
         const [hx, hz] = env.summit, B0 = [X(7.0), Z(-74)];
         let dx = hx - B0[0], dz = hz - B0[1]; const dl = Math.hypot(dx, dz); dx /= dl; dz /= dl;
-        env.holdFog?.([160, 2200]);
+        env.holdFog?.([160, 1500]);
         boat.position.set(B0[0], -0.38, B0[1]); boat.rotation.y = Math.atan2(dx, dz);
         player.fx = B0[0] - 0.5; player.fy = B0[1] - 0.5; c.place(player); player.dir = 'down';
         const cam0 = [B0[0] - dx * 13 - dz * 6.5, 2.0, B0[1] - dz * 13 + dx * 6.5];
         await c.shot(cam0, [B0[0] + dx * 80, 3.2, B0[1] + dz * 80]);
-        playMusic('arrival', { fade: 3, loop: false });
+        playMusic('arrival', { fade: 3, loop: true });
         c.fade(0, 2.2);
         const cross = c.tween(15, (k) => { const q = k * 7; boat.position.set(B0[0] + dx * q, -0.38 + Math.sin(k * 30) * 0.04, B0[1] + dz * q); boat.rotation.z = Math.sin(k * 24) * 0.03; player.fx = boat.position.x - 0.5; player.fy = boat.position.z - 0.5; c.place(player); }, (k) => k);
         c.shot([B0[0] - dx * 9 - dz * 5.5 + dx * 7, 1.8, B0[1] - dz * 9 + dx * 5.5 + dz * 7], [B0[0] + dx * 90 + dz * 6, 4.2, B0[1] + dz * 90 - dx * 6], 15, (k) => k);
@@ -158,7 +158,7 @@ export function createStory(env) {
       }
 
       // the boat comes in from the open sea
-      if (!env.summit) playMusic('arrival', { fade: 3, loop: false });
+      if (!env.summit) playMusic('arrival', { fade: 3, loop: true });
       boat.position.set(X(7.0), -0.38, Z(-9)); boat.rotation.set(0, 0, 0);
       player.fx = X(6.5); player.fy = Z(-9.9); player.dir = 'down'; c.place(player);
       await c.shot(V(14.5, 3.6, -5.5), V(7.0, 0.4, 2.0));

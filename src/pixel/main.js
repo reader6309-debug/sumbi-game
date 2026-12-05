@@ -1141,8 +1141,16 @@ function inputVec() {
   const y = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
   return [x, y];
 }
+let vault = null;
 function updatePlayer(dt) {
   if (combat.gliding()) return;
+  if (vault) { // over the 돌담 in a small arc
+    vault.t += dt; const k = Math.min(1, vault.t / vault.dur);
+    player.fx = vault.x0 + (vault.x1 - vault.x0) * k; player.fy = vault.y0 + (vault.y1 - vault.y0) * k; player.place();
+    player.group.position.y += Math.sin(k * Math.PI) * 0.9; player.moving = 1;
+    if (k >= 1) { player.tx = vault.x1; player.ty = vault.y1; vault = null; sfx('step'); }
+    return;
+  }
   if (walkAuto) { // walking out of (or into) an area on the road: no input, the camera keeps you in frame
     const sp = 3.4 * dt, rem = walkAuto.to ? Math.hypot(walkAuto.to[0] - player.fx, walkAuto.to[1] - player.fy) : Infinity;
     const st = Math.min(sp, rem);
@@ -1202,10 +1210,16 @@ function updatePlayer(dt) {
   // bumping into something you can't pass yet: say why, and what opens it
   if (pressing && moved < 0.002) {
     bumpT += dt;
+    // 밭담 넘기: the low field walls of the open island can be climbed over — lean into one a moment and you hop across
+    window.__vdbg = [bumpT, fx, fy, map.wallBits?.[map.idx(fx, fy)], map.distMask?.[map.idx(fx, fy)]];
+    if (bumpT > 0.3 && map.open && !riding && map.wallBits?.[map.idx(fx, fy)] && !map.distMask?.[map.idx(fx, fy)]) {
+      let tx = fx + dx, ty = fy + dy; if (map.wallBits[map.idx(tx, ty)]) { tx += dx; ty += dy; } // a double course: over both
+      if (canStand(tx, ty) && !WATER(map.at(tx, ty))) { vault = { x0: player.fx, y0: player.fy, x1: tx, y1: ty, t: 0, dur: 0.42 }; bumpT = 0; sfx('step'); return; }
+    }
     if (bumpT > 0.35 && t > bumpHintAt) {
       const ahead = map.at(fx, fy), have = (k) => combat.st.skills.includes(k);
       let hint = null;
-      if (WATER(ahead) && !combat.canSwim(ahead)) hint = ahead === T.DEEP ? ['너무 깊은 바다다.', ''] : have('heom') ? null : ['헤엄칠 수 없다.', '자맥질이 있어야 물에 들어간다 · 용머리 해안의 큰 새를 물리치자'];
+      if (WATER(ahead) && !combat.canSwim(ahead)) hint = ahead === T.DEEP ? ['너무 깊은 바다다.', ''] : have('heom') ? null : ['헤엄칠 수 없다.', '자맥질이 있어야 물에 들어간다 · 산방산 꼭대기의 큰 새를 깨우자'];
       else if (ahead === T.CWALL && !map.cave) hint = have('yeon') ? ['갈라진 땅이다.', '방패연(C)을 골라(Q) 앞으로 날아 건너자'] : ['갈라진 땅이다. 건널 수 없다.', '방패연이 있어야 한다 · 섭지코지의 돌개바람을 물리치자'];
       if (hint) { toast(hint[0], hint[1]); bumpHintAt = t + 5; }
     }
@@ -1316,7 +1330,7 @@ const rays = new ShaderPass({
       gl_FragColor = c;
     }`,
 });
-composer.addPass(rays); window.__rays = rays; window.__sky = sky;
+composer.addPass(rays); rays.enabled = !!titleSea; // only the start page pays for the god rays
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 }, uTime: { value: 0 }, uMyst: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -1366,7 +1380,8 @@ cut = createCutscene({ camera, fill: N });
 function camGoal() { const g = new THREE.Vector3(player.fx + 0.5, 0.4 + (map.open ? player.group.position.y : 0), player.fy + 0.5); if (!map.open && !nearExit(player.fx, player.fy)) { g.x = Math.max(7.5, Math.min(W - 7.5, g.x)); g.z = Math.max(2, Math.min(H - 5.5, g.z)); } return g; }
 const story = createStory({ scene, cut, player, grade, inWater: () => WATER(map.at(player.tx, player.ty)), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); },
   gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; },
-  summit: map.summit, ground: map.open ? (x, z) => map.surface(x, z) : null, holdFog: (v) => { fogHold = v; if (v) { scene.fog.near = v[0]; scene.fog.far = v[1]; camera.far = Math.max(camera.far, v[1] + 200); camera.updateProjectionMatrix(); } } });
+  summit: map.summit, ground: map.open ? (x, z) => map.surface(x, z) : null, holdFog: (v) => { fogHold = v; if (v) { scene.fog.near = v[0]; scene.fog.far = v[1]; holdFar ??= camera.far; camera.far = Math.max(camera.far, v[1] + 200); } else if (holdFar) { camera.far = holdFar; holdFar = null; } camera.updateProjectionMatrix(); } });
+let holdFar = null;
 composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -1382,14 +1397,28 @@ function adaptQuality(rawDt) {
   if (perf.t < 2) return;
   const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
   if (perf.cool > 0) { perf.cool--; return; } // ignore loading hitches
-  const floor = 0.75;
-  if (fps < 48 && perf.pr > floor) {
-    perf.pr = Math.max(floor, perf.pr - 0.25); perf.steps++;
-    renderer.setPixelRatio(perf.pr); composer.setPixelRatio(perf.pr); composer.setSize(innerWidth, innerHeight);
-    if (perf.steps === 2) ao.setQualityMode('Low');
-    if (perf.steps === 3) sky.sun.shadow.mapSize.set(2048, 2048), sky.sun.shadow.map?.dispose(), (sky.sun.shadow.map = null);
+  if (cut?.active() || cine.busy()) { perf.good = 0; return; } // a cutscene's one-off hitch (streaming the far shore) must not cost the whole game its sharpness
+  // the cheap things go first (ambient occlusion, shadow detail), the picture's sharpness last — and it all comes back when the frame rate does
+  const LV = [
+    () => ao.setQualityMode('Medium'), () => ao.setQualityMode('Low'), () => { ao.enabled = false; },
+    () => { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; },
+  ];
+  const maxPr = Math.min(devicePixelRatio, 2), minPr = fps < 26 ? 0.75 : Math.min(1, devicePixelRatio);
+  perf.lv ??= 0;
+  const setPr = (pr) => { perf.pr = pr; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); };
+  if (fps < 48) {
+    perf.good = 0;
+    if (perf.lv < LV.length - 1) { perf.lv++; LV[perf.lv](); }
+    else if (perf.pr > minPr) setPr(Math.max(minPr, perf.pr - 0.25));
     perf.cool = 1;
-  }
+  } else if (fps > 57) {
+    perf.good = (perf.good ?? 0) + 1;
+    if (perf.good >= 3) { // steady and smooth for a while: give back one step
+      perf.good = 0;
+      if (perf.pr < maxPr) setPr(Math.min(maxPr, perf.pr + 0.25));
+      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(4096, 4096); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } if (perf.lv === 2) ao.enabled = true; perf.lv--; LV[Math.min(perf.lv, 1)](); }
+    }
+  } else perf.good = 0;
 }
 
 // ---------------- loop
@@ -1830,7 +1859,7 @@ const ending = ENDING ? playEnding({
 }) : null;
 // background music for where we are
 if (!TITLE && !INTRO && !ENDING) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : NEWAREA ? NEWAREA.music : 'oreum', { loop: !saved.arrived });
-if (saved.arrived) setTimeout(() => playMusic('village', { fade: 4 }), 70000);
+// (the village tune takes over when the arrival scene ends — see story.arrival's after())
 if (TITLE) {
   // start page over the living village
   document.body.classList.add('titling');
@@ -1855,6 +1884,7 @@ if (TITLE) {
   if (saved.arrived) { // 사흘 뒤: the story scene that explains why the four powers must be won back
     saved.arrived = false; walkAuto = null;
     story.arrival({ npcs, sum: sumTaken ? null : sum, hero: HERO, off: [VD?.ox ?? 0, VD?.oy ?? 0], after: () => {
+      playMusic('village', { fade: 4 });
       saveGame(gatherState(), true);
       setTimeout(() => toast('할망의 숨결이 불턱 옆에 내려앉았다', '빛나는 숨결 옆에서 E · 오른쪽 「다음 할 일」 카드와 빛 발자국을 따라가자'), 900);
       setTimeout(() => toast('배고프면 F', '음식마다 채워 주는 체력과 숨이 다르다 · 장터에서 사고, 갯가에서 줍고, 낚시도 한다'), 8000);
