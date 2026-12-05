@@ -80,7 +80,7 @@ export function createDex(ctx) {
     const cur = E[row];
     el.innerHTML = `<b>섬 도감</b><div class="pct">채운 만큼 ${total()}%</div><div class="tabs">${TABS.map(([, n], i) => `<span class="${i === tab ? 'on' : ''}">${n}</span>`).join('')}</div>
       <div class="grid">${E.map((e, i) => `<div class="${i === row ? 'on' : ''} ${e.ok ? 'ok' : e.seen ? 'seen' : 'no'} ${e.cat === 'places' ? 'pl' : ''}" ${e.color && e.ok ? `style="border-color:${e.color}"` : ''}>${e.ok || e.seen ? `<img src="${ctx.icon(e.cat, e.id)}">` : '<i>?</i>'}<span>${e.ok ? e.name : e.seen ? '???' : ''}</span></div>`).join('')}</div>
-      <div class="detail">${cur ? (cur.ok ? `<b ${cur.color ? `style="color:${cur.color}"` : ''}>${cur.name}</b><p>${cur.text}</p>` : cur.seen ? '<p>본 적은 있다. 그림자만 어렴풋이 기억난다.</p>' : '<p>아직 만나지 못했다.</p>') : ''}</div><small>←→ 종류 · ↑↓ · A/D 고르기 · B · Esc 닫기</small>`;
+      <div class="detail">${cur ? (cur.ok ? `<b ${cur.color ? `style="color:${cur.color}"` : ''}>${cur.name}</b><p>${cur.text}</p>` : cur.seen ? '<p>본 적은 있다. 그림자만 어렴풋이 기억난다.</p>' : '<p>아직 만나지 못했다.</p>') : ''}</div><small>Q 종류 · ↑↓ · A/D 고르기 · ←→ 메뉴 · Esc 닫기</small>`;
   }
   const open = () => { el.classList.remove('hide'); draw(); };
   const close = () => el.classList.add('hide');

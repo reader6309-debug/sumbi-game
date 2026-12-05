@@ -8,7 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { N8AOPass } from 'n8ao';
 import { createSky } from '../game/sky.js';
-import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow } from './map.js';
+import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow, setDims } from './map.js';
 import { buildWorld, card, tex, SPRITE_TILT, windClock } from './world3d.js';
 import * as A from './pixelart.js';
 import { buildCharacter, animateVox } from './voxmodels.js';
@@ -91,12 +91,44 @@ const CAVE = MAPNAME === 'cave';
 const INTRO = params.has('intro') || (!TEST && !TITLE && !!saved.newGame);
 const NEWAREA = NEW_AREAS[MAPNAME];
 const ISLAND = MAPNAME === 'jeju'; // the one big island (open world)
-const map = ISLAND ? buildJejuMap() : VILLAGE ? buildMap() : CAVE ? buildCaveMap() : NEWAREA ? NEWAREA.build() : buildOreumMap();
+// 손으로 만든 곳들을 섬의 실제 자리에 앉힌다: 하도 마을 · 김녕 오름 들녘(신당, 김녕사굴 입구) · 영실(바위 거인) · 신양 바닷가(돌개바람) · 우도(마지막)
+const DISTRICT_DEFS = [
+  { name: 'village', build: buildMap, lat: 33.5160, lon: 126.8900, anchorLocal: [28, 8], snapCoast: true, base: 0.05 },
+  { name: 'oreum', build: buildOreumMap, lat: 33.5150, lon: 126.7580, anchorLocal: [28, 22] },
+  { name: 'yeongsil', build: () => NEW_AREAS.yeongsil.build(), lat: 33.3560, lon: 126.4940, anchorLocal: [30, 33] },
+  { name: 'wind', build: () => NEW_AREAS.wind.build(), lat: 33.4380, lon: 126.9200, anchorLocal: [45, 21] },
+  { name: 'final', build: () => NEW_AREAS.final.build(), lat: 33.5046, lon: 126.9572, anchorLocal: [28, 18], base: 0.4 },
+];
+const districts = [];
+if (ISLAND) for (const d of DISTRICT_DEFS) { // build each small place with its own builder (at its own small size) and keep what it puts in the scene
+  setDims(56, 44);
+  const local = d.build(); local.W = 56; local.H = 44;
+  const before = new Set(scene.children);
+  const lw = buildWorld(scene, local, sky);
+  districts.push({ ...d, local, lworld: lw, added: scene.children.filter((c) => !before.has(c)) });
+}
+const map = ISLAND ? buildJejuMap({ districts }) : VILLAGE ? buildMap() : CAVE ? buildCaveMap() : NEWAREA ? NEWAREA.build() : buildOreumMap();
 for (const site of shrineSites(MAPNAME)) if (site.clear) { // keep shrine grounds open
   const [x0, y0, x1, y1] = site.clear;
   map.objects = map.objects.filter((o) => o.kind === 'sign' || !(o.x >= x0 && o.x < x1 + 1 && o.y >= y0 && o.y < y1 + 1));
 }
+function placeDistricts() { // move each place's 3D pieces to where it now sits on the island
+  for (const d of map.districts) {
+    const src = districts[d.k], lw = src.lworld;
+    for (const c of src.added) {
+      const big = c.geometry?.parameters?.width >= 200;
+      if (c === lw.ground || c === lw.water || c === lw.hill || big) { scene.remove(c); continue; }
+      c.position.x += d.ox; c.position.z += d.oy; c.position.y += d.base;
+      if (c.isLight && c.target) { c.target.position.x += d.ox; c.target.position.z += d.oy; }
+    }
+    for (const k of lw.solids) { const [x, y] = k.split(',').map(Number); world.solids.add(`${x + d.ox},${y + d.oy}`); }
+    for (const h of lw.horses) { h.tx += d.ox; h.ty += d.oy; world.horses.push(h); }
+    world.anims.push(...lw.anims); world.lights.push(...lw.lights);
+    if (lw.mats?.paper) world.matsList.push(lw.mats);
+  }
+}
 const world = ISLAND ? createIslandWorld(scene, map, sky, { snow: applySnow }) : buildWorld(scene, map, sky);
+if (ISLAND) placeDistricts();
 if (ISLAND) { map.enemySpots = []; scene.fog.near = 70; scene.fog.far = 260; camera.far = 700; camera.updateProjectionMatrix(); }
 if (!map.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.at(x, y) === T.CWALL) world.solids.add(`${x},${y}`); // 갈라진 땅
 const caveFx = CAVE ? buildCaveWorld(scene, map, world) : null;
@@ -501,7 +533,7 @@ function hubStep(d) {
 function drawHub() {
   const cur = HUB.findIndex((h) => h.is());
   if (cur < 0) { if (!hubEl.classList.contains('hide')) hubEl.classList.add('hide'); return; }
-  const html = `<kbd>Tab</kbd>${HUB.map((h, i) => `<span class="${i === cur ? 'on' : ''}">${h.name}</span>`).join('')}<small>Esc 닫기</small>`;
+  const html = `<kbd>← →</kbd>${HUB.map((h, i) => `<span class="${i === cur ? 'on' : ''}">${h.name}</span>`).join('')}<small>Esc 닫기</small>`;
   if (hubEl.dataset.k !== String(cur)) { hubEl.innerHTML = html; hubEl.dataset.k = String(cur); }
   hubEl.classList.remove('hide');
 }
@@ -524,6 +556,11 @@ addEventListener('keydown', (ev) => {
   if (growthSel >= 0) { e.preventDefault(); if (!e.repeat) growthKey(e.code); return; }
   // Tab: 메뉴 — 지도 · 퀘스트 · 도감 · 옷장 · 통계 · 힘 을 한 곳에서 (Tab 다음 · Shift+Tab 앞 · Esc 닫기)
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && !dq && !economy.isOpen() && !INTRO) hubStep(ev.shiftKey ? -1 : 1); return; }
+  { // inside the menu: ←→ turns the menu's pages; Q turns a page's own tabs (도감 종류 · 통계 종류 · 옷장 종류)
+    const hc = HUB.findIndex((h) => h.is());
+    if (hc >= 0 && !economy.isOpen() && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); if (!e.repeat) hubStep(e.code === 'ArrowRight' ? 1 : -1); return; }
+    if (hc >= 0 && e.code === 'KeyQ' && !e.repeat) { const id = HUB[hc].id; if (id === 'dex') { dex.key('ArrowRight'); return; } if (id === 'stats') { stats.key('ArrowRight'); return; } if (id === 'closet') { closet.key('KeyD'); return; } }
+  }
   if (dex.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) dex.key(e.code); return; }
   if (e.code === 'KeyB' && !dq && !closet.isOpen() && !economy.isOpen() && !mapui.isOpen() && !e.repeat) { e.preventDefault(); dex.open(); return; }
   if (skillInfo.isOpen()) { e.preventDefault(); if (e.code === 'KeyQ' && !e.repeat) { combat.cycleSkill(); skillInfo.open(); return; } if (!e.repeat || e.code.startsWith('Arrow')) skillInfo.key(e.code); return; }
@@ -1243,8 +1280,7 @@ function loop() {
   for (const f of world.anims) f(t);
   scene.fog.color.copy(st.horizon).lerp(sky.uniforms.zen.value, 0.3).lerp(new THREE.Color(1.0, 0.85, 0.78), 0.4 * (1 - st.night));
   const lampOn = Math.min(1, Math.max(0, (st.night - 0.1) / 0.5));
-  world.mats.paper.emissiveIntensity = lampOn * 2.4;
-  world.mats.pool.opacity = lampOn * 0.7;
+  for (const ms of world.matsList ?? [world.mats]) { if (ms.paper) ms.paper.emissiveIntensity = lampOn * 2.4; if (ms.pool) ms.pool.opacity = lampOn * 0.7; }
   for (const l of world.lights) {
     if (l.kind === 'lamp') { l.light.intensity = l.base * lampOn; l.mesh.material.emissiveIntensity = lampOn * 3; }
     else l.light.intensity = (l.base * (0.4 + lampOn)) * (0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 7));

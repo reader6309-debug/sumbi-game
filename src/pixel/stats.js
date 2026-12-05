@@ -53,7 +53,7 @@ export function createStats(ctx) {
     el.innerHTML = `<b>통계</b><span class="sub">${ctx.worldName?.() ?? ''}</span>
       <div class="tabs">${TABS.map((t, i) => `<span class="${i === tab ? 'on' : ''}">${t}</span>`).join('')}</div>
       <div class="rows">${R.slice(scroll, scroll + 12).map(([k, v], i) => `<div class="${String(k).startsWith('—') ? 'head' : ''} ${(i + scroll) % 2 ? 'odd' : ''}"><span>${k}</span><em>${v}</em></div>`).join('')}</div>
-      <small>←→ 종류 · ↑↓ 넘기기 · K · Esc 닫기${R.length > 12 ? ` · ${scroll + 1}–${Math.min(R.length, scroll + 12)} / ${R.length}` : ''}</small>`;
+      <small>Q 종류 · ↑↓ 넘기기 · ←→ 메뉴 · Esc 닫기${R.length > 12 ? ` · ${scroll + 1}–${Math.min(R.length, scroll + 12)} / ${R.length}` : ''}</small>`;
   }
   function show() { open = true; tab = 0; scroll = 0; el.classList.remove('hide'); draw(); sfx('blip'); }
   function close() { open = false; el.classList.add('hide'); }

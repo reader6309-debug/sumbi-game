@@ -17,7 +17,7 @@ function vnoise(x, y, s) {
 }
 const fbm = (x, y, s) => vnoise(x, y, s) * 0.55 + vnoise(x * 2.1, y * 2.1, s + 1) * 0.28 + vnoise(x * 4.3, y * 4.3, s + 2) * 0.17;
 
-export function buildJejuMap({ progress } = {}) {
+export function buildJejuMap({ progress, districts = [] } = {}) {
   const W = WORLD_W, H = WORLD_H, N = W * H;
   setDims(W, H);
   const idx = (x, y) => y * W + x;
@@ -133,11 +133,47 @@ export function buildJejuMap({ progress } = {}) {
     typ[i] = T.GRASS;
   }
 
-  // ---- 5. settlements: villages, ports, walled towns
+  // ---- 4b. hand-made places (마을 · 신당 들녘 · 보스 터) set into the island at their real spots
+  // A district is a small map built by its own builder; its tiles, walls and heights replace the island's in its rectangle,
+  // and the ground around it eases toward it so there is no seam.
+  const distMask = new Uint8Array(N), walls0 = [];
+  const D = districts.map((d, k) => {
+    const L = d.local, LW = L.W ?? 56, LH = L.H ?? 44;
+    let [ax, ay] = d.anchorTile ?? toTile(d.lat, d.lon);
+    if (d.snapCoast) { // slide the anchor to the nearest shore tile (the village's own shore row lines up with the real coast)
+      let best = 1e9, bx = ax, by = ay;
+      for (let y = Math.floor(ay - 40); y <= ay + 40; y++) for (let x = Math.floor(ax - 40); x <= ax + 40; x++) { if (!inb(x, y)) continue; const i = idx(x, y); if (land[i] && dCoast[i] <= 1.5) { const dd = Math.hypot(x - ax, y - ay); if (dd < best) { best = dd; bx = x; by = y; } } }
+      ax = bx; ay = by;
+    }
+    const ox = Math.round(ax - d.anchorLocal[0]), oy = Math.round(ay - d.anchorLocal[1]);
+    let base = d.base;
+    if (base == null) { let sum = 0, n = 0; for (let y = 0; y < LH; y += 4) for (let x = 0; x < LW; x += 4) { const X = x + ox, Y = y + oy; if (inb(X, Y) && land[idx(X, Y)]) { sum += elev[idx(X, Y)]; n++; } } base = n ? sum / n / M_PER_UNIT : 0; }
+    return { ...d, k, ox, oy, base, LW, LH };
+  });
+  for (const d of D) {
+    const L = d.local, lh = (x, y) => (L.surface ? L.surface(x + 0.5, y + 0.5) : L.height(x, y));
+    const M = 14; // blend margin (tiles)
+    for (let y = -M; y < d.LH + M; y++) for (let x = -M; x < d.LW + M; x++) {
+      const X = x + d.ox, Y = y + d.oy; if (!inb(X, Y)) continue; const i = idx(X, Y);
+      const inside = x >= 0 && y >= 0 && x < d.LW && y < d.LH;
+      if (inside) {
+        const t = L.at(x, y); typ[i] = t; distMask[i] = d.k + 1;
+        if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2 * M_PER_UNIT) || -1.2 * M_PER_UNIT; }
+        else { land[i] = 1; elev[i] = (d.base + lh(x, y)) * M_PER_UNIT; }
+        if (L.walls.has(`${x},${y}`)) walls0.push(i);
+      } else if (land[i]) {
+        const dx = Math.max(-x, x - d.LW + 1, 0), dy = Math.max(-y, y - d.LH + 1, 0), w = Math.min(1, Math.hypot(dx, dy) / M), k = w * w * (3 - 2 * w);
+        elev[i] = elev[i] * k + d.base * M_PER_UNIT * (1 - k);
+      }
+    }
+  }
+
   const walls = new Uint8Array(N);   // 돌담 · 밭담 · 성벽
+  for (const i of walls0) walls[i] = 1;
   const solid = new Uint8Array(N);   // houses and big trees (static solids)
   const houses = [], towers = [];
-  const settle = P.filter((p) => ['village', 'town', 'port'].includes(p.kind));
+  const inDistrict = (x, y) => D.some((d) => x >= d.ox - 6 && y >= d.oy - 6 && x < d.ox + d.LW + 6 && y < d.oy + d.LH + 6);
+  const settle = P.filter((p) => ['village', 'town', 'port'].includes(p.kind) && !inDistrict(p.x, p.y));
   for (const s of settle) {
     const R = s.kind === 'town' ? 18 : 13, cx = Math.round(s.x), cy = Math.round(s.y);
     // walled towns (읍성 · 진성): a ring of basalt with four gates
@@ -196,7 +232,7 @@ export function buildJejuMap({ progress } = {}) {
     for (let j = 0; j + 1 < q.length; j++) { const [x0, y0] = q[j], [x1, y1] = q[j + 1], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2); for (let k = 0; k <= n; k++) { const x = Math.round(x0 + (x1 - x0) * k / n), y = Math.round(y0 + (y1 - y0) * k / n); if (inb(x, y)) out.push(idx(x, y)); } }
     return out;
   }
-  const paint = (path, w = 1) => { if (!path) return; for (const i of path) { const x = i % W, y = (i / W) | 0; for (let dy = 0; dy <= w; dy++) for (let dx = 0; dx <= w; dx++) { if (!inb(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (!land[j] || solid[j]) continue; road[j] = 1; walls[j] = 0; if (typ[j] !== T.SAND) typ[j] = T.PATH; } } };
+  const paint = (path, w = 1) => { if (!path) return; for (const i of path) { if (distMask[i]) continue; const x = i % W, y = (i / W) | 0; for (let dy = 0; dy <= w; dy++) for (let dx = 0; dx <= w; dx++) { if (!inb(x + dx, y + dy)) continue; const j = idx(x + dx, y + dy); if (!land[j] || solid[j]) continue; road[j] = 1; walls[j] = 0; if (typ[j] !== T.SAND) typ[j] = T.PATH; } } };
   // ring road: settlements in order around the island
   const ring = settle.filter((s) => dCoast[idx(Math.round(s.x), Math.round(s.y))] < 160).sort((a, b) => Math.atan2(a.y - sy, a.x - sx) - Math.atan2(b.y - sy, b.x - sx));
   for (let k = 0; k < ring.length; k++) { const a = ring[k], b = ring[(k + 1) % ring.length]; if (Math.hypot(a.x - b.x, a.y - b.y) < 420) paint(astar(a.x, a.y, b.x, b.y), 1); }
@@ -213,7 +249,7 @@ export function buildJejuMap({ progress } = {}) {
   const CELL = 11;
   const cellOf = (x, y) => { const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL); let best = 1e9, id = 0; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const px = (cx + k + hash(cx + k, cy + j, 31) * 0.9) * CELL, py = (cy + j + hash(cx + k, cy + j, 32) * 0.9) * CELL, d = (px - x) ** 2 + (py - y) ** 2; if (d < best) { best = d; id = (cx + k) * 7919 + (cy + j); } } return id; };
   const field = new Int32Array(N).fill(-1);
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = idx(x, y); if (typ[i] === T.GRASS && !road[i]) field[i] = cellOf(x, y); }
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = idx(x, y); if (typ[i] === T.GRASS && !road[i] && !distMask[i]) field[i] = cellOf(x, y); }
   const crop = new Uint8Array(N); // 0 none, 1 보리, 2 조, 3 메밀, 4 무, 5 쉬는 밭(풀)
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
     const i = idx(x, y), f = field[i]; if (f < 0) continue;
@@ -221,7 +257,7 @@ export function buildJejuMap({ progress } = {}) {
     const c = 1 + Math.floor(hash(f, 0, 34) * 5); crop[i] = c; typ[i] = c === 5 ? T.GRASS : c === 4 ? T.SOIL : T.FIELD;
   }
   // field walls never cut a road
-  for (let i = 0; i < N; i++) if (road[i]) walls[i] = 0;
+  for (let i = 0; i < N; i++) if (road[i] && !distMask[i]) walls[i] = 0;
 
   // ---- tile queries
   const at = (x, y) => (inb(x, y) ? typ[idx(x, y)] : T.DEEP);
@@ -237,7 +273,7 @@ export function buildJejuMap({ progress } = {}) {
 
   const start = byId.hado;
   return {
-    name: 'jeju', open: true, W, H, typ, elev, land, walls: wallSet, wallBits: walls, solidBits: solid, road, crop, dCoast, dLand,
+    name: 'jeju', open: true, W, H, typ, elev, land, walls: wallSet, wallBits: walls, solidBits: solid, road, crop, dCoast, dLand, districts: D, distMask,
     at, height, surface, rawH, objects: [], yards: [], zones: {}, exits: [], places: P, oreums, houses, towers, islets: ISLETS.map((s) => ({ ...s, xy: toTile(s.lat, s.lon) })),
     summit: [sx, sy], spawnAt: [Math.round(start.x), Math.round(start.y) + 4], idx, inb, hash,
   };
