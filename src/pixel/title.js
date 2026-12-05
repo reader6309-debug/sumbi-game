@@ -25,7 +25,7 @@ export function showTitle({ onLoad, onNew }) {
   function draw() {
     const slots = listSlots();
     if (mode === 'press') {
-      el.innerHTML = `<div class="logo"><h1>숨비</h1><p>바다에 남은 숨</p></div><small class="press">아무 키나 누르세요</small><div class="foot">숨비 · by HJ · 제주의 신화와 해녀 문화에 바칩니다</div>`;
+      el.innerHTML = `<div class="logo"><h1>숨비</h1><p>바다에 남은 숨</p></div><small class="press">아무 키나 누르세요</small>`;
     } else if (mode === 'slots') {
       el.innerHTML = `<div class="logo small"><h1>숨비</h1></div><div class="slots">${slots.map(slotCard).join('')}</div><small class="hint">↑↓ 고르기 · E 시작 · Delete 지우기</small>`;
     } else if (mode === 'new') {

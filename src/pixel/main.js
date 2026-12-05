@@ -610,7 +610,7 @@ hud();
 
 // ---------------- time
 const date = params.get('date') ? new Date(params.get('date')) : new Date();
-let hours = TITLE ? 16.1 : ENDING ? 17.4 : INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
+let hours = TITLE ? 16.95 : ENDING ? 17.4 : INTRO ? 8.2 : params.has('t') ? parseFloat(params.get('t')) : (saved.hours ?? 16.2);
 
 // ---------------- movement (grid, Pokémon style)
 function blocked(x, y) {
@@ -1244,8 +1244,8 @@ function updateCamera(dt) {
 }
 
 // ---------------- post: AO, miniature depth-of-field, bloom, grade
-const titleSea = TITLE && ISLAND ? createTitleSea({ scene, map, camera }) : null;
-if (titleSea) { camera.far = 1400; camera.updateProjectionMatrix(); }
+const titleSea = TITLE && ISLAND ? createTitleSea({ scene, map, camera, sunDir: () => (sky.state.sunEl !== 0 ? sky.uniforms.sunDir.value : null) }) : null;
+if (titleSea) { camera.far = 3000; camera.updateProjectionMatrix(); }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.setQualityMode('Medium');
@@ -1272,6 +1272,25 @@ composer.addPass(tilt);
 if (titleSea) tilt.uniforms.uAmt.value = 0; // the horizon stays sharp (the pass stays on: it also guards against NaNs)
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.86);
 composer.addPass(bloom);
+// 빛내림 (god rays): the low sun pours through the gaps between island, sails and cloud — on the start page
+const rays = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uOn: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uOn, uAspect; varying vec2 vUv;
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (uOn < 0.01) { gl_FragColor = c; return; }
+      vec2 st = (vUv - uSun) / 56.0 * 0.92; vec2 uv = vUv; float dec = 1.0, acc = 0.0;
+      for (int i = 0; i < 56; i++) { uv -= st; vec3 s = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb; float ls = dot(s, vec3(0.3, 0.59, 0.11)); acc += smoothstep(0.45, 1.1, ls) * exp(-length((uv - uSun) * vec2(uAspect, 1.0)) * 3.5) * dec; dec *= 0.962; }
+      acc /= 56.0;
+      float r = length((vUv - uSun) * vec2(uAspect, 1.0));
+      vec3 shafts = vec3(1.0, 0.74, 0.42) * min(acc * 1.6, 0.8) * smoothstep(0.0, 0.25, r + 0.05);
+      vec3 halo = vec3(1.0, 0.7, 0.45) * (exp(-r * 3.2) * 0.25 + exp(-r * 16.0) * 0.8) + vec3(1.0, 0.93, 0.8) * (1.0 - smoothstep(0.02, 0.04, r)) * 1.6;
+      c.rgb += (shafts + halo) * uOn;
+      gl_FragColor = c;
+    }`,
+});
+composer.addPass(rays); window.__rays = rays; window.__sky = sky;
 const grade = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uNight: { value: 0 }, uWarm: { value: 0 }, uLift: { value: 1 }, uTime: { value: 0 }, uMyst: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -1325,7 +1344,7 @@ composer.addPass(new OutputPass());
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
-  tilt.uniforms.uRes.value.set(innerWidth, innerHeight); grade.uniforms.uAspect.value = innerWidth / innerHeight;
+  tilt.uniforms.uRes.value.set(innerWidth, innerHeight); grade.uniforms.uAspect.value = innerWidth / innerHeight; rays.uniforms.uAspect.value = innerWidth / innerHeight;
 });
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 // 자동 화질: if the machine can't hold ~50 fps, render fewer pixels (and lighter AO) so movement stays smooth
@@ -1404,6 +1423,7 @@ function regionAt(x, y) {
 let region = null, regionShown = '', regionT = 0, regionSeen = -99;
 const regionEl = document.createElement('div'); regionEl.id = 'region'; regionEl.className = 'hide'; document.body.appendChild(regionEl);
 function updateRegion(dt) {
+  if (TITLE) return; // the start page names no place
   if (!map.open) { regionEl.classList.add('hide'); return; }
   regionT -= dt; if (regionT > 0) return; regionT = 0.5;
   const r = regionAt(player.fx, player.fy); if (!r) return;
@@ -1421,7 +1441,7 @@ function updateClimate(dt) {
   climateT -= dt;
   if (climateT <= 0) {
     climateT = 1;
-    const k = climateAt(player.fx, player.fy);
+    const k = TITLE ? 'sea' : climateAt(player.fx, player.fy); // the start page: a clear evening
     if (k && weather.set(k)) { drawWchip(); wchip.classList.remove('turn'); void wchip.offsetWidth; wchip.classList.add('turn'); } // the weather card turns over as the sky changes
   }
   if (sea?.active()) return;
@@ -1654,7 +1674,7 @@ function loop() {
   const raw = clock.getDelta(), dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(raw, 0.05);
   adaptQuality(raw);
   t += dt;
-  if (!STILL && !sleeping) hours += dt / 60;
+  if (!STILL && !sleeping && !TITLE) hours += dt / 60; // the start page holds its golden hour
   if (hours >= 24) { hours -= 24; date.setDate(date.getDate() + 1); }
   if (!cut.active()) updatePlayer(dt);
   world.update?.(player.fx + 0.5, player.fy + 0.5);
@@ -1743,11 +1763,19 @@ function loop() {
   }
   if (intro) intro.update(dt, t);
   if (ending) ending.update(dt, t);
-  if (TITLE) { player.group.visible = false; if (titleSea) { player.fx = player.tx = Math.round(camTarget.x); player.fy = player.ty = Math.round(camTarget.z); scene.fog.near = 120; scene.fog.far = 1100; } else { player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; } player.place(); } // the start page
+  if (TITLE) { player.group.visible = false; if (titleSea) { player.fx = player.tx = Math.round(camTarget.x); player.fy = player.ty = Math.round(camTarget.z); scene.fog.near = 260; scene.fog.far = 2600; } else { player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; } player.place(); } // the start page
   ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt, weather.W.gust + weather.W.wind.length() * 0.2);
   weather.update(dt, t, camTarget); updateClimate(dt);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
+  if (titleSea) { // where the sun sits on screen, for the god rays (and a touch of 숨결 mist)
+    const sp = camera.position.clone().addScaledVector(sky.uniforms.sunDir.value, 400).project(camera);
+    const front = sp.z < 1 && Math.abs(sp.x) < 1.6 && Math.abs(sp.y) < 1.6;
+    rays.uniforms.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+    rays.uniforms.uOn.value += ((front ? 1 : 0) - rays.uniforms.uOn.value) * Math.min(1, dt * 2);
+    grade.uniforms.uMyst.value = 0.4; grade.uniforms.uWarm.value = 0.9; grade.uniforms.uLift.value = 0.35; // richer, less milky
+    bloom.threshold = 1.6; bloom.strength = 0.32; renderer.toneMappingExposure = 0.82; // facing the sun: keep the glow to the light itself
+  }
   sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
   if (!LOGIC || frames % 120 === 0) composer.render();
   frames++;
