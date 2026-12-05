@@ -25,6 +25,8 @@ export function skippable(fn, alive = null) { // alive(): optional check — onc
   return () => { const i = stack.indexOf(h); if (i >= 0) stack.splice(i, 1); show(); };
 }
 export const skipActive = () => stack.length > 0;
+// the game says 'the player has the controls now': nothing can be on screen to skip, so nothing stays in the stack
+export function clearSkips() { if (!stack.length) return; stack.length = 0; hold = 0; holding = false; show(); }
 
 // capture phase, registered first: while something can be skipped, Esc belongs to the skip and to nothing else.
 // After a skip the held Esc is swallowed until it is let go, so it never falls through into the settings.

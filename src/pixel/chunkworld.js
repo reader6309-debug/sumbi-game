@@ -2,7 +2,7 @@
 // 조각마다: 높낮이 땅(픽셀 아트 텍스처) · 밭담 · 초가 · 나무 · 억새 · 바위 · 연대. 멀어지면 버린다.
 import * as THREE from 'three';
 import { T, WATER } from './map.js';
-import { Vox, meshVox, voxMat } from './voxel.js';
+import { Vox, meshVox, voxMat, halfVox } from './voxel.js';
 import * as VM from './voxmodels.js';
 import { buildWater, windClock } from './world3d.js';
 import { applyXray } from './xray.js';
@@ -55,15 +55,20 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
   const far = new THREE.Mesh(fg, farMat); far.receiveShadow = true; scene.add(far);
 
   // ---- shared voxel geometry for decorations
-  const geoOf = (v, s) => meshVox(v, s, [0, 0, 0]);
+  const geoOf = (v, s) => meshVox(v, s, [0, 0, 0], { greedy: true }); // same picture, flat same-colour runs as one quad
+  // each has a lighter twin for things further than a short walk away: the same tree built at half the voxel detail
+  // (a 곰솔 is ~10 000 triangles up close, ~2 500 from afar — at that distance a voxel is under two pixels either way)
+  const LO = new Map();
+  const twin = (hi, lo) => { LO.set(hi, lo); return hi; };
   const G = {
-    pine: [11, 12, 13, 14].map((k) => geoOf(VM.pine(k), S)),
-    broad: [1, 2, 3].map((k) => geoOf(VM.camellia(k), S)),
-    rock: [21, 22, 23].map((k) => geoOf(VM.rock(k, 5), E)),
+    pine: [11, 12, 13, 14].map((k) => twin(geoOf(VM.pine(k), S), geoOf(VM.pine(k, 1), E))),
+    broad: [1, 2, 3].map((k) => twin(geoOf(VM.camellia(k), S), geoOf(VM.camellia(k, 1), E))),
+    rock: [21, 22, 23].map((k) => { const v = VM.rock(k, 5); return twin(geoOf(v, E), geoOf(halfVox(v, 3), E * 2)); }),
     tuft: [1, 2, 3, 4].map((k) => geoOf(VM.tuft(k), S)),
-    eoksae: [1, 2, 3, 4].map((k) => geoOf(VM.eoksae(k), S)),
+    eoksae: [1, 2, 3, 4].map((k) => { const v = VM.eoksae(k); return twin(geoOf(v, S), geoOf(halfVox(v), E)); }),
     radish: [1, 2].map((k) => geoOf(VM.radish(k), S)),
   };
+  const HI_R = 20; // tiles from you within which the full-detail models stand
   const windMat = voxMat.clone();
   windMat.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = windClock;
@@ -150,8 +155,16 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
       else if (t === T.ROCK) { if (r < 0.1) put(G.rock[(r2 * 3) | 0], wx, wz, 0.5 + r2 * 0.9, r2 * 6); }
       else if (t === T.ALPINE) { if (r < 0.12) put(G.tuft[(r2 * 4) | 0], wx, wz, 0.9); else if (r < 0.15) put(G.pine[(r2 * 4) | 0], wx, wz, 0.7 + r2 * 0.5, r * 6); else if (r < 0.17) put(G.rock[(r2 * 3) | 0], wx, wz, 0.6 + r2 * 0.5, r * 6); }
     }
-    for (const { geo, m, list } of lists.values()) { const im = new THREE.InstancedMesh(geo, m, list.length); list.forEach((mx, k) => im.setMatrixAt(k, mx)); im.castShadow = true; im.receiveShadow = true; grp.add(im); }
-    if (walls) { const wg = meshVox(wallV, E, [0, 0, 0]); const wm = new THREE.Mesh(wg, voxMat); wm.castShadow = wm.receiveShadow = true; grp.add(wm); own.push(wg); }
+    const lod = [];
+    for (const { geo, m, list } of lists.values()) {
+      const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = true; im.receiveShadow = true; grp.add(im);
+      const loGeo = LO.get(geo);
+      if (!loGeo) { list.forEach((mx, k) => im.setMatrixAt(k, mx)); continue; }
+      const lo = new THREE.InstancedMesh(loGeo, m, list.length); lo.castShadow = true; lo.receiveShadow = true; grp.add(lo);
+      const xz = new Float32Array(list.length * 2); list.forEach((mx, k) => { xz[k * 2] = mx.elements[12]; xz[k * 2 + 1] = mx.elements[14]; });
+      lod.push({ hi: im, lo, list, xz, nHi: -1 });
+    }
+    if (walls) { const wg = meshVox(wallV, E, [0, 0, 0], { greedy: true }); const wm = new THREE.Mesh(wg, voxMat); wm.castShadow = wm.receiveShadow = true; grp.add(wm); own.push(wg); }
     // houses
     for (const h of map.houses) {
       if (h.x < x0 || h.x >= x0 + CH || h.y < y0 || h.y >= y0 + CH) continue;
@@ -166,13 +179,38 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
       const m = new THREE.Mesh(meshVox(v, E, [0, 0, 0]), voxMat); m.castShadow = true; m.position.set(b.x, surf(b.x, b.y), b.y); grp.add(m); own.push(m.geometry);
     }
     scene.add(grp);
-    return { grp, own };
+    const c = { grp, own, lod, x0, y0 };
+    relodChunk(c, lodAt.x, lodAt.y, true);
+    return c;
+  }
+  // near ones full detail, the rest the light twin — re-sorted only as you walk on
+  const lodAt = { x: -1e9, y: -1e9 };
+  function relodChunk(c, px, py, force) {
+    const dx = Math.max(c.x0 - px, 0, px - (c.x0 + CH)), dy = Math.max(c.y0 - py, 0, py - (c.y0 + CH));
+    const near = Math.hypot(dx, dy) < HI_R + 1;
+    for (const L of c.lod) {
+      if (!near && L.nHi === 0 && !force) continue; // all far, and still all far
+      let h = 0, l = 0; const R2 = HI_R * HI_R;
+      for (let k = 0; k < L.list.length; k++) {
+        const ex = L.xz[k * 2] - px, ez = L.xz[k * 2 + 1] - py;
+        if (ex * ex + ez * ez < R2) L.hi.setMatrixAt(h++, L.list[k]); else L.lo.setMatrixAt(l++, L.list[k]);
+      }
+      L.hi.count = h; L.lo.count = l; L.hi.visible = h > 0; L.lo.visible = l > 0; L.nHi = h;
+      L.hi.instanceMatrix.needsUpdate = L.lo.instanceMatrix.needsUpdate = true;
+      L.hi.boundingSphere = L.lo.boundingSphere = null; // culled by where they stand now
+    }
+  }
+  function relod(px, py) {
+    if (Math.hypot(px - lodAt.x, py - lodAt.y) < 3) return;
+    lodAt.x = px; lodAt.y = py;
+    for (const c of chunks.values()) relodChunk(c, px, py, false);
   }
   function drop(key) { const c = chunks.get(key); if (!c) return; scene.remove(c.grp); for (const o of c.own) o.dispose?.(); c.grp.traverse((o) => { if (o.isInstancedMesh) o.dispose(); }); chunks.delete(key); }
 
   // ---- stream around the focus: nearest first, one chunk per frame
   let lastC = '';
   function update(fx, fz, force = false) {
+    relod(fx, fz);
     const ccx = Math.floor(fx / CH), ccy = Math.floor(fz / CH);
     farU.uC.value.set((ccx + 0.5) * CH, (ccy + 0.5) * CH); farU.uR.value = (NEAR + 0.5) * CH - 0.5;
     const key = `${ccx},${ccy}`;

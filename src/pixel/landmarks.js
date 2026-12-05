@@ -37,8 +37,9 @@ export function createLandmarks(ctx) {
       for (let a = 0; a < 360; a += 2) {
         const r = a * Math.PI / 180, sq = 1 / Math.max(Math.abs(Math.cos(r)), Math.abs(Math.sin(r))) ** 0.6; // a rounded square
         const x = Math.round(cx + Math.cos(r) * size * sq), y = Math.round(cy + Math.sin(r) * size * sq);
-        if (Math.sin(r) > 0.985) continue; // the south gate
-        if (map.inb(x, y) && !WATER(map.typ[map.idx(x, y)])) { VM.addWallTile(v, x, y, { base: Math.round(surf(x + 0.5, y + 0.5) * 8) - 2, courses: 6 }); solid(x, y); }
+        if (Math.sin(r) > 0.985) continue; // the south gate (its 문루)
+        if (Math.abs(Math.cos(r)) > 0.985) continue; // east and west gates: open ways through, as the 진성 had
+        if (map.inb(x, y) && !WATER(map.typ[map.idx(x, y)]) && !map.road?.[map.idx(x, y)]) { VM.addWallTile(v, x, y, { base: Math.round(surf(x + 0.5, y + 0.5) * 8) - 2, courses: 6 }); solid(x, y); } // a road through the wall keeps its way open
       }
       const m = new THREE.Mesh(meshVox(v, E, [0, 0, 0]), voxMat); m.castShadow = m.receiveShadow = true; G.add(m);
       // 문루: two stone piers and a tiled roof over the gate
@@ -48,7 +49,7 @@ export function createLandmarks(ctx) {
       roof.box(-20, 15, -6, 20, 16, 6, 0x5a2a20); for (let k = 0; k < 4; k++) roof.box(-22 + k, 17 + k, -8 + k, 22 - k, 17 + k, 8 - k, k % 2 ? 0x2e3036 : 0x3a3c44);
       for (const s of [-1, 1]) roof.box(s * 14 - 1, 0, -1, s * 14 + 1, 15, 1, 0xa8302a);
       const rm = voxMesh(roof, S16, [0, 0, 0]); rm.position.set(gx + 0.5, gh, gy); G.add(rm);
-      solid(gx - 1, Math.round(gy)); solid(gx + 1, Math.round(gy));
+      for (const dx of [-1, 0, 1]) solid(gx + dx, cy + size); // the 문루 stands on the gate row itself: its piers and low roof are solid, so nobody stands inside them
     };
   }
   // ---- 관덕정: a broad pavilion on a stone platform, red pillars, a deep hipped roof
@@ -156,9 +157,30 @@ export function createLandmarks(ctx) {
     };
   }
 
+  // a 진성 whose ring would cut through one of the hand-made places (하도 마을 …) or a boss's ground stands just outside it instead,
+  // on the nearest open ground — same 마을, but it no longer walls off the lanes
+  const clearOf = (cx, cy, r) => {
+    let land = 0, n = 0;
+    for (let y = cy - r - 6; y <= cy + r + 6; y++) for (let x = cx - r - 6; x <= cx + r + 6; x++) { // a few tiles of open ground between it and the village
+      if (!map.inb(x, y)) return false; const i = map.idx(x, y);
+      if (map.distMask?.[i] || map.keep?.[i]) return false;
+      if (Math.abs(x - cx) <= r + 2 && Math.abs(y - cy) <= r + 2) { n++; if (!WATER(map.typ[i])) land++; }
+    }
+    return land > n * 0.7 && !WATER(map.typ[map.idx(cx, cy + r)]); // mostly dry, and a dry gate
+  };
+  function settle(p, r) {
+    const cx = Math.round(p.x), cy = Math.round(p.y);
+    if (clearOf(cx, cy, r)) return p;
+    for (let d = 2; d <= 48; d += 2) for (let k = 0; k < 8 * d; k++) {
+      const a = (k / (8 * d)) * Math.PI * 2, x = Math.round(cx + Math.cos(a) * d), y = Math.round(cy + Math.sin(a) * d);
+      if (clearOf(x, y, r)) return { ...p, x, y };
+    }
+    return p;
+  }
   // ---- what stands where
   const P = (id) => by(id);
-  for (const [id, fn] of [['jejumok', (p) => fortress(p, 12)], ['jocheon', (p) => fortress(p, 7)], ['byeolbang', (p) => fortress(p, 9)], ['susan', (p) => fortress(p, 8)], ['seongeup', (p) => fortress(p, 13)], ['seogwi', (p) => fortress(p, 7)], ['daejeong', (p) => fortress(p, 11)], ['myeongwol', (p) => fortress(p, 8)], ['aewol', (p) => fortress(p, 7)]]) { const p = P(id); if (p) add(p, fn(p)); }
+  for (const [id, r] of [['jocheon', 7], ['byeolbang', 9], ['susan', 8], ['seongeup', 13], ['seogwi', 7], ['daejeong', 11], ['myeongwol', 8], ['aewol', 7]]) { const p0 = P(id); if (!p0) continue; const p = settle(p0, r); add(p, fortress(p, r)); }
+  for (const [id, fn] of [['jejumok', (p) => fortress(p, 12)]]) { const p = P(id); if (p) add(p, fn(p)); }
   { const p = P('jejumok'); if (p) add({ ...p, id: 'gwandeok' }, pavilion(p)); }
   for (const [id, hh, ww] of [['cheonjiyeon', 3.6, 2.0], ['jeongbang', 3.0, 2.6], ['cheonjeyeon', 2.8, 1.8]]) { const p = P(id); if (p) add(p, waterfall(p, hh, ww)); }
   for (const id of ['daepo', 'yongmeori', 'namwon', 'suwolbong']) { const p = P(id); if (p) add(p, columns(p, id === 'daepo' ? 22 : 12)); }

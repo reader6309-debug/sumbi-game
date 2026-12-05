@@ -33,6 +33,7 @@ import { createBird, createGiant, createWhirl, createRoot } from './bosses2.js';
 import { createIntro, HALMANG } from './intro.js';
 import { sfx, unlock, toggleMute, ambience, music, soundAsleep } from './audio.js';
 import { createSettings } from './settings.js';
+import { clearSkips } from './skip.js';
 import { listSlots, readSlot, writeSlot, activeSlot, setActiveSlot, fillName, josa } from './saves.js';
 import { showTitle, prologue } from './title.js';
 import { playEnding } from './ending.js';
@@ -66,9 +67,10 @@ const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 
 // ---------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const PR_MAX = Math.min(devicePixelRatio, 1.5); // a Retina screen at full 2× is four times the pixels for a voxel picture that doesn't need them
+renderer.setPixelRatio(PR_MAX);
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = true; renderer.info.autoReset = false; // counted per frame (all passes), reset at the top of the loop
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -79,7 +81,7 @@ const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.5, 40
 
 const sky = createSky(scene);
 Object.assign(sky.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 200 });
-sky.sun.shadow.mapSize.set(4096, 4096);
+sky.sun.shadow.mapSize.set(2048, 2048); // the sun's shadow box is ±26 tiles: 2048 is already finer than one voxel
 sky.sun.shadow.bias = -0.0006; sky.sun.shadow.normalBias = 0.02;
 sky.sun.shadow.radius = 3;
 sky.moon.color.set(0xc4ccdc);
@@ -399,7 +401,7 @@ const isleShrines = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandShrines(
 if (isleShrines) shrineSet.push(isleShrines);
 function shrineReward(site) { // every 당: a 숨결, and a choice — half a shell more, or a longer breath
   sfx('chime'); bag.sum = (bag.sum ?? 0) + 1; bag.dang = (bag.dang ?? 0) + 1; hud(); questKey = '';
-  cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결 네 줌마다 체력이나 숨을 키울 수 있다' });
+  cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결 세 줌마다 체력이나 숨을 키울 수 있다' });
   // 섬의 일곱 당을 모두 깨우면: 설문대할망의 창 (살 수 없는 전설의 무기)
   if (isleShrines && isleShrines.sites.every((s) => isleShrines.save()[s.id]) && !bag.gear.owned.includes('weapon:seolmun') && !bag.seolmunGot) {
     bag.seolmunGot = 1;
@@ -803,6 +805,7 @@ function halmangMemory() {
   });
 }
 const marks = ISLAND && !INTRO && !TITLE && !ENDING ? createLandmarks({ scene, map, world, player, paintSign }) : null; // 명소
+window.__marks = marks;
 window.__life = life; window.__marks = marks; setTimeout(() => { window.__isle = isleShrines; }, 0);
 // 흩어진 숨결
 {
@@ -884,7 +887,7 @@ function drawHub() {
   hubEl.classList.remove('hide');
 }
 // 퀘스트 목록 (J)
-const qlog = createQuestLog({ mapName: MAPNAME, toast, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
+const qlog = createQuestLog({ mapName: MAPNAME, toast, dist: (q) => { try { const g = q.target?.(); return g ? Math.round(Math.hypot(g.x - (player.fx + 0.5), g.y - (player.fy + 0.5))) : null; } catch (e) { return null; } }, storyLocked: () => !!mainQuest(), list: () => questList(), tracked: () => bag.track ?? null, setTracked: (id) => { bag.track = id; questKey = ''; } });
 addEventListener('keydown', (ev) => {
   if (!ev.code) return; // autofill and IME send key events without a code
   unlock();
@@ -999,6 +1002,7 @@ function act() {
     say(npc.name, SCRIPT[npc.id](), () => { talked[npc.id] = (talked[npc.id] || 0) + 1; stats.inc('talks'); dex.found('people', npc.id); npc.actor.dir = prev; talkingTo = null; if (npc.id === 'otjip') closet.open('shop', 'village'); if (npc.id === 'bobu') closet.open('shop', 'peddler'); if (npc.id === 'jangdol') economy.market(); if (npc.id === 'jumo') choose('주모: 국밥 한 그릇 허쿠과, 한 판 하실라우?', ['국밥 한 그릇 (5 엽전 · 체력 3칸 · 숨 +50)', '투전 (높다·낮다)', '홀짝', '그만두기'], (i) => { if (i === 0) economy.gukbap(); else if (i === 1) economy.tujeon(); else if (i === 2) economy.holjjak(); }); if (npc.id === 'yut') economy.yut(); if (npc.id === 'moksa') economy.horseDraw(); });
     return;
   }
+  if (riding) { dismount(); return; } // on horseback E is always 'get off' (a 정낭 or sign in front of you never traps you in the saddle)
   if (combat.tryAct(fx, fy)) return;
   if (shrines.tryAct(fx, fy)) return;
   if (sea?.tryAct(fx, fy)) return;
@@ -1017,8 +1021,7 @@ function act() {
   if (map.memorial && Math.hypot(player.tx - map.memorial[0], player.ty - map.memorial[1]) < 1.6) { memorialVisit(); return; }
   if (sg) { if (sg.title === '현상금 방') economy.bountyBoard(); else say('표지판 · ' + sg.title, sg.lines); return; }
   if (economy.canFish(fx, fy) && !riding) { economy.startFish(fx, fy); return; }
-  // horses: mount / dismount
-  if (riding) { dismount(); return; }
+  // horses: mount
   const hz = world.horses.find((h) => h.tx === fx && h.ty === fy);
   if (hz) { mount(hz); return; }
   const door = sundeok?.door;
@@ -1338,7 +1341,7 @@ if (titleSea) { camera.far = 3000; camera.updateProjectionMatrix(); }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.setQualityMode('Medium');
-Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
+Object.assign(ao.configuration, { halfRes: true, aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
 composer.addPass(ao);
 const tilt = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uAmt: { value: 1 } },
@@ -1439,9 +1442,10 @@ addEventListener('resize', () => {
 });
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 // 자동 화질: if the machine can't hold ~50 fps, render fewer pixels (and lighter AO) so movement stays smooth
-const perf = { t: 0, n: 0, pr: Math.min(devicePixelRatio, 2), steps: 0, cool: 3 };
+const perf = { t: 0, n: 0, pr: PR_MAX, steps: 0, cool: 3 };
 function adaptQuality(rawDt) {
   if (STILL || LOGIC || document.hidden) return;
+  if (menuUp() || !document.hasFocus() || performance.now() - lastInput > 30000) { perf.t = 0; perf.n = 0; return; } // slowed on purpose: not a slow machine
   perf.t += rawDt; perf.n++;
   if (perf.t < 2) return;
   const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
@@ -1450,9 +1454,9 @@ function adaptQuality(rawDt) {
   // the cheap things go first (ambient occlusion, shadow detail), the picture's sharpness last — and it all comes back when the frame rate does
   const LV = [
     () => ao.setQualityMode('Medium'), () => ao.setQualityMode('Low'), () => ao.setQualityMode('Performance'), // (never switch the AO pass off: it is also what draws the scene)
-    () => { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; },
+    () => { sky.sun.shadow.mapSize.set(1024, 1024); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; },
   ];
-  const maxPr = Math.min(devicePixelRatio, 2), minPr = fps < 26 ? 0.75 : Math.min(1, devicePixelRatio);
+  const maxPr = PR_MAX, minPr = fps < 26 ? 0.75 : Math.min(1, devicePixelRatio);
   perf.lv ??= 0;
   const setPr = (pr) => { perf.pr = pr; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight); };
   if (fps < 48) {
@@ -1465,7 +1469,7 @@ function adaptQuality(rawDt) {
     if (perf.good >= 3) { // steady and smooth for a while: give back one step
       perf.good = 0;
       if (perf.pr < maxPr) setPr(Math.min(maxPr, perf.pr + 0.25));
-      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(4096, 4096); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
+      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
     }
   } else perf.good = 0;
 }
@@ -1696,7 +1700,7 @@ function walkable(cx, cy, nx, ny) {
   else if (Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55) return false;
   return true;
 }
-window.__route = (gx, gy) => routeTo(gx, gy); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
+window.__renderer = renderer; window.__sky = sky; window.__sceneCount = () => { let n = 0, vis = 0; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) { n++; if (o.visible) vis++; } }); return [n, vis]; }; window.__route = (gx, gy) => routeTo(gx, gy); window.__npcs = () => npcs.map((n) => [n.id, n.actor.tx, n.actor.ty]); window.__canStand = (x, y) => canStand(x, y); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
 function routeTo(gx, gy) {
   const sx = player.tx, sy = player.ty, tx = Math.floor(gx), ty = Math.floor(gy);
   if (sx === tx && sy === ty) return [];
@@ -1796,7 +1800,21 @@ function dexWatch(dt) {
 }
 let mystGoal = 0;
 const mystSpots = [...(map.places ?? []).filter((p) => /당|굴|폭포|백록담/.test(p.name ?? '')).map((p) => p.xy ?? [p.x, p.y]).filter((q) => q && q[0] != null)];
+// 60 frames a second at most (a 120 Hz screen would otherwise draw every frame twice for nothing), 30 while a full menu covers the game
+let nextFrame = 0, lastInput = performance.now();
+for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
+const menuUp = () => qlog.isOpen() || dex.isOpen() || stats.isOpen() || mapui.isOpen() || closet.isOpen() || economy.isOpen() || settings.isOpen() || skillInfo.isOpen();
 function loop() {
+  if (!LOGIC && !STILL) {
+    const now = performance.now();
+    if (now < nextFrame - 1.5) { requestAnimationFrame(loop); return; }
+    // a menu over the game, or nobody at the keys for half a minute: 30 frames; the window in the background: 15
+    const idle = now - lastInput > 30000 && !cut?.active() && !cine.busy();
+    const step = !document.hasFocus() ? 1000 / 15 : menuUp() || idle ? 1000 / 30 : 1000 / 60;
+    nextFrame = Math.max(nextFrame + step, now + step * 0.5);
+    if (nextFrame > now + step * 1.5) nextFrame = now + step;
+  }
+  const P0 = performance.now(); renderer.info.reset();
   const raw = clock.getDelta(), dt = STILL ? 1 / 30 : LOGIC ? 1 / 60 : Math.min(raw, 0.05);
   adaptQuality(raw);
   t += dt;
@@ -1808,6 +1826,7 @@ function loop() {
   player.update(dt, t);
   combat.update(dt, t);
   cine.update(dt, t);
+  if (!TITLE && !INTRO && !ENDING && !cut.active() && !cine.busy()) clearSkips(); // free play: no 'Esc 길게 눌러 건너뛰기' can linger over the game
   mapui.update(dt);
   economy.update(dt, t);
   shrines.update(dt, t);
@@ -1819,9 +1838,9 @@ function loop() {
   marks?.update(dt, t);
   sea?.update(dt, t);
   for (const st2 of statues) { st2.l.intensity = 1.8 + Math.sin(t * 2 + st2.g.position.x) * 0.5; st2.g.children[0].rotation.y = Math.sin(t * 0.3) * 0.08; }
-  // 숨결 4줌마다 할망의 힘: 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
-  if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 4) > (bag.growthGiven ?? 0)) {
-    bag.growthGiven = (bag.growthGiven ?? 0) + 1; openGrowth(); toast(`숨결 ${bag.growthGiven * 4}줌 · 할망의 힘`, '체력과 숨 중 하나를 키우자 (←→ 고르기 · E)');
+  // 숨결 3줌마다 할망의 힘 (당 · 보스 · 이야기 · 숨빛 어느 것이든 세 번 해내면): 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
+  if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 3) > (bag.growthGiven ?? 0)) {
+    bag.growthGiven = (bag.growthGiven ?? 0) + 1; openGrowth(); toast(`숨결 ${bag.growthGiven * 3}줌 · 할망의 힘`, '체력과 숨 중 하나를 키우자 (←→ 고르기 · E)');
   }
   for (const it of items) if (!it.taken) { const k = 0.5 + 0.5 * Math.sin(t * 3 + it.ph); it.glint.scale.setScalar(0.5 + k * 0.7); it.glint.material.opacity = 0.35 + k * 0.65; it.glint.position.y = 0.45 + k * 0.15; }
   // 오름 전망대: reaching the summit draws the whole area onto the map
@@ -1903,7 +1922,9 @@ function loop() {
     bloom.threshold = 1.6; bloom.strength = 0.32; renderer.toneMappingExposure = 0.82; // facing the sun: keep the glow to the light itself
   }
   sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
+  const P1 = performance.now();
   if (!LOGIC || frames % 120 === 0) composer.render();
+  if (window.__prof) { const q = window.__prof, P2 = performance.now(); q.n++; q.js += P1 - P0; q.gl += P2 - P1; q.calls += renderer.info.render.calls; q.tris += renderer.info.render.triangles; }
   frames++;
   if (frames % 15 === 0) { // the quest card always sits under the weather card, however tall that one grows
     const we = document.querySelector('#weather'), qe = document.querySelector('#quest');

@@ -18,7 +18,7 @@ export const SKILLS = {
     use: ['C: 바라보는 칸과 그 옆 칸, 두 칸 너비 돌담을 세운다 (숨 15) · 돌담은 30초 동안 서 있고, 한 번 쓰면 12초 쉬어야 다시 쓸 수 있다', '적과 날아오는 것을 막는 벽 · 섭지코지의 거센 바람 그늘이 된다', '먹돌 퍼즐에서 길을 만든다'],
     tip: '바람이 부는 쪽에 돌담을 세우면 그 뒤에서는 밀리지 않는다.' },
   yeon: { name: '방패연', shrine: '섭지코지 · 돌개바람', cost: 25, desc: '방패연을 타고 앞으로 훌쩍 날아간다',
-    use: ['C: 바라보는 쪽으로 몇 칸을 날아간다 (숨 25)', '갈라진 땅 · 낭떠러지를 건넌다', '날아가는 동안 공격이 닿지 않는다 · 돌진을 피하는 데 쓴다'],
+    use: ['C: 바라보는 쪽으로 몇 칸을 날아간다 (숨 25)', '뜰 때와 내려앉을 때 연바람이 둘레의 잡귀를 뒤로 밀쳐낸다', '갈라진 땅 · 낭떠러지를 건넌다', '날아가는 동안 공격이 닿지 않는다 · 돌진을 피하는 데 쓴다'],
     tip: '마지막 섬으로 가는 길에는 갈라진 땅이 많다.' },
 };
 const ORDER = ['bulssi', 'dodam', 'yeon', 'heom'];
@@ -375,7 +375,7 @@ export function createCombat(ctx) {
         for (let y = 0; y <= 13; y++) { K.del(Math.round(-4 + y * 0.6), y, 0); K.set(Math.round(-4 + y * 0.6), y, 1, 0x5a3a22); }
         kite = voxMesh(K, 1 / 16, [0, 0, 0]); kite.castShadow = true; scene.add(kite);
       }
-      kite.visible = true; sfx('glide');
+      kite.visible = true; sfx('glide'); kiteGust(new THREE.Vector2(glide.x0 + 0.5, glide.y0 + 0.5), 3.6);
       st.inv = Math.max(st.inv, glide.dur + 0.1);
       for (let i = 0; i < 12; i++) spark(new THREE.Vector3(player.fx + 0.5 + rnd(-0.3, 0.3), glide.h0 + 0.1, player.fy + 0.5 + rnd(-0.3, 0.3)), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.5, 1.4), rnd(-1, 1)), life: 0.5, size: 0.07, grow: 1 });
     } else if (id === 'heom') {
@@ -390,6 +390,24 @@ export function createCombat(ctx) {
     }
   }
   // 숨비소리 파동: hits every 검은 숨 around you and the boss if it is close (not one high in the air)
+  // 방패연의 바람: 연이 떠오르고 내려앉을 때 둘레의 잡귀를 휙 밀쳐내고 잠깐 휘청이게 한다 (다치게 하지는 않는다)
+  function kiteGust(p, r) {
+    const y0 = surf(p.x, p.y) + 0.2;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.46, 36).rotateX(-Math.PI / 2), glowMat(0xf4ecd8, 1.8)); ring.position.set(p.x, y0, p.y); scene.add(ring); waves.push({ m: ring, t: 0, k: r * 4, life: 0.4 });
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; spark(new THREE.Vector3(p.x + Math.cos(a) * 0.4, y0, p.y + Math.sin(a) * 0.4), { mat: dustMats[i % 2], v: new THREE.Vector3(Math.cos(a) * r * 2.4, rnd(0.3, 1.1), Math.sin(a) * r * 2.4), life: 0.45, size: 0.07, grow: 1 }); }
+    let n = 0;
+    for (const e of enemies) {
+      if (e.dying) continue;
+      const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy);
+      if (d > r) continue;
+      const k = (1.25 - 0.5 * d / r) * (e.kind === 'brute' ? 0.55 : 1); // closer ones fly further; the big ones only stagger
+      const ux = d > 0.05 ? dx / d : Math.cos(e.yaw ?? 0), uy = d > 0.05 ? dy / d : Math.sin(e.yaw ?? 0);
+      e.kb.set(ux, uy).multiplyScalar(22 * k); // about two and a half tiles back e.stun = Math.max(e.stun, 0.7); if (e.mode === 'wind') { e.mode = 'move'; e.cd = 1.2; }
+      n++;
+    }
+    for (const o of orbs) if (Math.hypot(o.m.position.x - p.x, o.m.position.z - p.y) < r + 0.5) o.d = 99; // and scatters black orbs
+    if (n) ctx.shake(0.1);
+  }
   function sumbiWave(p, r, dmg, spout) {
     sfx('sumbi'); ctx.shake(spout ? 0.35 : 0.18);
     if (spout) { // 물에서: 하늘로 치솟는 물기둥 + 흩날리는 물보라
@@ -658,7 +676,7 @@ export function createCombat(ctx) {
       player.model.userData.rig.arms[0].rotation.x = player.model.userData.rig.arms[1].rotation.x = -3.0;
       kite.position.set(player.group.position.x - 0.36, player.group.position.y + 1.25, player.group.position.z + 0.05);
       kite.rotation.set(-0.5, player.yaw * 0 + Math.sin(t * 8) * 0.08, Math.sin(t * 6) * 0.08);
-      if (k >= 1) { glide = null; kite.visible = false; player.fx = player.tx; player.fy = player.ty; player.place(); for (let i = 0; i < 8; i++) spark(new THREE.Vector3(player.fx + 0.5, surf(player.fx + 0.5, player.fy + 0.5) + 0.05, player.fy + 0.5), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.2, 0.8), rnd(-1, 1)), life: 0.4, size: 0.07, grow: 1 }); }
+      if (k >= 1) { glide = null; kite.visible = false; player.fx = player.tx; player.fy = player.ty; player.place(); kiteGust(new THREE.Vector2(player.fx + 0.5, player.fy + 0.5), 3.0); for (let i = 0; i < 8; i++) spark(new THREE.Vector3(player.fx + 0.5, surf(player.fx + 0.5, player.fy + 0.5) + 0.05, player.fy + 0.5), { mat: dustMats[i % 2], v: new THREE.Vector3(rnd(-1, 1), rnd(0.2, 0.8), rnd(-1, 1)), life: 0.4, size: 0.07, grow: 1 }); }
     }
     // dive (잠수)
     if (dive > 0 && dive - dt <= 0) { sumbiWave(ppos(), 3.0, 3, true); // 물기둥: surfacing after a long breath bursts up as a water spout

@@ -205,9 +205,16 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
       g.beginPath(); g.moveTo(14, 0); g.lineTo(-9, -11); g.lineTo(-3, 0); g.lineTo(-9, 11); g.closePath();
       g.fillStyle = '#ffb02e'; g.strokeStyle = '#7a2e08'; g.lineWidth = 2.5; g.fill(); g.stroke(); g.restore();
     }
-    g.font = '12px Galmuri11'; g.textAlign = 'center'; const label = `★ ${gl.label}`, w = g.measureText(label).width + 14;
-    g.fillStyle = 'rgba(122,46,8,.92)'; g.beginPath(); g.roundRect(R - w / 2, 2 * R - 32, w, 19, 9); g.fill();
-    g.fillStyle = '#ffe2a8'; g.fillText(label, R, 2 * R - 18);
+    // the name tag always sits inside the round map: the full name if it fits, else just the place, else smaller, else cut short
+    const top = 2 * R - 42, hgt = 19, inner = R - 6, lowY = top + hgt - 4 - R; // its lowest straight edge is the narrowest part
+    const room = 2 * Math.sqrt(Math.max(0, inner * inner - lowY * lowY)) - 6;
+    const place = String(gl.label).split(' · ')[0];
+    let label = `★ ${gl.label}`, size = 12;
+    const fits = () => { g.font = `${size}px Galmuri11`; return g.measureText(label).width + 14 <= room; };
+    if (!fits()) { label = `★ ${place}`; if (!fits()) { size = 10; if (!fits()) { while (label.length > 3 && !fits()) label = label.slice(0, -1); label = label.replace(/\s+$/, '') + '…'; } } }
+    g.font = `${size}px Galmuri11`; g.textAlign = 'center'; const w = Math.min(room, g.measureText(label).width + 14);
+    g.fillStyle = 'rgba(122,46,8,.92)'; g.beginPath(); g.roundRect(R - w / 2, top, w, hgt, 9); g.fill();
+    g.fillStyle = '#ffe2a8'; g.fillText(label, R, top + 14 - (12 - size) / 2);
   }
 
   function drawMini() {

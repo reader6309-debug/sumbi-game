@@ -176,7 +176,7 @@ export function buildJejuMap({ progress, districts = [] } = {}) {
       const X = x + d.ox, Y = y + d.oy; if (!inb(X, Y)) continue; const i = idx(X, Y);
       const inside = x >= 0 && y >= 0 && x < d.LW && y < d.LH;
       if (inside) {
-        const t = L.at(x, y); typ[i] = t; distMask[i] = d.k + 1;
+        const t0 = L.at(x, y), t = t0 === T.DEEP ? T.SEA : t0; typ[i] = t; distMask[i] = d.k + 1; // a hand-made place's own 'deep' edge is only open sea on the island: swim it (no wall of deep water off 하도)
         if (WATER(t)) { land[i] = 0; elev[i] = Math.min(elev[i], -1.2); }
         else { land[i] = 1; elev[i] = d.base + lh(x, y); }
         if (L.walls.has(`${x},${y}`)) walls0.push(i);
