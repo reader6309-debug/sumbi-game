@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { createIslandLife } from './islandlife.js';
 import { createLandmarks } from './landmarks.js';
 import { createFauna, faunaModel } from './fauna.js';
+import { createTitleSea } from './titlesea.js';
 import { createUndersea } from './undersea.js';
 import { installSkin, weatherPic, paintSign } from './uiskin.js';
 import { PROJ } from './data/coast.js';
@@ -1143,6 +1144,7 @@ const CAM = params.has('close') ? new THREE.Vector3(0, 4.2, 6.5) : new THREE.Vec
 const camTarget = new THREE.Vector3();
 let underK = 0;
 function updateCamera(dt) {
+  if (titleSea) { const p = titleSea.update(Math.min(dt, 0.1), performance.now() / 1000); camTarget.set(p.x, 0, p.y); return; } // the start page: a boat sailing in to Jeju
   if (cut?.cam.on) { camera.position.copy(cut.cam.pos); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
     if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.5; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.5; }
     return; }
@@ -1158,20 +1160,22 @@ function updateCamera(dt) {
 }
 
 // ---------------- post: AO, miniature depth-of-field, bloom, grade
+const titleSea = TITLE && ISLAND ? createTitleSea({ scene, map, camera }) : null;
+if (titleSea) { camera.far = 1400; camera.updateProjectionMatrix(); }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.setQualityMode('Medium');
 Object.assign(ao.configuration, { aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
 composer.addPass(ao);
 const tilt = new ShaderPass({
-  uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) } },
+  uniforms: { tDiffuse: { value: null }, uRes: { value: new THREE.Vector2(innerWidth, innerHeight) }, uAmt: { value: 1 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uAmt; varying vec2 vUv;
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       if (any(isnan(c))) c = vec4(0.0);
       // miniature look: the top and bottom of the frame soften
-      float b = smoothstep(0.34, 0.62, abs(vUv.y - 0.47)) * 1.1; // gentle: strong blur reads as low resolution
+      float b = smoothstep(0.34, 0.62, abs(vUv.y - 0.47)) * 1.1 * uAmt; // gentle: strong blur reads as low resolution
       if (b > 0.05) {
         vec3 acc = c.rgb; float n = 1.0;
         for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996; vec2 o = vec2(cos(a), sin(a)) * sqrt(float(i) + 0.5) / uRes * b * 1.6; acc += texture2D(tDiffuse, vUv + o).rgb; n += 1.0; }
@@ -1181,6 +1185,7 @@ const tilt = new ShaderPass({
     }`,
 });
 composer.addPass(tilt);
+if (titleSea) tilt.uniforms.uAmt.value = 0; // the horizon stays sharp (the pass stays on: it also guards against NaNs)
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.86);
 composer.addPass(bloom);
 const grade = new ShaderPass({
@@ -1653,11 +1658,12 @@ function loop() {
   }
   if (intro) intro.update(dt, t);
   if (ending) ending.update(dt, t);
-  if (TITLE) { player.group.visible = false; player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; player.place(); } // slow drift along the shore behind the start page
+  if (TITLE) { player.group.visible = false; if (titleSea) { player.fx = player.tx = Math.round(camTarget.x); player.fy = player.ty = Math.round(camTarget.z); scene.fog.near = 120; scene.fog.far = 1100; } else { player.fx = player.tx = 8 + ((t * 0.55) % 40); player.fy = player.ty = 15; } player.place(); } // the start page
   ambience(CAVE ? 'cave' : map.inland ? 'wind' : 'sea', dt, weather.W.gust + weather.W.wind.length() * 0.2);
   weather.update(dt, t, camTarget); updateClimate(dt);
   music(CAVE ? 'cave' : 'day', st.night > 0.5);
   clockText();
+  sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
   if (!LOGIC || frames % 120 === 0) composer.render();
   frames++;
   if (frames > 6) window.__ready = true;
