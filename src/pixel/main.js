@@ -20,7 +20,8 @@ import { createCombat, FOE_LOOKS, ICONS as SKILL_ICONS } from './combat.js';
 import { createWardrobe, lookFrom } from './wardrobe.js';
 import { createCinematic } from './cinematic.js';
 import { createMapUI } from './mapui.js';
-import { createShrines, shrineSites } from './shrines.js';
+import { createShrines, shrineSites, SHRINE_ICON } from './shrines.js';
+import { createIslandShrines } from './shrinepuzzles.js';
 import { buildCaveMap, buildCaveWorld } from './cave.js';
 import { createBoss } from './boss.js';
 import { NEW_AREAS } from './areas.js';
@@ -376,9 +377,16 @@ const closet = createWardrobe({
 }, saved);
 if (params.has('don')) bag.don = +params.get('don');
 const economy = createEconomy({ coinToast: (n) => { const d = document.createElement('div'); d.className = 'coinpop'; d.textContent = `+${n} 엽전`; document.body.appendChild(d); setTimeout(() => d.remove(), 1300); }, onFish: (n) => dex.found('fish', n), stats, unlocked: (f) => !!saved[f], scene, bag, player, map, world, toast, hud, combat, fanfare: (o) => cine.fanfare(o), onGear: () => {}, blocked: (x, y) => blocked(x, y), surf: (x, y) => (map.surface ? map.surface(x, y) : 0) });
-const shrineCtx = { scene, map, world, player, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => { dex.found('places', id); combat.bless(1, 8); setTimeout(() => toast('신당의 가호 · 체력 반 칸 · 숨 +8', '신당을 하나 깨울 때마다 몸이 조금씩 강해진다'), 6500); }, onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') };
+const shrineCtx = { scene, map, world, player, saved, bag, hud, say, toast, fanfare: (o, d) => cine.fanfare(o, d), shake: (a) => { shakeV.a = Math.max(shakeV.a, a); }, onSolve: (id) => { dex.found('places', id); stats.inc('shrines'); }, reward: (site) => shrineReward(site), paintSign, onClue: (id) => { talked[id + 'Clue'] = 1; }, growth: () => { openGrowth(); if (closet.give('acc', 'antler')) setTimeout(() => toast('전설 장신구 「백록의 흰 뿔」을 얻었다!', 'V 옷장에서 단다 · 12초마다 체력 반 칸 회복'), 1500); }, blockedFor: (x, y) => blocked(x, y), hasFire: () => combat.st.skills.includes('bulssi') };
 // on the island both the village's and the 오름 들녘's shrines exist at once, each at its place
 const shrineSet = ISLAND ? [createShrines({ ...shrineCtx, mapName: 'village', ox: VD.ox, oy: VD.oy }), createShrines({ ...shrineCtx, mapName: 'oreum', ox: OD.ox, oy: OD.oy })] : [createShrines({ ...shrineCtx, mapName: MAPNAME })];
+// 섬 곳곳의 신당 일곱 (저마다 다른 시험)
+const isleShrines = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandShrines({ ...shrineCtx, spark: (p, n, k) => combat.fx(p, n, k) }) : null;
+if (isleShrines) shrineSet.push(isleShrines);
+function shrineReward(site) { // every 당: a 숨결, and a choice — half a shell more, or a longer breath
+  sfx('chime'); bag.sum = (bag.sum ?? 0) + 1; bag.dang = (bag.dang ?? 0) + 1; hud(); questKey = '';
+  cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결이 몸에 스민다 · 체력 반 칸이나 숨 한 칸을 키울 수 있다' }, () => openGrowth());
+}
 const shrines = {
   tryAct: (x, y) => shrineSet.some((sh) => sh.tryAct(x, y)), tryPush: (...a) => { for (const sh of shrineSet) { const r = sh.tryPush(...a); if (r) return r; } return false; },
   onEmber: (x, z) => shrineSet.some((sh) => sh.onEmber?.(x, z)), update: (dt, t) => shrineSet.forEach((sh) => sh.update(dt, t)),
@@ -406,14 +414,14 @@ let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
 function drawGrowth() {
   growthEl.innerHTML = `<b>할망의 숨결 · 힘</b><p>숨결이 몸에 스민다. 무엇을 키울까?</p><div class="opts">` +
-    [['체력 한 칸', '전복 껍데기가 하나 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
+    [['체력 반 칸', '전복 껍데기가 반쪽 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
 }
 function openGrowth() { growthSel = 0; growthEl.classList.remove('hide'); drawGrowth(); }
 function growthKey(code) {
   if (code === 'ArrowLeft' || code === 'ArrowRight') { growthSel = 1 - growthSel; drawGrowth(); }
   if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) {
-    combat.grow(growthSel === 0 ? 'hp' : 'breath'); growthEl.classList.add('hide');
-    toast(growthSel === 0 ? '체력이 한 칸 늘었다!' : '숨이 한 칸 길어졌다!', '할망의 숨결이 몸에 스민다'); growthSel = -1;
+    combat.grow(growthSel === 0 ? 'half' : 'breath'); growthEl.classList.add('hide');
+    toast(growthSel === 0 ? '체력이 반 칸 늘었다!' : '숨이 한 칸 길어졌다!', '할망의 숨결이 몸에 스민다'); growthSel = -1;
   }
 }
 // ---------------- 김녕굴의 큰 뱀 (cave only)
@@ -447,7 +455,7 @@ if (CAVE) {
       toast('검은 숨이 잡귀를 불러냈다!', wave >= 3 ? '갈수록 많아진다 · 몸국과 부적을 아끼지 말자' : '');
     },
     onDefeat: () => {
-      saved.bossDone = true; door.set(false); dex.found('foe', 'snake'); stats.inc('bosses'); stats.add('kills', 'snake');
+      saved.bossDone = true; door.set(false); dex.found('foe', 'snake'); stats.inc('bosses'); stats.add('kills', 'snake'); combat.grow('hp'); setTimeout(() => toast('체력이 한 칸 늘었다!', '깨어난 신의 숨이 몸에 스민다'), 9000);
       setTimeout(() => say('김녕굴 큰 뱀', [
         ['검은 탈이 깨지자 검은 숨이 연기처럼 흩어졌다. 비늘이 다시 금빛으로 빛난다.', ''],
         ['"…긴 꿈을 꾸었구나. 검고 차가운 꿈이었다."', ''],
@@ -492,7 +500,7 @@ function makeBoss(key, Z, base = 0) {
     push: (vx, vy, dt) => { extPush.x += vx; extPush.y += vy; },
     sheltered: (px, py, bx, by) => shelteredFrom(px, py, bx, by),
     onDefeat: () => {
-      saved[BD.flag] = true; dex.found('foe', BD.dex); stats.inc('bosses'); stats.add('kills', BD.dex); playMusic(ISLAND ? 'village' : NEWAREA?.music ?? 'oreum', { fade: 3 });
+      saved[BD.flag] = true; dex.found('foe', BD.dex); stats.inc('bosses'); if (key !== 'final') { combat.grow('hp'); setTimeout(() => toast('체력이 한 칸 늘었다!', '깨어난 신의 숨이 몸에 스민다'), 9000); } stats.add('kills', BD.dex); playMusic(ISLAND ? 'village' : NEWAREA?.music ?? 'oreum', { fade: 3 });
       economy.reward?.(60);
       if (key === 'final') { finishGame(); return; }
       setTimeout(() => say(BD.place ?? AREA[0], BD.say, () => {
@@ -574,7 +582,7 @@ const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle
 const BUNDLE_ICON = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; const g = c.getContext('2d'); const R = ['......cc........', '.....c..c.......', '....aaaaaa......', '..aaabaaabaa....', '.aabaaaaaabaa...', '.aaaaaaaaaaaa...', '.abaaaabaaaba...', '.aaaaaaaaaaaa...', '..aabaaaabaa....', '...aaaaaaaa.....', '....dddddd......', '...dddddddd.....']; const P = { a: '#8a2a3a', b: '#c84a5a', c: '#d8a030', d: '#4c515c' }; R.forEach((r, y) => [...r].forEach((ch, x) => { if (P[ch]) { g.fillStyle = P[ch]; g.fillRect(x, y + 2, 1, 1); } })); return c.toDataURL(); })();
 const life = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandLife({ scene, map, world, player, combat, bag, toast, hud, stats, home: [vx(17), vy(22)], icon: BUNDLE_ICON,
   late: () => MAIN_SKILLS.every((k) => combat.st.skills.includes(k)), grow: () => combat.bless(2, 0), fanfare: (o) => cine.fanfare(o), spark: (p, n, k) => combat.fx(p, n, k) }) : null;
-window.__life = life;
+window.__life = life; setTimeout(() => { window.__isle = isleShrines; }, 0);
 // 흩어진 숨결
 {
   const sealed = new Set([...(map.zones?.boss?.door ?? []), ...(map.zones?.seal ?? [])].map(([x, y]) => `${x},${y}`));
@@ -1146,6 +1154,7 @@ function regionAt(x, y) {
   const d = map.districts?.find((q) => x >= q.ox && x < q.ox + 56 && y >= q.oy && y < q.oy + 44);
   const m = map.elev[map.idx(Math.max(0, Math.min(W - 1, Math.round(x))), Math.max(0, Math.min(H - 1, Math.round(y))))] * 40;
   if (d && DISTRICT_NAME[d.name]) return { name: DISTRICT_NAME[d.name], county: d.name === 'final' ? '바다 건너 섬' : countyAt(x, y) };
+  const sh = isleShrines?.sites.find((q) => Math.hypot(q.cx - x, q.cy - y) < 9); if (sh) return { name: sh.name, county: countyAt(x, y) };
   if (m > 1350) return { name: '한라산 꼭대기', county: '백록담 가는 길' };
   let best = null, bd = 46;
   for (const p of map.places ?? []) { if (p.kind === 'memorial') continue; const dd = Math.hypot(p.x - x, p.y - y) - (p.kind === 'village' || p.kind === 'town' ? 6 : 0); if (dd < bd) { bd = dd; best = p; } }
@@ -1243,8 +1252,11 @@ function questList() {
       target: () => { if (talked.ilweClue && shrines.wrongGates().length) { const g = shrines.wrongGates().sort((p, r) => Math.hypot(p.x - player.tx, p.y - player.ty) - Math.hypot(r.x - player.tx, r.y - player.ty))[0]; return { x: g.x, y: g.y + 0.5, label: `${g.who} 정낭`, todo: `${g.who} 대문 정낭을 E로 바꾸자 · 단서: ${g.clue}` }; } return siteGoal('ilwe', '일뤠당', '제단 앞에서 E로 단서를 듣자'); } },
     { id: 'bonhyang', title: '본향당 · 물색 천', area: 'oreum', est: 5, where: '오름 들녘 서쪽 신목', how: ['제단에서 E · 바람이 천을 흔드는 순서를 잘 본다', '네 기둥의 천을 같은 순서대로 E로 흔든다', '틀리면 처음부터 다시 보여 준다'], done: !!D.bonhyang,
       target: () => siteGoal('bonhyang', '본향당', '제단에서 E · 바람이 흔든 순서대로 천을 흔들자') },
-    { id: 'deungbul', title: '등불당 · 네 돌등', area: 'oreum', est: 4, where: '오름 들녘 남동쪽', how: ['네 돌등 앞에서 E (또는 불씨 C를 던진다)', '붙은 불은 40초 탄다 · 네 개를 모두 밝힌다'], done: !!D.deungbul, locked: skillOf('bulssi') ? null : '불씨가 필요하다 · 김녕굴 큰 뱀을 물리치자',
-      target: () => siteGoal('deungbul', '등불당', '네 돌등 앞에서 E로 불을 붙이자') },
+    { id: 'deungbul', title: '궤네깃당 · 아홉 돌등', area: 'oreum', est: 6, where: '김녕 들녘 남동쪽', how: ['돌등을 만지면(E · 불씨도 된다) 그 돌등과 위아래 · 양옆이 함께 켜지고 꺼진다', '아홉을 모두 밝히면 당이 깨어난다', '가운데를 만지면 다섯이 바뀐다 · 귀퉁이는 셋'], done: !!D.deungbul,
+      target: () => siteGoal('deungbul', '궤네깃당', '아홉 돌등을 모두 밝히자') },
+    ...(isleShrines ? isleShrines.sites.map((st) => ({ id: st.id, title: `${st.name} · ${{ matrix: '그림 규칙', hanoi: '맷돌 옮기기', scale: '저울', jugs: '물허벅 나누기', statues: '돌하르방 돌리기', path: '한붓그리기', stacks: '돌탑 수열' }[st.kind]}`, area: MAPNAME, est: 8,
+      where: st.name, how: [...st.puzzle.intro, '제단에서 E를 누르면 시험을 다시 들을 수 있다'], done: !!D[st.id],
+      target: () => ({ x: st.cx + 0.5, y: st.cy + 0.5, label: st.name, todo: '당의 제단에서 E · 시험을 풀자' }) })) : []),
     { id: 'lookout', title: '오름 정상 오르기', area: 'oreum', est: 4, where: '오름 들녘 가운데 봉우리', how: ['비탈길을 따라 꼭대기까지 오른다', '정상에 서면 들녘 지도가 모두 펼쳐진다'], done: lookoutDone,
       target: () => map.lookout ? { x: map.lookout[0] + 0.5, y: map.lookout[1] + 0.5, label: '오름 정상', todo: '오름 정상에 오르자' } : null },
     { id: 'wisps', title: '흩어진 숨결 모으기', area: MAPNAME, est: 30, where: '섬 곳곳의 구석진 곳', progress: `숨결 ${bag.sum ?? 0} / 40 · 이 지역에 ${wisps?.remaining() ?? 0}줌 남음`, how: ['푸르게 빛나는 숨결이 집 뒤·바위 틈·숲 구석에 숨어 있다', '가까이 가면 저절로 모인다', '모은 숨결은 할망의 힘이 되어 체력이나 숨을 키울 수 있다'],

@@ -29,10 +29,12 @@ export function shrineSites(mapName) {
   ];
   return [
     { id: 'bonhyang', kind: 'cloth', name: '본향당', altar: [9, 8], posts: [[6, 6], [12, 6], [6, 9], [12, 9]], colors: [0xd8303a, 0xf4d040, 0x3a7ad8, 0xf4f0e6] },
-    { id: 'deungbul', kind: 'lamps', name: '등불당', altar: [47, 29], lamps: [[44, 26], [50, 26], [44, 32], [50, 32]], clear: [43, 25, 51, 33] },
+    // 궤네깃당 (김녕): 아홉 돌등 — 하나를 만지면 그것과 위아래양옆이 함께 켜지고 꺼진다. 아홉 다 밝히기
+    { id: 'deungbul', kind: 'lamps', name: '궤네깃당', altar: [47, 33], lamps: [[45, 27], [47, 27], [49, 27], [45, 29], [47, 29], [49, 29], [45, 31], [47, 31], [49, 31]], clear: [43, 25, 51, 33] },
   ];
 }
 
+export const SHRINE_ICON = ICON;
 export function createShrines(ctx) {
   const { scene, map, world, player, mapName } = ctx;
   const done = ctx.saved.shrines ?? {};
@@ -50,10 +52,12 @@ export function createShrines(ctx) {
     return m;
   }
   function reward(site) {
-    done[site.id] = true; sfx('chime'); ctx.onSolve?.(site.id);
-    ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
-    ctx.fanfare({ icon: ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 본향당 ${ctx.bag.dang}곳째`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: ctx.bag.dang % 4 === 0 ? '본향당 네 곳의 가호가 모였다 · 체력이나 숨을 키울 수 있다' : `본향당을 ${4 - (ctx.bag.dang % 4)}곳 더 깨우면 체력이나 숨을 키울 수 있다` }, () => { if (ctx.bag.dang % 4 === 0) ctx.growth(); });
+    done[site.id] = true; ctx.onSolve?.(site.id);
+    if (ctx.reward) { ctx.reward(site); return; }
+    sfx('chime'); ctx.bag.sum++; ctx.bag.dang = (ctx.bag.dang ?? 0) + 1; ctx.hud();
+    ctx.fanfare({ icon: ICON, kicker: `${josa(site.name, '을를')} 깨웠다`, title: `할망의 숨결 ${ctx.bag.sum} / 40`, desc: '몸을 키울 힘을 하나 고르자' }, () => ctx.growth());
   }
+
 
   // ---------------------------------------------------------------- 해신당: 먹돌 밀기
   const stones = [];
@@ -104,7 +108,7 @@ export function createShrines(ctx) {
         const light = new THREE.PointLight(0xff9a4a, 0, 4.5, 1.6); light.position.y = 0.7; g.add(light);
         g.position.set(x + 0.5, surf(x + 0.5, y + 0.5), y + 0.5); scene.add(g);
         world.solids.add(`${x},${y}`);
-        return { g, flame, light, x, y, lit: done[site.id] ? 1e9 : 0 };
+        return { g, flame, light, x, y, lit: done[site.id] ? 1 : 0 };
       });
     }
   }
@@ -148,17 +152,16 @@ export function createShrines(ctx) {
     }
   }
 
-  // ember hook (불씨 hits a lamp)
-  // light one stone lamp; all four burning together wakes the shrine
+  // 궤네깃당: touching a lamp flips it and the ones above, below and beside it (아홉 다 밝히기)
+  function flip(site, i) {
+    const r = Math.floor(i / 3), c = i % 3;
+    for (const [dr, dc] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr > 2 || cc > 2) continue; const l = site.lampObjs[rr * 3 + cc]; l.lit = l.lit ? 0 : 1; }
+  }
+  for (const site of sites) if (site.kind === 'lamps' && !done[site.id]) { for (const l of site.lampObjs) l.lit = 1; for (let k = 0; k < 5; k++) flip(site, Math.floor(Math.random() * 9)); if (site.lampObjs.every((l) => l.lit)) flip(site, 4); }
   function lightLamp(site, l) {
-    const fresh = !(l.lit > 0);
-    l.lit = 40; // seconds — long enough to walk round all four without a race
-    const n = site.lampObjs.filter((q) => q.lit > 0).length;
-    if (fresh) { sfx('burst'); ctx.toast(`돌등에 불이 붙었다 · ${n} / 4`, n < 4 ? '불은 한동안 탄다 · 나머지 돌등에도 붙이자' : ''); }
-    if (n === 4 && !done[site.id]) {
-      site.lampObjs.forEach((q) => { q.lit = 1e9; }); done[site.id] = true;
-      setTimeout(() => ctx.say(site.name, [['네 돌등에 한꺼번에 불이 밝았다.', ''], ['어둠 속에서 길을 잃지 않게, 옛 사람덜은 당에 불을 밝혔수다.', '어둠 속에서 길을 잃지 않도록 옛사람들은 당에 불을 밝혔어요.']], () => { done[site.id] = false; reward(site); }), 500);
-    }
+    if (done[site.id]) return;
+    flip(site, site.lampObjs.indexOf(l)); sfx('burst');
+    if (site.lampObjs.every((q) => q.lit)) setTimeout(() => ctx.say(site.name, [['아홉 돌등이 한꺼번에 밝았다.', ''], ['"하나만 보면 다른 것이 꺼진다. 모두를 함께 보아라."', '— 궤네기또의 목소리를 닮은 바람']], () => reward(site)), 500);
   }
   function onEmber(bx, bz) {
     for (const site of sites) if (site.kind === 'lamps' && !done[site.id]) for (const l of site.lampObjs) {
@@ -223,12 +226,12 @@ export function createShrines(ctx) {
         }
       }
       if (site.kind === 'lamps' && !done[site.id]) {
-        const l = site.lampObjs.find((q) => Math.abs(q.x - fx) + Math.abs(q.y - fy) === 0 || Math.hypot(q.x - ctx.player.tx, q.y - ctx.player.ty) < 1.5);
-        if (l) { if (ctx.hasFire()) lightLamp(site, l); else ctx.toast('불 붙일 것이 없다.', '거문오름 굴속 불의 신당에서 불씨를 얻자'); return true; }
+        const l = site.lampObjs.find((q) => q.x === fx && q.y === fy) ?? site.lampObjs.find((q) => Math.hypot(q.x - ctx.player.tx, q.y - ctx.player.ty) < 1.05);
+        if (l) { lightLamp(site, l); return true; }
       }
       if (site.kind === 'lamps' && atAltar) {
         if (done[site.id]) { ctx.say(site.name, [['네 돌등이 밝게 타고 있다.', '']]); return true; }
-        ctx.say(site.name, [['들녘 한가운데의 작은 당. 네 귀퉁이에 불 꺼진 돌등이 서 있다.', ''], ['돌에 새긴 글귀: "네 불이 한꺼번에 밝을 때 당이 깨어나리라."', ''], [ctx.hasFire() ? '돌등 앞에서 E를 누르거나 불씨(C)를 던져 불을 붙이자. 네 개를 모두 밝히면 된다.' : '불 붙일 것이 없다. 거문오름 굴속 용암석주 발치에 불씨가 있다던데…', '']]);
+        ctx.say(site.name, [['김녕 큰 굴의 신 궤네기또를 모신 당. 돌등 아홉이 세 줄로 서 있다.', ''], ['돌에 새긴 글귀: "아홉 불이 함께 밝을 때 당이 깨어나리라."', ''], ['돌등을 만지면(E · 불씨도 된다) 그 돌등과 위아래 · 양옆의 돌등이 함께 켜지고 꺼진다. 아홉을 모두 밝히자.', '']]);
         return true;
       }
     }
@@ -263,7 +266,6 @@ export function createShrines(ctx) {
         }
       }
       if (site.kind === 'lamps') for (const l of site.lampObjs) {
-        l.lit = Math.max(0, l.lit - dt);
         const on = l.lit > 0, fl = 0.85 + 0.15 * Math.sin(t * 13 + l.x) * Math.sin(t * 7.3);
         l.flame.visible = on; l.light.intensity = on ? 3.5 * fl : 0;
         if (on) { l.flame.scale.set(1, 0.8 + 0.5 * fl, 1); l.flame.rotation.y = t * 3; }

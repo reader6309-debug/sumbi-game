@@ -814,6 +814,6 @@ export function createCombat(ctx) {
     gliding: () => !!glide, diving: () => dive > 0,
     save: () => ({ hp: st.hp, hpMax: st.hpMax, breathMax: st.breathMax, br12: true, skills: st.skills, skillSel: st.sel }),
     bless: (hp, br) => { st.hpMax += hp; st.hp = Math.min(st.hpMax, st.hp + hp); st.baseBreath = (st.baseBreath ?? st.breathMax) + br; st.breathMax += br; st.breath = st.breathMax; lastHp = -1; drawHp(); }, // each shrine: a little more of both
-    grow: (kind) => { if (kind === 'hp') { st.hpMax += 2; st.hp = st.hpMax; } else { st.breathMax += 25; st.breath = st.breathMax; } lastHp = -1; drawHp(); },
+    grow: (kind) => { if (kind === 'hp') { st.hpMax += 2; st.hp = st.hpMax; } else if (kind === 'half') { st.hpMax += 1; st.hp = st.hpMax; } else { st.breathMax += 15; st.baseBreath = (st.baseBreath ?? st.breathMax - 15) + 15; st.breath = st.breathMax; } lastHp = -1; drawHp(); }, // 신당: 반 칸 or 숨 한 칸 · 보스: 한 칸
   };
 }
