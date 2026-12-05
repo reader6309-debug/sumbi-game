@@ -44,7 +44,7 @@ import { createWisps } from './wisps.js';
 import { createQuestLog } from './quests.js';
 import { createStats } from './stats.js';
 import { createSkillInfo } from './skillinfo.js';
-import { voxMat } from './voxel.js';
+import { voxMat, Vox, voxMesh } from './voxel.js';
 import { createCutscene } from './cutscene.js';
 import { createStory } from './story.js';
 import { buildSkirt } from './skirt.js';
@@ -389,7 +389,7 @@ const isleShrines = ISLAND && !INTRO && !TITLE && !ENDING ? createIslandShrines(
 if (isleShrines) shrineSet.push(isleShrines);
 function shrineReward(site) { // every 당: a 숨결, and a choice — half a shell more, or a longer breath
   sfx('chime'); bag.sum = (bag.sum ?? 0) + 1; bag.dang = (bag.dang ?? 0) + 1; hud(); questKey = '';
-  cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결이 몸에 스민다 · 체력 반 칸이나 숨 한 칸을 키울 수 있다' }, () => openGrowth());
+  cine.fanfare({ icon: SHRINE_ICON, kicker: `${josa(site.name, '을를')} 깨웠다 · 신당 ${bag.dang}곳째`, title: `할망의 숨결 ${bag.sum} / 40`, desc: '숨결 네 줌마다 체력이나 숨을 키울 수 있다' });
 }
 const shrines = {
   tryAct: (x, y) => shrineSet.some((sh) => sh.tryAct(x, y)), tryPush: (...a) => { for (const sh of shrineSet) { const r = sh.tryPush(...a); if (r) return r; } return false; },
@@ -418,14 +418,14 @@ let growthSel = -1;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
 function drawGrowth() {
   growthEl.innerHTML = `<b>할망의 숨결 · 힘</b><p>숨결이 몸에 스민다. 무엇을 키울까?</p><div class="opts">` +
-    [['체력 반 칸', '전복 껍데기가 반쪽 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
+    [['체력 한 칸', '전복 껍데기가 하나 늘어난다'], ['숨 한 칸', '더 오래 달리고 물속에 머문다']].map(([a, b], i) => `<div class="${i === growthSel ? 'on' : ''}"><strong>${a}</strong><small>${b}</small></div>`).join('') + `</div><small>←→ 고르기 · E 정하기</small>`;
 }
 function openGrowth() { growthSel = 0; growthEl.classList.remove('hide'); drawGrowth(); }
 function growthKey(code) {
   if (code === 'ArrowLeft' || code === 'ArrowRight') { growthSel = 1 - growthSel; drawGrowth(); }
   if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) {
-    combat.grow(growthSel === 0 ? 'half' : 'breath'); growthEl.classList.add('hide');
-    toast(growthSel === 0 ? '체력이 반 칸 늘었다!' : '숨이 한 칸 길어졌다!', '할망의 숨결이 몸에 스민다'); growthSel = -1;
+    combat.grow(growthSel === 0 ? 'hp' : 'breath'); growthEl.classList.add('hide');
+    toast(growthSel === 0 ? '체력이 한 칸 늘었다!' : '숨이 한 칸 길어졌다!', '할망의 숨결이 몸에 스민다'); growthSel = -1;
   }
 }
 // ---------------- 김녕굴의 큰 뱀 (cave only)
@@ -504,7 +504,7 @@ function makeBoss(key, Z, base = 0) {
     push: (vx, vy, dt) => { extPush.x += vx; extPush.y += vy; },
     sheltered: (px, py, bx, by) => shelteredFrom(px, py, bx, by),
     onDefeat: () => {
-      saved[BD.flag] = true; dex.found('foe', BD.dex); stats.inc('bosses'); if (key !== 'final') { combat.grow('hp'); setTimeout(() => toast('체력이 한 칸 늘었다!', '깨어난 신의 숨이 몸에 스민다'), 9000); } stats.add('kills', BD.dex); playMusic(ISLAND ? 'village' : NEWAREA?.music ?? 'oreum', { fade: 3 });
+      saved[BD.flag] = true; setTimeout(placeStatues, 8000); dex.found('foe', BD.dex); stats.inc('bosses'); if (key !== 'final') { combat.grow('hp'); setTimeout(() => toast('체력이 한 칸 늘었다!', '깨어난 신의 숨이 몸에 스민다'), 9000); } stats.add('kills', BD.dex); playMusic(ISLAND ? 'village' : NEWAREA?.music ?? 'oreum', { fade: 3 });
       economy.reward?.(60);
       if (key === 'final') { finishGame(); return; }
       setTimeout(() => say(BD.place ?? AREA[0], BD.say, () => {
@@ -561,7 +561,7 @@ function shelteredFrom(px, py, sx, sy) { // is there something solid on the line
 const AREA = ISLAND ? ['탐라', '제주 · 조선의 겨울'] : VILLAGE ? ['하도리', '제주목 동쪽 하도 · 할망이 살던 바닷가 마을'] : CAVE ? ['불의 신당', '거문오름 용암동굴계'] : NEWAREA ? NEWAREA.title : ['오름 들녘', '억새 들판 · 제주마 목장 · 본향당'];
 let wisps = null;
 const mapui = createMapUI({ map, W, H, player, saved, mapName: MAPNAME, areaName: AREA[0], npcs, getEnemies: () => combat.enemies, goal: () => { try { return storyGoal(); } catch (e) { console.error(e); return null; } },
-  region: () => region, extraIcons: () => bossSites.map((b) => ({ x: b.Z.x, y: b.Z.y, t: saved[BOSSDEF[b.key]?.flag] ? 'done' : 'boss' })) });
+  region: () => region, extraIcons: () => [...bossSites.map((b) => ({ x: b.Z.x, y: b.Z.y, t: saved[BOSSDEF[b.key]?.flag] ? 'done' : 'boss' })), ...(isleShrines?.icons() ?? []), ...(sea?.sites() ?? [])] });
 hud();
 
 // ---------------- time
@@ -637,6 +637,32 @@ const sea = ISLAND && !INTRO && !TITLE && !ENDING ? createUndersea({ scene, map,
   weatherHide: (on) => { weather.hide(on); sky.dome.visible = !on; }, reward: (site) => shrineReward(site), breathMul: () => Math.max(0.3, 1 + (mergeFx(closet.fx(), economy.fx()).waterBreath ?? 0)),
   onStory: () => halmangMemory() }) : null;
 window.__sea = sea;
+// 깨어난 신의 황금 상: 네 보스를 깨운 자리마다 그 모습이 금빛으로 남는다 (뱀은 김녕사굴 입구에)
+const GOLD = [0xb8862a, 0xd8a838, 0xf0c858, 0xffe08a];
+function goldStatue(kind) {
+  const v = new Vox(), gc = (x, y, z) => GOLD[Math.min(3, Math.floor((y / 40 + Math.sin(x * 0.7 + z * 0.5) * 0.25 + 0.5) * 4))];
+  v.box(-9, 0, -9, 9, 3, 9, (x, y, z) => [0x3a3e46, 0x4c515c][(x + z) & 1]); v.box(-7, 4, -7, 7, 5, 7, 0x2e3036); // a basalt plinth
+  if (kind === 'snake') { for (let a = 0; a < Math.PI * 5; a += 0.12) { const r = 6 - a * 0.28, y = 6 + a * 1.6; v.ball(Math.cos(a) * r, y, Math.sin(a) * r, 2.2, 2.2, 2.2, gc); } v.ball(0, 32, 2, 3.2, 2.6, 4, gc); v.set(-2, 33, 5, 0x2a1a08); v.set(2, 33, 5, 0x2a1a08); }
+  else if (kind === 'bird') { v.ball(0, 16, 0, 4.5, 6, 5, gc); v.ball(0, 25, 3, 3, 3, 3, gc); v.box(-1, 25, 6, 1, 26, 9, GOLD[3]); for (const sx of [-1, 1]) for (let k = 0; k < 14; k++) v.box(sx * (4 + k), 18 + Math.round(k * 0.6), -2, sx * (4 + k), 19 + Math.round(k * 0.6), 2 - Math.floor(k / 5), gc); v.box(-1, 6, 0, 1, 10, 0, gc); }
+  else if (kind === 'giant') { v.box(-5, 6, -3, 5, 22, 3, gc); v.ball(0, 27, 0, 4, 4.5, 4, gc); for (const sx of [-1, 1]) { v.box(sx * 6, 12, -2, sx * 8, 22, 2, gc); v.box(sx * 2 - 1, 6, -2, sx * 2 + 1, 6, 2, gc); } v.set(-2, 28, 4, 0x2a1a08); v.set(2, 28, 4, 0x2a1a08); }
+  else { for (let y = 6; y < 36; y++) { const r = 1.5 + (y - 6) * 0.22, a = y * 0.5; for (let k = 0; k < 3; k++) v.ball(Math.cos(a + k * 2.1) * r, y, Math.sin(a + k * 2.1) * r, 1.2, 0.6, 1.2, gc); } } // the whirlwind, caught in gold
+  const g = new THREE.Group(); const m = voxMesh(v, 1 / 16, [0, 0, 0]); m.castShadow = true; g.add(m);
+  const l = new THREE.PointLight(0xffd070, 2.2, 6, 1.6); l.position.y = 1.6; g.add(l);
+  return g;
+}
+const statues = [];
+function placeStatues() {
+  if (!ISLAND || INTRO || TITLE || ENDING) return;
+  const want = [['snake', saved.bossDone, () => { const e = map.exits?.find((q) => q.to === 'cave'); return e ? [e.tiles[0][0] + 3, e.tiles[0][1] + 2] : null; }],
+    ['bird', saved.birdDone, () => map.birdArena && [Math.round(map.birdArena.x), Math.round(map.birdArena.y)]], ['giant', saved.giantDone, () => { const z = ZB('yeongsil'); return z && [Math.round(z.x), Math.round(z.y)]; }], ['wind', saved.windDone, () => { const z = ZB('wind'); return z && [Math.round(z.x), Math.round(z.y)]; }]];
+  for (const [kind, done, where] of want) {
+    if (!done || statues.some((q) => q.kind === kind)) continue;
+    const p = where(); if (!p) continue;
+    const g = goldStatue(kind); g.position.set(p[0] + 0.5, map.surface(p[0] + 0.5, p[1] + 0.5), p[1] + 0.5); scene.add(g); world.solids.add(`${p[0]},${p[1]}`);
+    statues.push({ kind, g, l: g.children[1] });
+  }
+}
+setTimeout(placeStatues, 0);
 // 할망의 마지막 물질: 궤 끝의 숨구멍에서 할망의 테왁과 빗창을 찾는다 — 짧은 기억의 장면, 그리고 할망의 빗창
 function halmangMemory() {
   sea.exit(true);
@@ -1340,6 +1366,13 @@ function questList() {
     { id: 'wisps', title: '흩어진 숨결 모으기', area: MAPNAME, est: 30, where: '섬 곳곳의 구석진 곳', progress: `숨결 ${bag.sum ?? 0} / 40 · 이 지역에 ${wisps?.remaining() ?? 0}줌 남음`, how: ['푸르게 빛나는 숨결이 집 뒤·바위 틈·숲 구석에 숨어 있다', '가까이 가면 저절로 모인다', '모은 숨결은 할망의 힘이 되어 체력이나 숨을 키울 수 있다'],
       done: (wisps?.remaining() ?? 0) === 0 && wisps?.elsewhere().length === 0,
       target: () => { const w = wisps?.nearest(); if (w) return { x: w.x + 0.5, y: w.y + 0.5, label: '흩어진 숨결', todo: '가장 가까운 숨결로' }; const other = wisps?.elsewhere()[0]; return other ? towards(other, '다른 지역', '이 지역의 숨결은 다 모았다') : null; } },
+    ...(sea?.story ? [{ id: 'halmang', main: false, title: '할망의 마지막 물질', area: MAPNAME, est: 10, where: '하도 앞바다 밑의 궤', progress: sea.caveDone() ? '' : '물 위로 떠오른 푸른 숨방울을 따라가자',
+      how: ['하도 앞바다에 푸른 숨방울이 줄지어 떠 있다 · 할망이 마지막으로 남긴 숨이다', '자맥질(C)로 물속 바닥까지 내려가 숨방울을 따라 바닷속 궤로 들어간다', '궤 안의 검은 해파리에 닿으면 숨이 확 빠진다 · 궤 끝 숨구멍에서는 숨을 돌릴 수 있다'],
+      done: sea.caveDone(), locked: skillOf('heom') ? null : '자맥질이 필요하다 · 산방산 꼭대기의 큰 새',
+      target: () => ({ x: sea.story.x + 0.5, y: sea.story.y + 0.5, label: '할망의 궤', todo: '자맥질(C)로 물속에 들어 숨방울을 따라가자' }) }] : []),
+    ...(sea?.shrine ? [{ id: 'yongwang', title: '용왕 제단 · 조개 짝 맞추기', area: MAPNAME, est: 8, where: '성산 앞바다 밑', how: ['자맥질(C)로 바다 밑까지 내려간다', '제단 앞 조개 여덟을 두 개씩 열어 같은 빛깔 진주끼리 짝짓는다', '틀리면 다시 닫힌다 · 어디에 무엇이 있었는지 기억하자'],
+      done: !!D.yongwang, locked: skillOf('heom') ? null : '자맥질이 필요하다',
+      target: () => ({ x: sea.shrine.cx + 0.5, y: sea.shrine.cy + 0.5, label: '용왕 제단', todo: '바다 밑 제단으로' }) }] : []),
     ...(life ? [{ id: 'summits', title: '오름과 산 꼭대기의 보따리', area: MAPNAME, est: 60, where: '이름난 오름 꼭대기 · 한라산 백록담', progress: `푼 보따리 ${life.caches.filter((c) => c.open).length} / ${life.caches.length}`,
       how: ['이름난 오름과 한라산 꼭대기마다 누군가 돌무더기 위에 보따리를 두고 갔다', '높고 험한 산일수록 좋은 것이 들어 있다 (엽전 · 표고버섯 · 더덕 · 떡)', '한라산 백록담의 보따리를 풀면 체력 한 칸이 영원히 늘어난다', '산을 오를수록 검은 숨이 짙고 큰 놈이 많다 · 비탈의 표고와 더덕으로 버티자'],
       done: life.caches.every((c) => c.open),
@@ -1500,6 +1533,7 @@ function loop() {
   updateFolk(dt);
   marks?.update(dt, t);
   sea?.update(dt, t);
+  for (const st2 of statues) { st2.l.intensity = 1.8 + Math.sin(t * 2 + st2.g.position.x) * 0.5; st2.g.children[0].rotation.y = Math.sin(t * 0.3) * 0.08; }
   // 숨결 4줌마다 할망의 힘: 체력이나 숨을 키운다 (최종 보스를 이기려면 이 성장이 필요하다)
   if (!INTRO && !TITLE && !ENDING && growthSel < 0 && !dq && !cine.busy() && !economy.isOpen() && !closet.isOpen() && !qlog.isOpen() && Math.floor((bag.sum ?? 0) / 4) > (bag.growthGiven ?? 0)) {
     bag.growthGiven = (bag.growthGiven ?? 0) + 1; openGrowth(); toast(`숨결 ${bag.growthGiven * 4}줌 · 할망의 힘`, '체력과 숨 중 하나를 키우자 (←→ 고르기 · E)');
