@@ -443,7 +443,7 @@ function rootVox(form) {
 function handVox(form) { const v = new Vox(); v.ball(0, 0, 0, 3.4, 2.4, 4, (x, y, z) => (h3(x, y, z) < 0.15 ? (form === 2 ? 0xff7a2a : 0x6a3aa8) : 0x140e1c)); for (let i = -2; i <= 2; i++) v.box(i * 1.4 | 0, -1, 3, i * 1.4 | 0, 0, 6, 0x0e0a14); return v; }
 export function createRoot(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const HP = [45, 45, 60].map((h) => Math.round(h * 5 * (ctx.power ?? 1) * (ctx.hpMul ?? 1))); // 다섯 배로 질기다 (이세계에서 다시 일어선 것은 그 두 배)
+  const HP = [45, 45, 60].map((h) => Math.round(h * 5 * (ctx.power ?? 1) * (ctx.hpMul ?? 1))); // 다섯 배로 질기다 (이세계에서 다시 일어선 것은 hpMul로: 밸런스 0.7)
   const REACH = 2.5; // and every blow of it reaches two and a half times as far (내리치기 · 검은 구슬 · 검은 불길)
   const RIFT = !!ctx.rift; // 이세계: new blows (검은 별비 · 시공의 균열 · 되감기), and in its last form every blow comes twice
   const fctx = { ...ctx, power: 1 };
@@ -499,7 +499,7 @@ export function createRoot(ctx) {
     if (st.phase === 'sleep') { if (F.wake(P, -2)) { st.phase = 'idle'; st.mt = 0; F.start(); } }
     else if (st.phase === 'idle') {
       pos.x += Math.sign(P.x - pos.x) * Math.min(Math.abs(P.x - pos.x), dt * (0.6 + rage)); // drifts after you, slowly
-      if (st.mt > (RIFT ? 1.25 : 1.6) - rage) attack(rage);
+      if (st.mt > 1.6 - rage) attack(rage); // (이세계에서도 같은 숨 고르기: 밸런스)
       summonT -= dt; if (summonT <= 0) { summonT = 16 - st.stage * 3; ctx.summon(st.stage); }
     } else if (st.phase === 'slam') {
       if (st.mt > 1.0 - rage * 0.2 && !st.did) { st.did = 1; for (const m of st.marks) { if (Math.hypot(P.x - m.x, P.y - m.y) < 1.4 * REACH) { ctx.hurt(dmg); break; } } ctx.shake(0.5); sfx('wall'); for (const m of st.marks) ctx.spark(new THREE.Vector3(m.x, 0.3, m.y), 16, 'smoke'); }

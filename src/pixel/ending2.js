@@ -12,7 +12,7 @@ const LETTER = [
 ];
 
 export function playEnding2({ hero, world, onDone }) {
-  playMusic('ending', { loop: false, fade: 2.5 });
+  playMusic('ending2', { loop: false, fade: 2.5 }); // Tanner Helland — Deserve to be Loved (CC BY 4.0)
   document.body.classList.add('cinema');
   const el = document.createElement('div'); el.id = 'credits2';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -21,7 +21,7 @@ export function playEnding2({ hero, world, onDone }) {
     <div class="roll">
       <h2>숨비</h2><p class="sub">바다에 남은 숨</p>
       <h3>만든 이</h3><p>HJ</p>
-      <h3>음악</h3><p>Tanner Helland — free-music (CC BY)</p>
+      <h3>음악</h3><p>Tanner Helland — free-music (CC BY 4.0)<br><span>엔딩 크레딧 · 「Deserve to be Loved」</span></p>
       <h3>글꼴</h3><p>Galmuri — Minseo Lee (OFL)</p>
       <h3>Shout out to</h3><p>닌텐도 · 「젤다의 전설」<br><span>모험이 무엇인지 처음 알려 준 게임들에게</span></p>
       <h3>고마운 분들</h3><p>제주의 해녀 삼춘들<br>섬의 일만팔천 신<br>그리고 ${esc(world)}의 ${esc(hero?.name ?? '바다')}</p>

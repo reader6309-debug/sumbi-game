@@ -137,7 +137,7 @@ export function createWardrobe(ctx, saved) {
       }).join('') : '<div class="empty">아직 없다</div>';
     }
     const title = st.mode === 'shop' ? SHOPS[st.shop] : '옷장';
-    const help = st.mode === 'shop' ? '←→ 종류 · ↑↓ 고르기 · E 사기/팔기 · Esc 나가기' : '↑↓ 고르기 · ←→ 종류 · E 입기 · Tab 닫기';
+    const help = st.mode === 'shop' ? (tab.id === 'sell' ? '←→ 종류 · ↑↓ 고르기 · E·Enter 팔기 · 꾹 누르고 있으면 계속 판다 · Esc 나가기' : '←→ 종류 · ↑↓ 고르기 · E 사기/팔기 · Esc 나가기') : '↑↓ 고르기 · ←→ 종류 · E 입기 · Tab 닫기';
     const cur = R[st.row];
     el.innerHTML = `<b>${title}</b><div class="don">엽전 <strong>${ctx.bag.don}</strong></div>${head}<div class="list">${body}</div>${tab.id !== 'sell' ? detail(cur) : ''}<small>${help}</small>`;
     const trial = { ...st.wear };
@@ -147,7 +147,7 @@ export function createWardrobe(ctx, saved) {
   function open(mode, shop = 'village') { st.mode = mode; st.shop = shop; st.tab = 0; st.row = 0; el.classList.remove('hide'); el.classList.toggle('shop', mode === 'shop'); draw(); }
   function close() { st.mode = null; el.classList.add('hide'); ctx.preview(lookFrom(st.wear, ctx.gender)); ctx.onClose(); }
   function give(slot, id) { if (own(slot, id)) return false; st.owned.add(`${slotKey(slot)}:${id}`); return true; }
-  function key(code) {
+  function key(code, held = false) { // held: E/Enter kept down on the 팔기 tab — sells one after another
     if (!st.mode) return false;
     const n = tabs().length;
     if (code === 'ArrowRight' || code === 'KeyD') { st.tab = (st.tab + 1) % n; st.row = 0; }
@@ -155,12 +155,12 @@ export function createWardrobe(ctx, saved) {
     else if (code === 'ArrowDown' || code === 'KeyS') st.row++;
     else if (code === 'ArrowUp' || code === 'KeyW') st.row = Math.max(0, st.row - 1);
     else if (code === 'Escape' || (code === 'KeyV' && st.mode === 'closet')) { close(); return true; }
-    else if (['KeyE', 'Space', 'Enter', 'KeyZ'].includes(code)) {
+    else if (['KeyE', 'Space', 'Enter', 'NumpadEnter', 'KeyZ'].includes(code)) {
       const tab = tabs()[st.tab], r = rows()[st.row];
       if (!r) return true;
       if (tab.id === 'sell') {
-        if (!(ctx.bag[r.id] > 0)) ctx.toast(`${josa(r.name, '이가')} 없다.`);
-        else { ctx.bag[r.id]--; ctx.bag.don += r.price; ctx.hud(); ctx.toast(`${josa(r.name, '을를')} 팔았다.`, `+${r.price} 엽전`); }
+        if (!(ctx.bag[r.id] > 0)) { if (!held || !key.empty) ctx.toast(`${josa(r.name, '이가')} 없다.`, held ? '다 팔았다' : ''); key.empty = true; }
+        else { key.empty = false; ctx.bag[r.id]--; ctx.bag.don += r.price; ctx.hud(); ctx.toast(`${josa(r.name, '을를')} 팔았다.`, `+${r.price} 엽전${held ? ` · 남은 것 ${ctx.bag[r.id]}개` : ''}`); }
       } else if (st.mode === 'shop') {
         if (own(tab.id, r.id)) ctx.toast('이미 가지고 있다.', 'V 옷장에서 바꿔 달 수 있다.');
         else if (ctx.bag.don < price(r)) ctx.toast('엽전이 모자란다.', '보말이나 검은 조각을 팔아 보자.');
@@ -176,5 +176,5 @@ export function createWardrobe(ctx, saved) {
     draw();
     return true;
   }
-  return { st, open, close, key, give, isOpen: () => !!st.mode, look: () => lookFrom(st.wear, ctx.gender), fx: () => gearFx(st.wear), save: () => ({ wear: st.wear, owned: [...st.owned] }) };
+  return { st, open, close, key, give, isOpen: () => !!st.mode, selling: () => st.mode === 'shop' && tabs()[st.tab]?.id === 'sell', look: () => lookFrom(st.wear, ctx.gender), fx: () => gearFx(st.wear), save: () => ({ wear: st.wear, owned: [...st.owned] }) };
 }

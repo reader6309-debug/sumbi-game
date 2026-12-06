@@ -376,8 +376,8 @@ const combat = createCombat({
   tough: VILLAGE || INTRO ? null : { // 던전일수록 질기고, 신당의 힘을 되찾을수록(이야기가 갈수록) 세상의 검은 숨도 세진다
     // 난이도 곡선: 네 힘을 찾기 전에는 쉬움~보통(잘 피하면 평이하게), 힘을 되찾을수록 · 엔딩에 가까울수록 단단하고 아프게
     // 우도의 근원을 쓰러뜨린 뒤의 섬: 남은 잡귀들은 두 배로 질기고 두 배로 아프다
-    get hp() { const n = powerN(); return ((CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? 2 : 1); },
-    get dmg() { const n = powerN(); return ((CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? 2 : 1); },
+    get hp() { const n = powerN(); return ((CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? (RIFT ? 1.1 : 2) : 1); }, // (이세계의 잡귀는 보스 곁의 방해꾼일 뿐: ×1.1)
+    get dmg() { const n = powerN(); return ((CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? (RIFT ? 0.9 : 2) : 1); },
   },
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   calm: () => !!saved.peace, // the island at peace: no more 잡귀 come back
@@ -450,7 +450,7 @@ const dex = createDex({
 });
 if (!INTRO && !ENDING) setTimeout(() => dex.found('places', MAPNAME), 3200);
 // 본향당 네 곳마다: 전복 껍데기 한 칸 or 숨 늘리기
-let growthSel = -1;
+let growthSel = -1, sellRepT = 0;
 const growthEl = document.createElement('div'); growthEl.id = 'growth'; growthEl.className = 'hide'; document.body.appendChild(growthEl);
 function drawGrowth() {
   growthEl.innerHTML = `<b>할망의 숨결 · 힘</b><p>숨결이 몸에 스민다. 무엇을 키울까?</p><div class="opts">` +
@@ -584,14 +584,15 @@ function makeGroup(kind, Z, base) {
     const inst = d.make({ ...common, scene: g, slot: i, tint: rift ? 'rift' : '', ring: false, done: false, home: homes[i],
       spark: (p, n, k) => { if (g.visible) common.spark(p, n, k); }, // (asleep and unseen: no smoke from nowhere)
       hold: () => call < 1.9, force: () => call >= 1.9,
-      power: bossPower() * (rift ? 0.95 : 0.75), echo: rift, reach: rift ? 1.5 : 1, name: rift ? d.rift : d.name,
-      hurt: (n) => combat.hurt(bossBlow(d.key, n)), // (beyond the rift every blow already comes twice)
+      // 밸런스 (평이~어려움): four at once, every blow twice — so each one is a little lighter than when it was fought alone
+      power: bossPower() * (rift ? 0.7 : 0.75), echo: rift, reach: rift ? 1.25 : 1, name: rift ? d.rift : d.name,
+      hurt: (n) => combat.hurt(Math.max(1, Math.round(bossBlow(d.key, n) * (rift ? 0.6 : 1)))), // (beyond the rift every blow already comes twice)
       summon: (stage) => { if (!rift) summonFoes(1 + (stage | 0)); },
       onDefeat: () => fell(i) });
     return { ...d, g, r, inst, down: false };
   });
   function summonFoes(n, minD = 4) {
-    const alive = combat.enemies.filter((e) => !e.dying).length; n = Math.min(n, 7 - alive);
+    const alive = combat.enemies.filter((e) => !e.dying).length; n = Math.min(n, (rift ? 3 : 7) - alive); // (이세계: 곁의 잡귀는 셋까지)
     const kinds = rift ? ['grunt', 'jar', 'brute', 'grunt', 'jar'] : ['grunt', 'jar', 'brute'];
     for (let k = 0; k < n; k++) for (let tries = 0; tries < 14; tries++) {
       const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * 0.85, x = Z.x + Math.cos(a) * Z.rx * rr, y = Z.y + Math.sin(a) * Z.ry * rr;
@@ -612,13 +613,13 @@ function makeGroup(kind, Z, base) {
     setTimeout(() => subs.forEach((s) => s.inst.bar?.remove?.()), 2600);
     setTimeout(() => {
       shake(1.0); sfx('roar'); sfx('rumble'); playMusic('boss', { fade: 0.4 });
-      cine.areaTitle('검은 숨의 근원이 다시 일어섰다', '체력 두 배 · 처음 보는 공격 · 본래의 모습을 드러내면 시공이 짓누른다', 4.5);
+      cine.areaTitle('검은 숨의 근원이 다시 일어섰다', '처음 보는 공격 · 본래의 모습을 드러내면 시공이 짓누른다', 4.5);
       st.awake = true;
       const rg = new THREE.Group(); grp.add(rg);
-      root = createRoot({ ...common, scene: rg, zone: Z, ring: false, done: false, power: bossPower(), hpMul: 2, rift: true,
+      root = createRoot({ ...common, scene: rg, zone: Z, ring: false, done: false, power: bossPower(), hpMul: 0.7, rift: true, // 밸런스 (평이~어려움): 처음 우도보다 덜 질기게 (네 신을 막 넘었고, 마지막 장엔 짓누름까지)
         sub: '시공 너머에서 다시 일어선 뿌리', title: (a, b) => cine.areaTitle(a, b, 3.6), hold: () => false, force: () => true,
-        hurt: (n) => combat.hurt(Math.max(1, Math.round(bossBlow('final', n) * 1.3))),
-        summon: (stage) => summonFoes(2 + stage, 5), fakeOut: () => playMusic('fog', { fade: 1.5 }), onStart: () => playMusic('boss', { fade: 0.6 }),
+        hurt: (n) => combat.hurt(Math.max(1, Math.round(n * 0.8 * bossPower()))), // 한 방에 반 칸 둘~넷 (처음 우도보다 가볍게: 대신 새 공격이 많고, 마지막 장엔 짓누름)
+        summon: (stage) => summonFoes(stage, 5), fakeOut: () => playMusic('fog', { fade: 1.5 }), onStart: () => playMusic('boss', { fade: 0.6 }),
         onForm: (stage) => { if (stage === 2) shake(1.0); }, // its last page (시공의 짓누름 follows from update(): only then, only here)
         onDefeat: () => { dex.found('foe', 'root'); stats.add('kills', 'root'); win(); } });
       combat.fx(new THREE.Vector3(Z.x, 1.5, Z.y - 2), 40, 'smoke');
@@ -660,7 +661,7 @@ function makeGroup(kind, Z, base) {
     for (const s of subs) { const w = s.inst.where?.(); s.r.visible = !!w && s.g.visible && !s.down && st.started; if (w && s.r.visible) { s.r.position.set(w.x, gy(w.x, w.z) + 0.06, w.z); s.r.scale.setScalar((st.awake ? 1.4 : 1) * (1 + 0.06 * Math.sin(t * 5 + s.r.id))); } }
     if (!st.started || st.done) return;
     // beyond the rift more of them keep coming (and faster once the root has risen)
-    if (rift && call >= 3) { waveT -= dt; if (waveT <= 0) { waveT = root ? 11 : 10; summonFoes(root ? 2 : 2, 5); } }
+    if (rift && call >= 3) { waveT -= dt; if (waveT <= 0) { waveT = root ? 22 : 20; if (combat.enemies.filter((e) => !e.dying).length < 3) summonFoes(1, 5); } } // (a few, slowly — never a crowd)
   }
   function hit(x, z, d, src) { // a blow goes to the nearest of them that is still standing
     if (root) return root.hit(x, z, d, src);
@@ -1181,7 +1182,12 @@ addEventListener('keydown', (ev) => {
   if (mapui.isOpen()) { if (['KeyM', 'Escape'].includes(e.code)) { e.preventDefault(); mapui.close(); } return; }
   if (e.code === 'KeyM') { e.preventDefault(); if (!dq && !closet.isOpen()) mapui.open(); return; }
   if (economy.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) economy.key(e.code); return; }
-  if (closet.isOpen()) { e.preventDefault(); if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return; }
+  if (closet.isOpen()) {
+    e.preventDefault();
+    // 갈옷집 · 팔기: E·Enter를 꾹 누르고 있으면 하나씩 계속 판다 (초당 열넷쯤, 다 팔면 멈춘다)
+    if (e.repeat && ['KeyE', 'Enter', 'NumpadEnter', 'Space'].includes(e.code) && closet.selling?.()) { const now = performance.now(); if (now - sellRepT >= 70) { sellRepT = now; closet.key(e.code, true); } return; }
+    if (!e.repeat || e.code.startsWith('Arrow')) closet.key(e.code); return;
+  }
   if (['KeyE', 'Space', 'KeyZ', 'Enter'].includes(e.code)) { e.preventDefault(); act(); }
   if (e.code === 'KeyV' && !dq && !e.repeat) closet.open('closet');
   if (e.code === 'KeyF' && !dq && !e.repeat) economy.eatMenu();
@@ -2324,7 +2330,7 @@ const ending2 = ENDING2 && ISLAND ? playEnding2({ hero: HERO, world: WORLDNAME, 
   setTimeout(() => cine.areaTitle('추모의 길', '섬의 아픈 자리 네 곳 · 지도의 花 · J 퀘스트', 5), 900);
   setTimeout(() => toast('섬은 이제 평화롭다', '잡귀가 나오지 않는다 · 하늘은 내내 맑다 · 마음 가는 대로 돌아다니자'), 7000);
 } }) : null;
-window.__ending2 = ending2;
+window.__ending2 = ending2; window.__gameT = () => t; // (test: game seconds)
 // background music for where we are
 if (!TITLE && !INTRO && !ENDING && !ending2) playMusic(saved.arrived ? 'arrival' : VILLAGE ? 'village' : CAVE ? 'cave' : NEWAREA ? NEWAREA.music : 'oreum', { loop: true }); // (the arrival tune loops through its whole long scene)
 // (the village tune takes over when the arrival scene ends — see story.arrival's after())

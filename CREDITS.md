@@ -16,6 +16,7 @@ Licensed under Creative Commons Attribution (CC BY 4.0 per the repository; some 
 | 불의 신당 | Halls of Despair |
 | 김녕굴 큰 뱀 | Dark Knight |
 | 엔딩 | From Here |
+| 두 번째 엔딩 · 크레딧 | Deserve to be Loved |
 
 ## Fonts
 Galmuri by Minseo Lee (quiple) — SIL Open Font License 1.1
