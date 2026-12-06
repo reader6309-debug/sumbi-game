@@ -273,7 +273,7 @@ export function createIslandShrines(ctx) {
     const st = { d: done[site.id] ? face.slice() : face.slice() };
     if (!done[site.id]) { const pr = []; for (let k = 0; k < 7; k++) { const i = Math.floor(Math.random() * 4); pr.push(i); for (const j of [i, (i + 1) % 4, (i + 3) % 4]) st.d[j] = (st.d[j] + 3) % 4; } if (st.d.every((q, i) => q === face[i])) st.d[0] = (st.d[0] + 1) % 4; } // scrambled by backward turns: always solvable
     const hs = spots.map(([dx, dy]) => { const m = voxMesh(VM.harubang(), S16, [0, 0, 0]); const g = new THREE.Group(); g.add(m); put(g, cx + dx, cy + dy); block(cx + dx, cy + dy); return { g, x: cx + dx, y: cy + dy, yaw: 0 }; });
-    const yawOf = (d) => [Math.PI, Math.PI / 2, 0, -Math.PI / 2][d]; // our models face +z (south) at yaw 0
+    const yawOf = (d) => [0, -Math.PI / 2, Math.PI, Math.PI / 2][d]; // the 하르방 model's face (eyes, nose) is on its −z side: at yaw 0 it looks north
     hs.forEach((h, i) => { h.yaw = yawOf(st.d[i]); h.g.rotation.y = h.yaw; });
     const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x4c515c, roughness: 1 })); put(stone, cx, cy, 0.15); block(cx, cy);
     return {

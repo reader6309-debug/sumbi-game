@@ -1325,6 +1325,7 @@ function unblock(pos, look, dt) {
   camLift += (want - camLift) * Math.min(1, (dt >= 1 ? 1 : dt) * 3);
   pos.y += camLift;
 }
+let scenicK = 0; const _scLook = new THREE.Vector3(), _scOff = new THREE.Vector3();
 function updateCamera(dt) {
   if (titleSea) { const p = titleSea.update(Math.min(dt, 0.1), performance.now() / 1000); camTarget.set(p.x, 0, p.y); return; } // the start page: a boat sailing in to Jeju
   if (cut?.cam.on) { camera.position.copy(cut.cam.pos); unblock(camera.position, cut.cam.look, dt); camera.lookAt(cut.cam.look); camTarget.copy(camGoal());
@@ -1336,8 +1337,10 @@ function updateCamera(dt) {
   if (!params.has('close') && !map.open && !walkAuto && !nearExit(player.fx, player.fy)) { goal.x = Math.max(7.5, Math.min(W - 7.5, goal.x)); goal.z = Math.max(2, Math.min(H - 5.5, goal.z)); }
   if (dt >= 1) camTarget.copy(goal); else camTarget.lerp(goal, 1 - Math.exp(-dt * 6));
   underK += ((sea?.active() ? 1 : 0) - underK) * Math.min(1, dt * 3);
-  camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom * (1 - underK * 0.66)); camera.position.y += cine.cam.lift;
-  camera.lookAt(camTarget);
+  // 경치 자리 (in front of 정방 · 천지연): the camera drops and looks up so the whole fall is in the picture
+  scenicK += ((marks?.scenic?.(player.fx + 0.5, player.fy + 0.5) ?? 0) * (1 - underK) - scenicK) * Math.min(1, dt * 1.4);
+  camera.position.copy(camTarget).addScaledVector(CAM, cine.cam.zoom * (1 - underK * 0.66)); camera.position.y += cine.cam.lift - 3.4 * scenicK; camera.position.z += 2.6 * scenicK;
+  if (scenicK > 0.001) camera.lookAt(_scLook.copy(camTarget).add(_scOff.set(0, 2.7 * scenicK, -2.2 * scenicK))); else camera.lookAt(camTarget);
   if (shakeV.a > 0) { shakeV.a = Math.max(0, shakeV.a - dt * 1.2); camera.position.x += (Math.random() - 0.5) * shakeV.a * 0.6; camera.position.y += (Math.random() - 0.5) * shakeV.a * 0.6; }
 }
 

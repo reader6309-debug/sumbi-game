@@ -84,6 +84,221 @@ export function createLandmarks(ctx) {
       anim((tt) => { t.offset.y = -tt * 1.6; foam.scale.setScalar(1 + Math.sin(tt * 6) * 0.08); foam.material.opacity = 0.4 + Math.sin(tt * 5) * 0.1; });
     };
   }
+
+  // ---- 큰 폭포 (정방 · 천지연), modelled on the real places:
+  //  정방 — a tall, dark sea-cliff of jointed basalt, brown-grey and streaked, 곰솔 on its brow; the water leaps from a notch
+  //         in two white streams straight down onto the boulders of the shore and runs into the sea (a rainbow in the spray).
+  //  천지연 — a deep half-bowl of black basalt in a gorge choked with green: thin threads down its left, two falls on its right
+  //         (a slim one and the main one) into a still emerald pool, pale boulders at the water's edge.
+  const GF = {
+    jeongbang: { w: 22, h: 6.2, d: 6, front: 3, rock: [0x2c2e33, 0x3a3c42, 0x4a4b50, 0x5a5550, 0x6a5e54, 0x4e4038], lichen: 0x7a7468, moss: [0x3f6a2c, 0x527a34], top: [0x47702e, 0x5a8a38, 0x3c6428], trees: 'pine', falls: [[0.7, 1.6, 1.0], [-0.75, 0.85, 0.85]], trickles: [], pool: false },
+    cheonjiyeon: { w: 17, h: 5.4, d: 7, front: 6, rock: [0x232529, 0x2e3035, 0x3a3c41, 0x484a4e, 0x5e6260, 0x707670], lichen: 0x8e958a, moss: [0x3a6a2a, 0x4e8a36, 0x2f5a22], top: [0x3f7a2c, 0x56963a, 0x6aa844, 0x2f6324], trees: 'broad', falls: [[3.2, 1.1, 1.0], [1.7, 0.42, 0.9]], trickles: [-1.2, -2.0, -2.6, -3.3], pool: true },
+  };
+  // where it stands: 정방 on the shore (its feet in the surf), 천지연 nearby in the open — never on a 당, a boss's ground or a village
+  function fallsSite(p, kind) {
+    const C = GF[kind], hw = Math.ceil(C.w / 2) + 1;
+    const ok = (cx, fy) => {
+      for (let y = fy - C.d - 1; y <= fy + C.front + 6; y++) for (let x = cx - hw; x <= cx + hw; x++) { // (and a few rows of open ground in front to stand and look from)
+        if (!map.inb(x, y)) return false; const i = map.idx(x, y);
+        if (map.distMask?.[i] || map.keep?.[i]) return false;
+        if (y > fy + C.front + 1) continue;
+        if (y <= fy && WATER(map.typ[i])) return false; // the cliff stands on dry land
+        if (kind === 'cheonjiyeon' && WATER(map.typ[i])) return false;
+      }
+      return true;
+    };
+    const X0 = Math.round(p.x), Y0 = Math.round(p.y);
+    if (kind === 'jeongbang') { // the shore below the place: the cliff's foot two or three tiles from the sea
+      let best = null, bd = 1e9;
+      for (let dx = -18; dx <= 18; dx++) for (let dy = -6; dy <= 26; dy++) {
+        const cx = X0 + dx, fy = Y0 + dy; if (!map.inb(cx, fy + 4)) continue;
+        if (WATER(map.typ[map.idx(cx, fy + 1)]) || !WATER(map.typ[map.idx(cx, fy + 3)])) continue;
+        const d = Math.abs(dx) * 1.5 + Math.abs(dy); if (d < bd && ok(cx, fy)) { bd = d; best = [cx, fy]; }
+      }
+      if (best) return best;
+    }
+    for (let d = 0; d <= 40; d += 2) for (let k = 0; k < Math.max(1, 8 * d); k++) {
+      const a = (k / Math.max(1, 8 * d)) * Math.PI * 2, cx = Math.round(X0 + Math.cos(a) * d), fy = Math.round(Y0 + Math.sin(a) * d);
+      if (ok(cx, fy)) return [cx, fy];
+    }
+    return [X0, Y0];
+  }
+  // the falling water: streaks of white that pour down, two layers sliding at different speeds (so it shimmers, not slides)
+  function fallTex(seed) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+    for (let x = 0; x < 64; x++) {
+      const col = h3(x, seed, 1), base = 0.45 + col * 0.55;
+      for (let y = 0; y < 256; y++) {
+        const clump = 0.55 + 0.45 * Math.sin(y * 0.09 + h3(x, 3, seed) * 6.28) * Math.sin(y * 0.023 + col * 9);
+        const a = Math.max(0, Math.min(1, base * (0.55 + clump * 0.6) - (h3(x, y >> 3, seed) < 0.08 ? 0.5 : 0)));
+        const w = 225 + Math.round(30 * h3(x, y, seed + 2));
+        g.fillStyle = `rgba(${w - 18},${w - 4},${w},${a.toFixed(3)})`; g.fillRect(x, y, 1, 1);
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; return t;
+  }
+  function sheet(width, height, lip, tex, opacity, rep) { // leaps out over the lip, then drops and spreads
+    const geo = new THREE.PlaneGeometry(width, height, 2, 16), P = geo.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const y = P.getY(i), t = 1 - (y / height + 0.5); // 0 at the lip, 1 at the foot
+      P.setX(i, P.getX(i) * (1 + t * 0.45)); P.setZ(i, lip * Math.pow(1 - t, 2.2) + t * 0.15);
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));
+    m.userData.noShadow = true; tex.repeat.set(rep[0], rep[1]); return m;
+  }
+  function softDot() {
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(240,248,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c);
+  }
+  function grandFalls(kind, cx, fy) {
+    const C = GF[kind], J = kind === 'jeongbang';
+    return (G, solid) => {
+      const HW = C.w * 4, HV = Math.round(C.h * 8), DV = C.d * 8; // in voxels (1/8 tile)
+      let base = 1e9; for (let x = cx - C.w / 2; x <= cx + C.w / 2; x++) base = Math.min(base, surf(x + 0.5, fy + 0.5)); base -= 0.35;
+      const fallsX = C.falls.map((f) => f[0] * 8); // voxel x of each fall
+      // the face: where along z (north is −) the rock front stands at column x, height y
+      const sm = (x, f, sd) => { const i = Math.floor(x / f), t = x / f - i, a = h3(i, sd, 1), b = h3(i + 1, sd, 1); return a + (b - a) * t * t * (3 - 2 * t); }; // smooth 1-D noise
+      // 정방: a long wall with great buttresses; 천지연: a deep half-bowl whose arms come round the pool
+      const bowl = (x) => J ? Math.round((sm(x + 300, 11, 3) - 0.5) * 7 - 3 * Math.exp(-(((x - fallsX[0]) / 20) ** 2)))
+        : -Math.round(30 * (1 - (x / HW) ** 2) + (sm(x + 300, 9, 4) - 0.5) * 4);
+      const colW = 3;
+      const faceZ = (x, y) => {
+        const ci = Math.floor((x + 400) / colW), jag = Math.floor(h3(ci, Math.floor(y / (J ? 9 : 6)), J ? 5 : 6) * (J ? 4 : 3)); // the columns stand proud or sunk, in courses
+        let z = bowl(x) - jag;
+        for (const fx of fallsX) if (Math.abs(x - fx) < 6) z -= Math.round(3 * (1 - Math.abs(x - fx) / 6)); // a worn slot behind each fall
+        if (y > HV - 4) z += 1; // the brow overhangs a little
+        return z;
+      };
+      const topAt = (x, z) => { // a ragged brow; it rolls down to the ground at the sides and behind like a hillside
+        const ex = Math.min(1, (HW - Math.abs(x)) / (J ? 26 : 34)), ez = Math.min(1, (z + DV) / 26);
+        let k = Math.min(ex, ez); k = k * k * (3 - 2 * k);
+        let h = Math.round((HV + (sm(x + 500, 13, 8) - 0.5) * (J ? 6 : 10)) * k + (h3(x >> 2, z >> 2, 7) - 0.5) * 2);
+        for (const fx of fallsX) if (Math.abs(x - fx) < 4 && z > -10) h -= 2 + (z > -4 ? 1 : 0); // the notch the water pours from
+        return h;
+      };
+      const solidAt = (x, y, z) => y >= 0 && y <= topAt(x, z) && z <= faceZ(x, y) && z >= -DV && Math.abs(x) <= HW;
+      const v = new Vox();
+      const wet = (x) => fallsX.some((fx) => Math.abs(x - fx) < 5);
+      const rockCol = (x, y, z) => {
+        const r = h3(x, y, z), ci = Math.floor((x + 400) / colW);
+        if ((x + 400) % colW === 0 && r < 0.7) return 0x18191c; // the joint between columns
+        if (wet(x) && y < HV - 2) return r < 0.5 ? 0x15171a : 0x22252a; // black and wet behind the water
+        if (h3(ci, y >> 3, 11) < (J ? 0.18 : 0.26) && r < 0.8) return C.lichen; // pale weathered patches
+        return C.rock[Math.floor(h3(ci, y >> 2, z) * C.rock.length * 0.999)];
+      };
+      for (let x = -HW; x <= HW; x++) for (let z = -DV; z <= 3; z++) {
+        const top = topAt(x, z); if (top < 0) continue;
+        for (let y = 0; y <= top; y++) {
+          if (!solidAt(x, y, z)) continue;
+          const open = !solidAt(x + 1, y, z) || !solidAt(x - 1, y, z) || !solidAt(x, y + 1, z) || !solidAt(x, y, z + 1) || !solidAt(x, y, z - 1) || (y > 0 && !solidAt(x, y - 1, z));
+          if (!open) continue;
+          const exposedUp = !solidAt(x, y + 1, z);
+          let c;
+          if (y >= top - 1 && exposedUp) c = C.top[Math.floor(h3(x, z, 3) * C.top.length * 0.999)]; // the green brow
+          else if (exposedUp) c = C.moss[Math.floor(h3(x, y, z) * C.moss.length * 0.999)]; // moss on every ledge
+          else c = rockCol(x, y, z);
+          v.set(x, y, z, c);
+        }
+      }
+      // ivy and fern hanging down the face from the brow (and from ledges on 천지연)
+      for (let x = -HW + 6; x <= HW - 6; x += 1) {
+        if (wet(x) || h3(x, 5, 9) > (J ? 0.32 : 0.7)) continue;
+        const len = 3 + Math.floor(h3(x, 6, 9) * (J ? 14 : 22)), top = topAt(x, faceZ(x, HV - 2)) - 1;
+        for (let k = 0; k < len; k++) { const y = top - k; if (y < 1) break; const z = faceZ(x, y) + 1; if (!v.has(x, y, z)) v.set(x, y, z, C.moss[(k + x) % C.moss.length]); }
+      }
+      const cm = new THREE.Mesh(meshVox(v, E, [0, 0, 0]), voxMat); cm.position.set(cx + 0.5, base, fy + 1); G.add(cm);
+      // the land the cliff covers is rock: nobody walks into it
+      for (let y = fy - C.d; y <= fy; y++) for (let x = Math.floor(cx - C.w / 2); x <= Math.ceil(cx + C.w / 2); x++) {
+        const xv = Math.round((x + 0.5 - cx - 0.5) * 8), zv = Math.round((y + 0.5 - fy - 1) * 8);
+        if (Math.abs(xv) <= HW && zv <= faceZ(xv, 6) + 2 && topAt(xv, zv) > 6) solid(x, y);
+      }
+      // trees on the brow: 곰솔 on 정방, a crowd of evergreen broadleaves round 천지연
+      const nT = J ? 9 : 16;
+      for (let i = 0; i < nT; i++) {
+        const u = (i + 0.5) / nT, x = Math.round((u * 2 - 1) * (HW - 8) + (h3(i, 1, 4) - 0.5) * 6);
+        if (fallsX.some((fx) => Math.abs(x - fx) < 7)) continue;
+        const z = -8 - Math.floor(h3(i, 2, 4) * (J ? 14 : 26)), top = topAt(x, z); if (top < HV * 0.6) continue;
+        const t = voxMesh(J ? VM.pine(31 + i) : VM.camellia(41 + i), 1 / 16, [0, 0, 0]);
+        t.position.set(cx + 0.5 + x / 8, base + top / 8, fy + 1 + z / 8); t.scale.setScalar(J ? 1.4 + h3(i, 3, 4) * 0.9 : 1.6 + h3(i, 3, 4) * 1.1); t.rotation.y = h3(i, 4, 4) * 6.28; G.add(t);
+      }
+      // the water itself
+      let groundY = -1e9; for (let y = fy + 1; y <= fy + C.front; y++) for (let x = Math.floor(cx - C.w / 3); x <= Math.ceil(cx + C.w / 3); x++) groundY = Math.max(groundY, surf(x + 0.5, y + 0.5));
+      if (J) groundY = Math.max(0.05, Math.min(groundY, base + 0.6)); groundY += 0.04; // the water lies on the ground in front, never under it
+      const H = C.h + (base - groundY) * 8 / 8 + 0.3;
+      const texA = fallTex(J ? 3 : 7), texB = fallTex(J ? 4 : 8), streams = [];
+      for (const [fx, w, op] of C.falls) {
+        const zF = fy + 1 + (faceZ(fx * 8, HV - 3) + 1) / 8;
+        const back = sheet(w * 0.9, H, 0.35, texB.clone(), op * 0.55, [w * 0.8, 1.5]); back.position.set(cx + 0.5 + fx, groundY + H / 2, zF + 0.05);
+        const front = sheet(w, H, 0.5, texA.clone(), op * 0.9, [w, 1.2]); front.position.set(cx + 0.5 + fx, groundY + H / 2, zF + 0.18);
+        back.material.map.needsUpdate = front.material.map.needsUpdate = true;
+        G.add(back, front); streams.push({ back, front, fx, zF, w });
+      }
+      for (const tx of C.trickles) { // 천지연's left side: threads of water down the black rock
+        const zF = fy + 1 + (faceZ(tx * 8, HV - 6) + 1) / 8, th = sheet(0.14 + h3(tx, 1, 1) * 0.1, H - 0.4, 0.05, texB.clone(), 0.55, [0.3, 1.8]);
+        th.material.map.needsUpdate = true; th.position.set(cx + 0.5 + tx, groundY + (H - 0.4) / 2, zF + 0.05); G.add(th); streams.push({ back: th, front: th, fx: tx, zF, w: 0.15, thin: true });
+      }
+      // at its feet: 천지연's emerald pool / 정방's surf-washed boulders
+      const foamMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false }); const foams = [];
+      if (C.pool) {
+        const sh = new THREE.Shape(); const R = [C.w * 0.42, C.front + 1.6];
+        for (let k = 0; k <= 40; k++) { const a = Math.PI * (k / 40), r = 1 + (h3(k, 2, 3) - 0.5) * 0.12; const x = Math.cos(a) * R[0] * r, y = -(Math.sin(a) * R[1] * r + 0.3); k ? sh.lineTo(x, y) : sh.moveTo(x, y); } // (−y: laid flat it reaches toward you)
+        const deep = new THREE.Mesh(new THREE.ShapeGeometry(sh, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x137e74, roughness: 0.1, metalness: 0.12, transparent: true, opacity: 0.9 }));
+        deep.position.set(cx + 0.5 + 0.8, groundY + 0.06, fy + 1.0 - 2.4); G.add(deep);
+        const shallow = new THREE.Mesh(new THREE.ShapeGeometry(sh, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x74d8c6, transparent: true, opacity: 0.42, depthWrite: false }));
+        shallow.scale.set(1.06, 1, 1.08); shallow.position.set(cx + 0.5 + 0.8, groundY + 0.04, fy + 1.0 - 2.45); shallow.userData.noShadow = true; G.add(shallow);
+        for (let y = fy - 2; y <= fy + C.front - 1; y++) for (let x = Math.floor(cx + 0.8 - R[0]); x <= Math.ceil(cx + 0.8 + R[0]); x++) {
+          const ex = (x + 0.5 - cx - 1.3) / R[0], ey = (y + 0.5 - (fy + 1 - 2.4)) / R[1]; if (ey >= 0 && ex * ex + ey * ey < 1.0) solid(x, y);
+        }
+      }
+      for (const st of streams) if (!st.thin) for (let k = 0; k < 3; k++) {
+        const f = new THREE.Mesh(new THREE.CircleGeometry(st.w * (0.5 + k * 0.35), 18).rotateX(-Math.PI / 2), foamMat.clone()); f.userData.noShadow = true;
+        f.position.set(cx + 0.5 + st.fx + (k - 1) * 0.2, groundY + 0.02 + k * 0.01, st.zF + 0.5 + k * 0.25); G.add(f); foams.push({ f, k, ph: h3(st.fx, k, 1) * 6 });
+      }
+      const boulders = J ? 26 : 7;
+      for (let i = 0; i < boulders; i++) {
+        const bx = J ? (h3(i, 1, 8) - 0.5) * C.w * 0.9 : C.w * (0.3 + h3(i, 1, 8) * 0.18), bz = J ? 0.6 + h3(i, 2, 8) * (C.front + 0.5) : 1 + h3(i, 2, 8) * (C.front - 1);
+        if (!J && i < 2) continue;
+        const sz = J ? 3 + Math.floor(h3(i, 3, 8) * 5) : 5 + Math.floor(h3(i, 3, 8) * 4);
+        const rv = new Vox(); rv.ball(0, sz * 0.6, 0, sz, sz * 0.7, sz * 0.9, (x, y, z) => J ? BAS(x + i, y, z) : (h3(x, y, z) < 0.3 ? 0x8a877c : h3(x, y, z) < 0.7 ? 0x9e9b90 : 0xb0ada2));
+        const bm = voxMesh(rv, E, [0, 0, 0]); bm.position.set(cx + 0.5 + bx, groundY - 0.25, fy + 1 + bz); bm.rotation.y = h3(i, 4, 8) * 6; G.add(bm);
+        if (sz > 4) solid(Math.floor(cx + 0.5 + bx), Math.floor(fy + 1 + bz));
+      }
+      if (J) { // the water runs off the rocks into the sea in white ribbons
+        for (let k = 0; k < 4; k++) {
+          const r = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + k * 0.15, C.front + 1.5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texB.clone(), transparent: true, opacity: 0.45, depthWrite: false }));
+          r.material.map.needsUpdate = true; r.material.map.repeat.set(0.6, 1.5); r.userData.noShadow = true;
+          r.position.set(cx + 0.5 + C.falls[0][0] + (k - 1.5) * 0.7, groundY + 0.06, fy + 1 + (C.front + 1.5) / 2 + 0.3); r.rotation.y = (k - 1.5) * 0.12; G.add(r); streams.push({ ribbon: r });
+        }
+        for (let y = fy + 1; y <= fy + 2; y++) for (let x = Math.floor(cx + C.falls[1][0] - 1); x <= Math.ceil(cx + C.falls[0][0] + 1); x++) solid(x, y); // under the falling water
+      }
+      // spray: a soft cloud rising and drifting at each foot, and a faint rainbow in 정방's spray
+      const N = J ? 150 : 110, pos = new Float32Array(N * 3), seeds = [];
+      for (let i = 0; i < N; i++) { const st = streams[i % C.falls.length]; seeds.push({ x: cx + 0.5 + st.fx + (h3(i, 1, 2) - 0.5) * st.w * 1.6, z: st.zF + 0.4 + h3(i, 2, 2) * 1.2, ph: h3(i, 3, 2), sp: 0.25 + h3(i, 4, 2) * 0.35 }); }
+      const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ map: softDot(), size: 1.05, transparent: true, opacity: 0.36, depthWrite: false, color: 0xeef6ff, sizeAttenuation: true }));
+      G.add(mist);
+      let bow = null;
+      if (J) {
+        const rg = new THREE.TorusGeometry(2.4, 0.16, 6, 48, Math.PI), cols = [];
+        const band = [[1, 0.25, 0.25], [1, 0.6, 0.2], [1, 0.95, 0.3], [0.35, 1, 0.4], [0.3, 0.6, 1], [0.6, 0.35, 1]];
+        const P2 = rg.attributes.position; for (let i = 0; i < P2.count; i++) { const r = Math.hypot(P2.getX(i), P2.getY(i)); const b = band[Math.max(0, Math.min(5, Math.floor((r - 2.24) / 0.32 * 6)))]; cols.push(...b); }
+        rg.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+        bow = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+        bow.position.set(cx + 0.5 + C.falls[0][0] - 0.6, groundY + 0.1, fy + 2.2); bow.userData.noShadow = true; G.add(bow);
+      }
+      anim((tt) => {
+        for (const st of streams) {
+          if (st.ribbon) { st.ribbon.material.map.offset.y = tt * 0.9; continue; }
+          st.front.material.map.offset.y = tt * 1.9; if (st.back !== st.front) st.back.material.map.offset.y = tt * 1.25 + 0.37;
+        }
+        for (const q of foams) { const k = 0.5 + 0.5 * Math.sin(tt * 4 + q.ph + q.k); q.f.scale.setScalar(0.92 + k * 0.16 + q.k * 0.05); q.f.material.opacity = 0.32 + k * 0.25 - q.k * 0.08; }
+        for (let i = 0; i < N; i++) { const s0 = seeds[i], life = (tt * s0.sp + s0.ph) % 1; pos[i * 3] = s0.x + Math.sin(tt * 0.7 + i) * 0.3 * life; pos[i * 3 + 1] = groundY + 0.1 + life * (J ? 2.4 : 1.6); pos[i * 3 + 2] = s0.z + life * 1.1; }
+        mist.geometry.attributes.position.needsUpdate = true;
+        if (bow) bow.material.opacity = 0.1 + 0.07 * Math.sin(tt * 0.6);
+      });
+    };
+  }
   // ---- 주상절리 · 용머리: hexagonal columns standing along the shore, stepping down into the sea
   function columns(p, n = 14) {
     return (G, solid) => {
@@ -182,7 +397,17 @@ export function createLandmarks(ctx) {
   for (const [id, r] of [['jocheon', 7], ['byeolbang', 9], ['susan', 8], ['seongeup', 13], ['seogwi', 7], ['daejeong', 11], ['myeongwol', 8], ['aewol', 7]]) { const p0 = P(id); if (!p0) continue; const p = settle(p0, r); add(p, fortress(p, r)); }
   for (const [id, fn] of [['jejumok', (p) => fortress(p, 12)]]) { const p = P(id); if (p) add(p, fn(p)); }
   { const p = P('jejumok'); if (p) add({ ...p, id: 'gwandeok' }, pavilion(p)); }
-  for (const [id, hh, ww] of [['cheonjiyeon', 3.6, 2.0], ['jeongbang', 3.0, 2.6], ['cheonjeyeon', 2.8, 1.8]]) { const p = P(id); if (p) add(p, waterfall(p, hh, ww)); }
+  for (const id of ['jeongbang', 'cheonjiyeon']) {
+    const p = P(id); if (!p) continue;
+    const C = GF[id], [cx, fy] = fallsSite(p, id);
+    // its ground is the waterfall's: no field walls, no stray trees growing through the rock, no other place built on it
+    for (let y = fy - C.d - 1; y <= fy + C.front + 1; y++) for (let x = cx - Math.ceil(C.w / 2) - 1; x <= cx + Math.ceil(C.w / 2) + 1; x++) {
+      if (!map.inb(x, y)) continue; const i = map.idx(x, y); map.keep[i] = 1; if (map.wallBits) map.wallBits[i] = 0; if (map.solidBits) map.solidBits[i] = 0;
+    }
+    add({ ...p, x: cx, y: fy + C.front + 3 }, grandFalls(id, cx, fy));
+    L[L.length - 1].scenic = { x0: cx - C.w / 2 - 3, x1: cx + C.w / 2 + 3, y0: fy + 1, y1: fy + C.front + 14 }; // stand in front of it and the view lifts to take it all in
+  }
+  { const p = P('cheonjeyeon'); if (p) add(p, waterfall(p, 2.8, 1.8)); }
   for (const id of ['daepo', 'yongmeori', 'namwon', 'suwolbong']) { const p = P(id); if (p) add(p, columns(p, id === 'daepo' ? 22 : 12)); }
   { const p = P('oedolgae'); if (p) add(p, stack(p)); }
   { const p = P('yongduam'); if (p) add(p, dragonRock(p)); }
@@ -205,9 +430,19 @@ export function createLandmarks(ctx) {
           for (const [dx, dy] of [[-3, 5], [3, 5], [-5, 3], [5, 3], [0, 7], [-6, 6], [6, 6]]) { const x = Math.round(l.x) + dx, y = Math.round(l.y) + dy; if (!map.inb(x, y) || WATER(map.typ[map.idx(x, y)]) || world.solids.has(`${x},${y}`) || map.walls.has(`${x},${y}`)) continue;
             const sg = new THREE.Group(); sg.add(voxMesh(VM.signVox(), E, [0, 0, 0])); const face = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 0.56), new THREE.MeshStandardMaterial({ map: ctx.paintSign(THREE, l.p.name.split(' · ')[l.p.id === 'gwandeok' ? 1 : 0] ?? l.p.name), roughness: 0.9 })); face.position.set(E / 2, 9 * E, E + 0.004); sg.add(face);
             sg.position.set(x + 0.5, surf(x + 0.5, y + 0.5), y + 0.5); l.g.add(sg); solid(x, y); break; }
-        } l.g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(l.g); }
+        } l.g.traverse((o) => { if (o.isMesh && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(l.g); }
       else if (l.g && d > 130) { scene.remove(l.g); l.g.traverse((o) => o.geometry?.dispose?.()); l.g = null; for (const k of l.solids) world.solids.delete(k); l.solids = []; }
     }
   }
-  return { update, list: L };
+  // 경치 자리: how much the camera should look up at a great sight from where you stand (0 … 1, eased at the edges)
+  function scenic(px, py) {
+    let k = 0;
+    for (const l of L) {
+      const z = l.scenic; if (!z || !l.g) continue;
+      const ex = Math.min(px - z.x0, z.x1 - px), ey = Math.min(py - z.y0, z.y1 - py); if (ex <= 0 || ey <= 0) continue;
+      k = Math.max(k, Math.min(1, ex / 3, ey / 3));
+    }
+    return k;
+  }
+  return { update, list: L, scenic };
 }
