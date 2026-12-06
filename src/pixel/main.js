@@ -73,7 +73,7 @@ const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 const ECO0 = (() => { try { return localStorage.getItem('sumbi_gfx') !== 'high'; } catch (e) { return true; } })();
 // low-power: on a Mac with two graphics chips this keeps the game on the frugal one; the screen buffer needs no stencil
 const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: ECO0 ? 'low-power' : 'high-performance', preserveDrawingBuffer: STILL });
-// 화질: 절전 (기본 — 노트북이 뜨거워지지 않고 배터리가 오래 가게) / 고화질. 설정 창에서 바꾼다.
+// 화질: 보통 (기본 — 노트북이 뜨거워지지 않고 배터리가 오래 가게) / 고화질. 설정 창에서 바꾼다.
 //  절전: 화면 한 점에 한 픽셀 · 그림자는 두 프레임에 한 번 · AO 가볍게 · 가만히 서 있으면 초당 30
 //  고화질: 레티나 1.5배 · 그림자 매 프레임 · AO 보통 · 언제나 60
 let gfxEco = ECO0;

@@ -29,7 +29,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
       if (r.title) return `<div class="${on} big"><span>저장하고 시작 화면으로</span><em></em></div>`;
       if (r.skipTut) return `<div class="${on} big"><span>튜토리얼 건너뛰기</span><em></em></div>`;
       if (r.quit) return `<div class="${on} big"><span>시작 화면으로 나가기</span><em></em></div>`;
-      if (r.gfx) return `<div class="${on}"><span>화질</span><em>◀ ${gfx() ? '절전 · 시원하고 배터리 오래' : '고화질 · 더 선명하게'} ▶</em></div>`;
+      if (r.gfx) return `<div class="${on}"><span>화질</span><em>◀ ${gfx() ? '보통' : '고화질'} ▶</em></div>`;
       if (r.home) return `<div class="${on} big"><span>집으로 돌아가기</span><em>하도리 할망 집</em></div>`;
       return `<div class="${on}"><span>${r.a.name}</span><em>${waiting && i === row ? '키를 누르세요…' : label(key(r.a))}</em></div>`;
     }).join('') + `</div><small>↑↓ 고르기 (꾹 누르면 쭉) · E 정하기 · ←→ 소리 · Esc 닫기</small>`;
