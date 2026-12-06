@@ -397,7 +397,7 @@ export function createWhirl(ctx) {
     let pull = 0;
     if (st.phase === 'sleep') { if (F.wake(P)) { st.phase = 'spin'; st.mt = 0; F.start(); } }
     else if (st.phase === 'spin') {
-      drift += dt * (0.5 + rage * 0.4); pos.set(Z.x + Math.cos(drift) * (Z.rx - 2.5), Z.y + Math.sin(drift * 1.3) * (Z.ry - 1.6));
+      drift += dt * (0.5 + rage * 0.4); { const c = Math.cos(drift), s = Math.sin(drift * 1.3), r = Math.max(1, Math.hypot(c, s)); pos.set(Z.x + (c / r) * (Z.rx - 2.5), Z.y + (s / r) * (Z.ry - 1.6)); } // (its wandering loop stays inside the ring)
       pull = 3.2 + rage * 1.6;
       if (st.mt > 1.5 && Math.random() < dt * 0.8) { const n = 3 + Math.round(rage * 3); const a0 = Math.atan2(P.y - pos.y, P.x - pos.x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 0.3; sh.fire(pos.x, pos.y, Math.cos(a) * 6, Math.sin(a) * 6, { color: 0xc8d8f0, dmg: 1, y: 0.6, size: 0.16 }); } sfx('swing'); st.mt = 0.6; }
       if (st.t2 === undefined) st.t2 = 0; st.t2 += dt;

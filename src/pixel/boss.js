@@ -84,6 +84,9 @@ export function createBoss(ctx) {
   const drawBar = () => B.set(armorLeft() / armorMax);
 
   function inArena(x, y) { return ((x - Z.x) / (Z.rx - 1.2)) ** 2 + ((y - Z.y) / (Z.ry - 1.0)) ** 2 < 1; }
+  // the snake never leaves its arena: head and every segment are held inside the ring (이세계 · 우도 · 김녕굴 alike)
+  const _v = new THREE.Vector2();
+  function holdIn(v, mx = 1.4, my = 1.2) { const ex = (v.x - Z.x) / (Z.rx - mx), ey = (v.y - Z.y) / (Z.ry - my), er = Math.hypot(ex, ey); if (er > 1) v.set(Z.x + (ex / er) * (Z.rx - mx), Z.y + (ey / er) * (Z.ry - my)); return er > 1; }
   function startFight() {
     st.phase = 'circle'; st.mt = 0; B.show(true); drawBar(); st.started = true;
     ctx.seal?.(true); ctx.onStart?.();
@@ -134,7 +137,8 @@ export function createBoss(ctx) {
       while (k < trail.length - 1 && d + trail[k].distanceTo(trail[k + 1]) < want) { d += trail[k].distanceTo(trail[k + 1]); k++; }
       const a = trail[k], b = trail[Math.min(trail.length - 1, k + 1)];
       const f = Math.min(1, Math.max(0, (want - d) / (a.distanceTo(b) || 1)));
-      const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      _v.set(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f); holdIn(_v, 1.0, 0.9);
+      const x = _v.x, y = _v.y;
       const s = segs[i];
       const prev = i === 0 ? null : segs[i - 1].m.position;
       s.m.position.set(x, i === 0 ? st.headY : 0, y);
@@ -184,6 +188,7 @@ export function createBoss(ctx) {
     if (target) { const want = target.clone().sub(hp).normalize(); hv.lerp(want, Math.min(1, dt * 3)).normalize(); }
     if (speed > 0) {
       hp.addScaledVector(hv, speed * dt);
+      if (holdIn(hp)) { const inw = new THREE.Vector2(Z.x - hp.x, Z.y - hp.y).normalize(), o = hv.dot(inw); if (o < 0) { hv.addScaledVector(inw, -o); if (hv.lengthSq() < 1e-4) hv.copy(inw); hv.normalize(); } } // at the ring it slides along it, then turns back in
       trail.unshift(hp.clone()); if (trail.length > 400) trail.pop();
     }
     setBody();
