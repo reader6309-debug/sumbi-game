@@ -12,7 +12,7 @@ export const ACTIONS = [
 const NAMES = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', Space: '스페이스', Enter: 'Enter', Tab: 'Tab', Backspace: '←Back' };
 const label = (code) => NAMES[code] ?? (code || '').replace(/^Key/, '').replace(/^Digit/, '');
 
-export function createSettings({ onChange, onSave, onTitle, canSave = () => false, inTutorial = () => false, onQuit, onSkipTutorial, onHome, canHome = () => false }) {
+export function createSettings({ onChange, onSave, onTitle, canSave = () => false, inTutorial = () => false, onQuit, onSkipTutorial, onHome, canHome = () => false, gfx = () => true, onGfx }) {
   let bind = {};
   try { bind = JSON.parse(localStorage.getItem('sumbi_keys') || '{}'); } catch (e) { bind = {}; }
   for (const k of Object.keys(bind)) if (MOVE[k] || /^Arrow|^Escape$|^Enter$/.test(bind[k] ?? '')) delete bind[k]; // old saves could have moved the arrows away
@@ -20,7 +20,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
   const key = (a) => bind[a.id] ?? a.def;
   const el = document.createElement('div'); el.id = 'settings'; el.className = 'hide'; document.body.appendChild(el);
   let row = 0, waiting = false;
-  const rows = () => [...(canSave() ? [{ save: true }, { title: true }] : inTutorial() ? [{ skipTut: true }, { quit: true }] : []), ...ACTIONS.map((a) => ({ a })), { vol: true }, ...(canHome() ? [{ home: true }] : [])];
+  const rows = () => [...(canSave() ? [{ save: true }, { title: true }] : inTutorial() ? [{ skipTut: true }, { quit: true }] : []), ...ACTIONS.map((a) => ({ a })), { vol: true }, { gfx: true }, ...(canHome() ? [{ home: true }] : [])];
   function draw() {
     el.innerHTML = `<b>설정</b><div class="list">` + rows().map((r, i) => {
       const on = i === row ? 'on' : '';
@@ -29,6 +29,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
       if (r.title) return `<div class="${on} big"><span>저장하고 시작 화면으로</span><em></em></div>`;
       if (r.skipTut) return `<div class="${on} big"><span>튜토리얼 건너뛰기</span><em></em></div>`;
       if (r.quit) return `<div class="${on} big"><span>시작 화면으로 나가기</span><em></em></div>`;
+      if (r.gfx) return `<div class="${on}"><span>화질</span><em>◀ ${gfx() ? '절전 · 시원하고 배터리 오래' : '고화질 · 더 선명하게'} ▶</em></div>`;
       if (r.home) return `<div class="${on} big"><span>집으로 돌아가기</span><em>하도리 할망 집</em></div>`;
       return `<div class="${on}"><span>${r.a.name}</span><em>${waiting && i === row ? '키를 누르세요…' : label(key(r.a))}</em></div>`;
     }).join('') + `</div><small>↑↓ 고르기 (꾹 누르면 쭉) · E 정하기 · ←→ 소리 · Esc 닫기</small>`;
@@ -72,6 +73,7 @@ export function createSettings({ onChange, onSave, onTitle, canSave = () => fals
     if (code === 'ArrowUp') { if (row <= 0) { if (held) { stopHold(); return; } row = n - 1; } else row--; }
     if (!held && code.startsWith('Arrow')) startHold(code);
     const r = rows()[row];
+    if (r.gfx && (code === 'ArrowLeft' || code === 'ArrowRight' || code === 'KeyE' || code === 'Enter') && !held) { onGfx?.(!gfx()); sfx('pick'); draw(); return; }
     if (r.vol && (code === 'ArrowLeft' || code === 'ArrowRight')) { setVolume(Math.max(0, Math.min(1, getVolume() + (code === 'ArrowRight' ? 0.1 : -0.1)))); sfx('pick'); save(); }
     if (['KeyE', 'Enter', 'Space'].includes(code)) { if (r.save) { close(); onSave?.(); return; } if (r.title) { onTitle?.(); return; } if (r.skipTut) { close(); onSkipTutorial?.(); return; } if (r.quit) { onQuit?.(); return; } if (r.home) { close(); onHome?.(); return; } if (r.a) waiting = true; }
     draw();

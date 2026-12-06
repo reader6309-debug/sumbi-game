@@ -68,7 +68,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
     eoksae: [1, 2, 3, 4].map((k) => { const v = VM.eoksae(k); return twin(geoOf(v, S), geoOf(halfVox(v), E)); }),
     radish: [1, 2].map((k) => geoOf(VM.radish(k), S)),
   };
-  const HI_R = 20; // tiles from you within which the full-detail models stand
+  const HI_R = 16; // tiles from you within which the full-detail models stand
   const windMat = voxMat.clone();
   windMat.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = windClock;
@@ -157,10 +157,11 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
     }
     const lod = [];
     for (const { geo, m, list } of lists.values()) {
-      const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = true; im.receiveShadow = true; grp.add(im);
+      const grass = G.tuft.includes(geo) || G.eoksae.includes(geo) || G.radish.includes(geo); // tufts and 억새 throw no sun-shadow worth drawing (thousands of them)
+      const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = !grass; im.receiveShadow = true; grp.add(im);
       const loGeo = LO.get(geo);
       if (!loGeo) { list.forEach((mx, k) => im.setMatrixAt(k, mx)); continue; }
-      const lo = new THREE.InstancedMesh(loGeo, m, list.length); lo.castShadow = true; lo.receiveShadow = true; grp.add(lo);
+      const lo = new THREE.InstancedMesh(loGeo, m, list.length); lo.castShadow = !grass; lo.receiveShadow = true; grp.add(lo);
       const xz = new Float32Array(list.length * 2); list.forEach((mx, k) => { xz[k * 2] = mx.elements[12]; xz[k * 2 + 1] = mx.elements[14]; });
       lod.push({ hi: im, lo, list, xz, nHi: -1 });
     }

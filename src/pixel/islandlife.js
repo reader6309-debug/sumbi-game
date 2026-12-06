@@ -102,6 +102,12 @@ export function createIslandLife(ctx) {
     }
     if (!best) continue;
     const [x, y] = best, rich = tp.h >= 200;
+    // a small bald top round the cairn, a little longer on the side the camera looks from, so the bundle is never lost in the trees
+    map.keep ??= new Uint8Array(map.typ.length);
+    for (let dy = -4; dy <= 8; dy++) for (let dx = -5; dx <= 5; dx++) {
+      const inRing = Math.hypot(dx, dy) <= 3.2 || (dy > 0 && Math.abs(dx) <= 2 + dy / 3); // the camera looks from the south: keep that side open
+      if (inRing && map.inb(x + dx, y + dy)) map.keep[map.idx(x + dx, y + dy)] = 1;
+    }
     const g = new THREE.Group(); g.add(voxMesh(bundleVox(rich), 1 / 12, [0, 0, 0])); g.position.set(x + 0.5, map.surface(x + 0.5, y + 0.5), y + 0.5); scene.add(g);
     const glow = new THREE.PointLight(rich ? 0xffc870 : 0xa8d8ff, 0, 3.5, 1.6); glow.position.y = 1; g.add(glow);
     world.solids.add(`${x},${y}`);

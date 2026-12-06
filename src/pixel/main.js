@@ -33,7 +33,7 @@ import { createBird, createGiant, createWhirl, createRoot } from './bosses2.js';
 import { createIntro, HALMANG } from './intro.js';
 import { sfx, unlock, toggleMute, ambience, music, soundAsleep } from './audio.js';
 import { createSettings } from './settings.js';
-import { clearSkips } from './skip.js';
+import { clearSkips, setSkipGate, syncSkip } from './skip.js';
 import { listSlots, readSlot, writeSlot, activeSlot, setActiveSlot, fillName, josa } from './saves.js';
 import { showTitle, prologue } from './title.js';
 import { playEnding } from './ending.js';
@@ -67,10 +67,14 @@ const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 
 // ---------------- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
-const PR_MAX = Math.min(devicePixelRatio, 1.5); // a Retina screen at full 2× is four times the pixels for a voxel picture that doesn't need them
+// 화질: 절전 (기본 — 노트북이 뜨거워지지 않고 배터리가 오래 가게) / 고화질. 설정 창에서 바꾼다.
+//  절전: 화면 한 점에 한 픽셀 · 그림자는 두 프레임에 한 번 · AO 가볍게 · 가만히 서 있으면 초당 30
+//  고화질: 레티나 1.5배 · 그림자 매 프레임 · AO 보통 · 언제나 60
+let gfxEco = (() => { try { return localStorage.getItem('sumbi_gfx') !== 'high'; } catch (e) { return true; } })();
+let PR_MAX = Math.min(devicePixelRatio, gfxEco ? 1 : 1.5);
 renderer.setPixelRatio(PR_MAX);
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true; renderer.info.autoReset = false; // counted per frame (all passes), reset at the top of the loop
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = !gfxEco; renderer.info.autoReset = false; // counted per frame (all passes), reset at the top of the loop
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -629,7 +633,7 @@ function blocked(x, y) {
 const keys = {};
 addEventListener('pointerdown', () => unlock());
 const settings = createSettings({ onSave: () => saveGame(gatherState()), onTitle: () => { saveGame(gatherState(), true); setActiveSlot(-1); location.href = location.pathname; }, canSave: () => SLOT >= 0 && !TEST && !INTRO, inTutorial: () => !!INTRO,
-  onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onHome: () => goHome(), canHome: () => !INTRO && !TITLE && !ENDING, onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
+  onQuit: () => { setActiveSlot(-1); location.href = location.pathname; }, onSkipTutorial: () => intro?.skip(), onHome: () => goHome(), canHome: () => !INTRO && !TITLE && !ENDING, gfx: () => gfxEco, onGfx: (eco) => setGfx(eco), onChange: () => { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); } });
 { const h = document.querySelector('#help'); if (h) h.textContent = settings.helpText(); }
 
 // 섬의 삶: 들판의 검은 숨(높이 따라), 꼭대기 보따리, 산비탈의 표고·더덕
@@ -1340,7 +1344,7 @@ const titleSea = TITLE && ISLAND ? createTitleSea({ scene, map, camera, sunDir: 
 if (titleSea) { camera.far = 3000; camera.updateProjectionMatrix(); }
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType }));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
-ao.setQualityMode('Medium');
+ao.setQualityMode(gfxEco ? 'Low' : 'Medium');
 Object.assign(ao.configuration, { halfRes: true, aoRadius: 1.2, distanceFalloff: 0.6, intensity: 2.2, color: new THREE.Color(0x1c2a3c), gammaCorrection: false });
 composer.addPass(ao);
 const tilt = new ShaderPass({
@@ -1442,9 +1446,17 @@ addEventListener('resize', () => {
 });
 camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 // 자동 화질: if the machine can't hold ~50 fps, render fewer pixels (and lighter AO) so movement stays smooth
-const perf = { t: 0, n: 0, pr: PR_MAX, steps: 0, cool: 3 };
+const perf = { t: 0, n: 0, pr: PR_MAX, steps: 0, cool: 3, lv: gfxEco ? 1 : 0, base: gfxEco ? 1 : 0 };
+function setGfx(eco) {
+  gfxEco = eco; try { localStorage.setItem('sumbi_gfx', eco ? 'eco' : 'high'); } catch (e) { /* private mode */ }
+  PR_MAX = Math.min(devicePixelRatio, eco ? 1 : 1.5); perf.pr = PR_MAX; perf.lv = perf.base = eco ? 1 : 0; perf.good = 0; perf.cool = 2;
+  renderer.setPixelRatio(PR_MAX); composer.setPixelRatio(PR_MAX); composer.setSize(innerWidth, innerHeight);
+  ao.setQualityMode(eco ? 'Low' : 'Medium'); ao.configuration.halfRes = true;
+  renderer.shadowMap.autoUpdate = !eco; renderer.shadowMap.needsUpdate = true;
+  if (sky.sun.shadow.mapSize.x !== 2048) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
+}
 function adaptQuality(rawDt) {
-  if (STILL || LOGIC || document.hidden) return;
+  if (STILL || LOGIC || document.hidden || window.__noAdapt) return;
   if (menuUp() || !document.hasFocus() || performance.now() - lastInput > 30000) { perf.t = 0; perf.n = 0; return; } // slowed on purpose: not a slow machine
   perf.t += rawDt; perf.n++;
   if (perf.t < 2) return;
@@ -1469,7 +1481,7 @@ function adaptQuality(rawDt) {
     if (perf.good >= 3) { // steady and smooth for a while: give back one step
       perf.good = 0;
       if (perf.pr < maxPr) setPr(Math.min(maxPr, perf.pr + 0.25));
-      else if (perf.lv > 0) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
+      else if (perf.lv > perf.base) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
     }
   } else perf.good = 0;
 }
@@ -1700,7 +1712,7 @@ function walkable(cx, cy, nx, ny) {
   else if (Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55) return false;
   return true;
 }
-window.__renderer = renderer; window.__sky = sky; window.__sceneCount = () => { let n = 0, vis = 0; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) { n++; if (o.visible) vis++; } }); return [n, vis]; }; window.__route = (gx, gy) => routeTo(gx, gy); window.__npcs = () => npcs.map((n) => [n.id, n.actor.tx, n.actor.ty]); window.__canStand = (x, y) => canStand(x, y); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
+window.__fx = { composer, ao, tilt, bloom, grade, rays }; window.__setGfx = (e) => setGfx(e); window.__renderer = renderer; window.__sky = sky; window.__sceneCount = () => { let n = 0, vis = 0; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) { n++; if (o.visible) vis++; } }); return [n, vis]; }; window.__route = (gx, gy) => routeTo(gx, gy); window.__npcs = () => npcs.map((n) => [n.id, n.actor.tx, n.actor.ty]); window.__canStand = (x, y) => canStand(x, y); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
 function routeTo(gx, gy) {
   const sx = player.tx, sy = player.ty, tx = Math.floor(gx), ty = Math.floor(gy);
   if (sx === tx && sy === ty) return [];
@@ -1801,7 +1813,9 @@ function dexWatch(dt) {
 let mystGoal = 0;
 const mystSpots = [...(map.places ?? []).filter((p) => /당|굴|폭포|백록담/.test(p.name ?? '')).map((p) => p.xy ?? [p.x, p.y]).filter((q) => q && q[0] != null)];
 // 60 frames a second at most (a 120 Hz screen would otherwise draw every frame twice for nothing), 30 while a full menu covers the game
-let nextFrame = 0, lastInput = performance.now();
+setSkipGate(() => TITLE || INTRO || ENDING || !!cut?.active() || cine.busy() || !!document.querySelector('#prologue, #credits'));
+let nextFrame = 0, lastInput = performance.now(), lastMove = 0, lastPX = 0, lastPY = 0;
+const fightNear = () => (boss && boss.st.started && boss.st.phase !== 'free') || combat.enemies.some((e) => !e.dying && Math.abs(e.x - player.fx) + Math.abs(e.y - player.fy) < 16);
 for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
 const menuUp = () => qlog.isOpen() || dex.isOpen() || stats.isOpen() || mapui.isOpen() || closet.isOpen() || economy.isOpen() || settings.isOpen() || skillInfo.isOpen();
 function loop() {
@@ -1810,7 +1824,9 @@ function loop() {
     if (now < nextFrame - 1.5) { requestAnimationFrame(loop); return; }
     // a menu over the game, or nobody at the keys for half a minute: 30 frames; the window in the background: 15
     const idle = now - lastInput > 30000 && !cut?.active() && !cine.busy();
-    const step = !document.hasFocus() ? 1000 / 15 : menuUp() || idle ? 1000 / 30 : 1000 / 60;
+    // 절전: standing still with nothing happening round you — the sea and grass still move, just 30 times a second
+    const calm = gfxEco && now - lastInput > 1200 && now - lastMove > 1200 && !cut?.active() && !cine.busy() && !dq && !fightNear();
+    const step = !document.hasFocus() ? 1000 / 15 : menuUp() || idle || calm ? 1000 / 30 : 1000 / 60;
     nextFrame = Math.max(nextFrame + step, now + step * 0.5);
     if (nextFrame > now + step * 1.5) nextFrame = now + step;
   }
@@ -1827,6 +1843,7 @@ function loop() {
   combat.update(dt, t);
   cine.update(dt, t);
   if (!TITLE && !INTRO && !ENDING && !cut.active() && !cine.busy()) clearSkips(); // free play: no 'Esc 길게 눌러 건너뛰기' can linger over the game
+  else syncSkip();
   mapui.update(dt);
   economy.update(dt, t);
   shrines.update(dt, t);
@@ -1923,6 +1940,8 @@ function loop() {
   }
   sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
   const P1 = performance.now();
+  if (gfxEco && frames % 2 === 0) renderer.shadowMap.needsUpdate = true; // 절전: the sun's shadows drawn every other frame
+  if (Math.abs(player.fx - lastPX) + Math.abs(player.fy - lastPY) > 0.0005) { lastMove = performance.now(); lastPX = player.fx; lastPY = player.fy; }
   if (!LOGIC || frames % 120 === 0) composer.render();
   if (window.__prof) { const q = window.__prof, P2 = performance.now(); q.n++; q.js += P1 - P0; q.gl += P2 - P1; q.calls += renderer.info.render.calls; q.tris += renderer.info.render.triangles; }
   frames++;
