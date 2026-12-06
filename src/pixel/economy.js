@@ -96,9 +96,17 @@ export function createEconomy(ctx) {
     drawArms();
   }
   const arms = document.createElement('div'); arms.id = 'arms'; document.body.appendChild(arms);
+  // 갑옷 칸: 무기 세 칸 옆, 지금 입은 것 (이름 · 등급 색 · 닳은 정도 · 막아 주는 만큼)
+  const armorShort = (n) => n.replace(/의 숨결이 깃든 갑옷$/, ' 갑옷');
+  function armorCell() {
+    const G = bag.gear, id = G.armor ?? 'none', it = GEAR.armor[id];
+    if (!it || id === 'none') return `<div class="armor empty"><small>갑옷</small><b>평상복</b><span>막아 주는 것 없음</span></div>`;
+    const d = it.dura ? Math.max(0, (G.dura[id] ?? it.dura) / it.dura) : 1, def = Math.round(-(it.fx?.def ?? 0) * 100);
+    return `<div class="armor"><small>갑옷</small><b style="color:${GRADE[it.grade ?? 0][1]}">${armorShort(it.name)}</b><span>피해 -${def}%${it.fx?.knockResist ? ' · 안 밀림' : ''}</span><i><u style="width:${d * 100}%;background:${d < 0.2 ? '#d84a3a' : d < 0.5 ? '#e8b030' : '#5ab87a'}"></u></i></div>`;
+  }
   function drawArms() {
     const G = bag.gear;
-    arms.innerHTML = G.slots.map((id, i) => { const it = id && GEAR.weapon[id]; const d = it?.dura ? Math.max(0, (G.dura[id] ?? it.dura) / it.dura) : 1;
+    arms.innerHTML = armorCell() + G.slots.map((id, i) => { const it = id && GEAR.weapon[id]; const d = it?.dura ? Math.max(0, (G.dura[id] ?? it.dura) / it.dura) : 1;
       return `<div class="${i === G.sel ? 'on' : ''} ${it ? '' : 'empty'}"><small>${i + 1}</small>${it ? `<b style="color:${GRADE[it.grade ?? 0][1]}">${it.name.replace(/의 숨결이 깃든 /, ' ').replace('순덕 ', '')}</b><i><u style="width:${d * 100}%;background:${d < 0.2 ? '#d84a3a' : d < 0.5 ? '#e8b030' : '#5ab87a'}"></u></i>` : '<b>빈 칸</b>'}</div>`; }).join('') + `<em>R 바꾸기</em>`;
   }
   drawArms();
@@ -162,7 +170,7 @@ export function createEconomy(ctx) {
           return { label: `${gradeTag(it)}${it.name}`, right: worn ? '착용 중' : have ? '보유 · E 쥐기' : `${it.price} 엽전`, detail: `${it.dura ? `닳기 ${have ? (bag.gear.dura[id] ?? it.dura) : it.dura} / ${it.dura} · ` : '닳지 않는다 · '}${it.desc}`, on: () => {
             if (slot === 'weapon') { if (!have) { if (bag.gear.slots.every(Boolean)) { ctx.toast('무기 칸이 가득 찼다 (세 자루)', '되팔기로 하나 비우고 사자'); return; } if (!pay(it.price)) return; ctx.stats?.inc('bought'); sfx('get'); } giveWeapon(id); return; }
             if (!have) { if (!pay(it.price)) return; bag.gear.owned.push(`${slot}:${id}`); if (it.dura) bag.gear.dura[id] = it.dura; ctx.stats?.inc('bought'); sfx('get'); }
-            bag.gear[slot] = id; ctx.onGear(); ctx.toast(`${josa(it.name, '을를')} 입었다.`, it.desc);
+            bag.gear[slot] = id; ctx.onGear(); drawArms(); ctx.toast(`${josa(it.name, '을를')} 입었다.`, it.desc);
           } };
         });
       },

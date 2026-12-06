@@ -549,6 +549,13 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 #arms b { display: block; font: 700 11px 'Galmuri11'; line-height: 1.25; height: 28px; overflow: hidden; word-break: keep-all; }
 #arms i { display: block; height: 5px; margin-top: 3px; background: #3a2a1c; border-radius: 3px; overflow: hidden; }
 #arms i u { display: block; height: 100%; }
+#arms > div.armor { width: 104px; margin-right: 10px; opacity: 1; border-color: #4a5a6a; background: rgba(232,236,240,.95); }
+#arms > div.armor.empty { background: rgba(60,48,36,.55); border-style: dashed; border-color: #6b4a2a; }
+#arms > div.armor small { color: #4a5a6a; }
+#arms > div.armor.empty small { color: #d8c8a8; }
+#arms > div.armor b { height: 28px; }
+#arms > div.armor span { display: block; font: 9px 'Galmuri9'; color: #5a6a78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#arms > div.armor.empty span { color: #c8b898; }
 #arms em { position: absolute; right: 2px; top: -17px; font: 10px 'Galmuri9'; color: #fff; text-shadow: 0 1px 2px #000; font-style: normal; }
 .gr { font: 700 10px 'Galmuri9'; font-style: normal; margin-right: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; }
 body.cinema #arms, body.titling #arms { display: none !important; }
