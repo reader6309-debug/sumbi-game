@@ -37,6 +37,12 @@ export const WEATHER = {
     mods: { regen: 0.85, run: 1.25, atk: 0.95, def: 1.05, ember: 0.5 }, note: '동쪽 끝 바다의 비바람 · 달리면 숨이 빨리 참 · 불씨가 거의 날아가지 않는다' },
   sea: { name: '맑음', feel: '잔잔함', icon: '☀', snow: 0, wind: new THREE.Vector2(0.3, 0.2), cover: 0.15, gust: 0.1,
     mods: { regen: 1, run: 1, atk: 1, def: 1, ember: 1 }, note: '' },
+  // 숨결 마흔 줌이 모두 돌아온 섬: 검은 기운이 걷히고 하늘이 내내 맑다 (눈은 땅에 조금만 남는다)
+  clear: { name: '맑음', feel: '포근함', icon: '☀', snow: 0, rain: 0, mist: 0, wind: new THREE.Vector2(0.5, 0.3), cover: 0.22, gust: 0.15, fog: [150, 440],
+    mods: { regen: 1.15, run: 0.95, atk: 1.0, def: 1.0, ember: 1.1 }, note: '검은 기운이 모두 걷힌 섬 · 잡귀가 나오지 않는다 · 숨 회복 빠름' },
+  // 이세계: 시공 너머, 검은 숨이 태어난 곳. 바람도 눈도 없다
+  rift: { name: '시공의 틈', feel: '낯섦', icon: '✦', snow: 0, rain: 0, mist: 0, wind: new THREE.Vector2(0.1, 0.05), cover: 0, gust: 0, fog: [60, 220],
+    mods: { regen: 1.0, run: 1.0, atk: 1.0, def: 1.0, ember: 1.0 }, note: '바람도 눈도 없는 곳 · 시간이 멈춘 듯 고요하다' },
 };
 
 // Snow settling on every upward-facing surface (voxels and ground), patchy so it reads as real cover.

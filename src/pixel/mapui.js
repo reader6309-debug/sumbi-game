@@ -239,7 +239,7 @@ export function createMapUI({ map, W, H, player, saved, mapName, areaName, npcs 
 
   // ---------------------------------------------------------------- 제주 전도 (열린 섬): 섬 전체 한 장 + 옆에 지금 있는 곳 크게
   let isle = null; // { k, art, labels, w, h }
-  const ISLE_ICON = { home: ['집', '#3f7d8c', '할망 집'], dang: ['당', '#b8324a', '신당'], cave: ['굴', '#e04a1a', '굴 입구'], boss: ['鬼', '#4a2a6a', '검은 숨의 큰 것'], done: ['金', '#c8962a', '깨어난 신'], bulteok: ['불', '#d8742a', '불턱'], market: ['장', '#9a5a2a', '장터'] };
+  const ISLE_ICON = { home: ['집', '#3f7d8c', '할망 집'], dang: ['당', '#b8324a', '신당'], cave: ['굴', '#e04a1a', '굴 입구'], boss: ['鬼', '#4a2a6a', '검은 숨의 큰 것'], done: ['金', '#c8962a', '깨어난 신'], bulteok: ['불', '#d8742a', '불턱'], market: ['장', '#9a5a2a', '장터'], memorial: ['花', '#5a5a66', '추모의 자리'], mdone: ['花', '#9a9aa8', '추모한 자리'], gate: ['門', '#8a3ad8', '이세계의 문'] };
   function sizeIsland() {
     const mc = big.querySelector('canvas.main');
     const availW = Math.max(600, innerWidth * 0.94 - 340), availH = Math.max(380, innerHeight * 0.88 - 90);

@@ -13,37 +13,68 @@ const glow = (c, k = 2.5) => new THREE.MeshBasicMaterial({ color: new THREE.Colo
 const FLASH = glow(0xffffff, 1), FLASH_WARM = glow(0xffe0b0, 1);
 
 // ---------------------------------------------------------------- shared bits
-function makeBar(name, sub) {
+// one boss: the big bar at the bottom. Several at once (우도 · 이세계): four small bars in a 2×2 block, each with its own name;
+// a fallen one stays, greyed, until the whole fight is over
+export function makeBar(name, sub, slot = null, tint = '') {
+  if (slot != null) {
+    const bar = document.createElement('div'); bar.className = `bossbar multi s${slot} hide ${tint}`;
+    bar.innerHTML = `<b></b><div><i></i></div>`; bar.querySelector('b').textContent = name; document.body.appendChild(bar);
+    return { el: bar, set: (f) => { bar.querySelector('i').style.width = `${Math.max(0, f) * 100}%`; },
+      show: (on) => { if (on) { bar.classList.remove('hide', 'down'); bar.dataset.seen = '1'; } else if (bar.dataset.seen) bar.classList.add('down'); else bar.classList.add('hide'); },
+      title: (t) => { bar.querySelector('b').textContent = t; }, remove: () => bar.remove() };
+  }
   let bar = document.getElementById('bossbar');
   if (!bar) { bar = document.createElement('div'); bar.id = 'bossbar'; document.body.appendChild(bar); }
   bar.className = 'hide';
   bar.innerHTML = `<b>${name}</b><small>${sub}</small><div><i></i></div>`;
-  return { el: bar, set: (f) => { bar.querySelector('i').style.width = `${Math.max(0, f) * 100}%`; }, show: (on) => bar.classList.toggle('hide', !on), title: (t, s) => { bar.querySelector('b').textContent = t; if (s != null) bar.querySelector('small').textContent = s; } };
+  return { el: bar, set: (f) => { bar.querySelector('i').style.width = `${Math.max(0, f) * 100}%`; }, show: (on) => bar.classList.toggle('hide', !on), title: (t, s) => { bar.querySelector('b').textContent = t; if (s != null) bar.querySelector('small').textContent = s; }, remove: () => {} };
 }
-// telegraphs drawn on the ground: rings, discs, lines
-function telegraphs(scene) {
-  const list = [];
-  const mat = () => new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a4a).multiplyScalar(1.5), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  function disc(x, z, r, dur, y = 0.05) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), mat()); m.position.set(x, y, z); scene.add(m); const t = { m, dur, t: 0 }; list.push(t); return t; }
-  function ring(x, z, r, dur, y = 0.05) { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.15, r, 40).rotateX(-Math.PI / 2), mat()); m.position.set(x, y, z); scene.add(m); const t = { m, dur, t: 0 }; list.push(t); return t; }
-  function line(x, z, ang, len, w, dur, y = 0.05) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len).translate(0, len / 2, 0).rotateX(-Math.PI / 2), mat()); m.position.set(x, y, z); m.rotation.y = ang; scene.add(m); const t = { m, dur, t: 0 }; list.push(t); return t; }
-  function update(dt) { for (const t of [...list]) { t.t += dt; t.m.material.opacity = 0.18 + 0.55 * Math.min(1, t.t / t.dur) * (0.7 + 0.3 * Math.sin(t.t * 18)); if (t.t >= t.dur) { scene.remove(t.m); list.splice(list.indexOf(t), 1); } } }
-  function clear() { for (const t of list) scene.remove(t.m); list.length = 0; }
+// telegraphs drawn on the ground: rings, discs, lines.
+// 메아리 (ctx.echo — the bosses beyond the rift strike twice): every warned blow comes again a breath later, in orange, on the same ground
+function telegraphs(scene, ctx = {}) {
+  const list = [], echoes = [];
+  const mat = (c = 0xff3a4a) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.5), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const keep = (m, dur, hit) => { scene.add(m); const t = { m, dur, t: 0, hit }; list.push(t); return t; };
+  const later = (kind, a, dur) => { if (ctx.echo && !a.noEcho) echoes.push({ kind, a, at: dur + 0.3 }); };
+  function disc(x, z, r, dur, y = 0.05, o = {}) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 32).rotateX(-Math.PI / 2), mat(o.color)); m.position.set(x, y, z); later('disc', { x, z, r, y, ...o }, dur); return keep(m, dur, o.hit); }
+  function ring(x, z, r, dur, y = 0.05, o = {}) { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.15, r, 40).rotateX(-Math.PI / 2), mat(o.color)); m.position.set(x, y, z); later('ring', { x, z, r, y, ...o }, dur); return keep(m, dur, o.hit); }
+  function line(x, z, ang, len, w, dur, y = 0.05, o = {}) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len).translate(0, len / 2, 0).rotateX(-Math.PI / 2), mat(o.color)); m.position.set(x, y, z); m.rotation.y = ang; later('line', { x, z, ang, len, w, y, ...o }, dur); return keep(m, dur, o.hit); }
+  function inside(kind, a, P) { // is the player on the struck ground?
+    if (kind !== 'line') return Math.hypot(P.x - a.x, P.y - a.z) < a.r;
+    const dx = -Math.sin(a.ang), dz = -Math.cos(a.ang), rx = P.x - a.x, rz = P.y - a.z, along = rx * dx + rz * dz, side = Math.abs(rx * dz - rz * dx);
+    return along >= 0 && along <= a.len && side <= a.w / 2;
+  }
+  function update(dt) {
+    for (const t of [...list]) { t.t += dt; t.m.material.opacity = 0.18 + 0.55 * Math.min(1, t.t / t.dur) * (0.7 + 0.3 * Math.sin(t.t * 18)); if (t.t >= t.dur) { scene.remove(t.m); list.splice(list.indexOf(t), 1); t.hit?.(); } }
+    for (const e of [...echoes]) {
+      e.at -= dt; if (e.at > 0) continue; echoes.splice(echoes.indexOf(e), 1);
+      const a = { ...e.a, noEcho: true, color: 0xff8a2a }, D = 0.42;
+      a.hit = () => { const P = P2(ctx.player); if (inside(e.kind, a, P)) ctx.hurt(2); ctx.spark?.(new THREE.Vector3(a.x, 0.3, a.z), 12, 'smoke'); ctx.shake?.(0.15); sfx('wall'); };
+      if (e.kind === 'disc') disc(a.x, a.z, a.r, D, a.y, a); else if (e.kind === 'ring') ring(a.x, a.z, a.r, D, a.y, a); else line(a.x, a.z, a.ang, a.len, a.w, D, a.y, a);
+    }
+  }
+  function clear() { for (const t of list) scene.remove(t.m); list.length = 0; echoes.length = 0; }
   return { disc, ring, line, update, clear };
 }
-// projectiles: straight shots and lobbed rocks
+// projectiles: straight shots and lobbed rocks. ctx.reach makes every shot fatter (hits from farther);
+// ctx.echo fires each volley twice — the second a breath later, in orange (and a lobbed rock comes again at where you now stand)
 function shots(scene, ctx) {
-  const list = [];
-  function fire(x, z, vx, vz, { r = 0.35, dmg = 2, life = 3, color = 0x9a4ad8, size = 0.18, y = 0.8, spin = 0 } = {}) {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(size), glow(color, 2.2)); m.position.set(x, y, z); scene.add(m);
-    list.push({ m, x, z, vx, vz, r, dmg, life, spin });
+  const list = [], again = [], RK = ctx.reach ?? 1;
+  function fire(x, z, vx, vz, o = {}) {
+    const { r = 0.35, dmg = 2, life = 3, color = 0x9a4ad8, size = 0.18, y = 0.8, spin = 0, echo } = o;
+    const m = new THREE.Mesh(new THREE.OctahedronGeometry(size * RK), glow(echo ? 0xff8a2a : color, 2.2)); m.position.set(x, y, z); scene.add(m);
+    list.push({ m, x, z, vx, vz, r: r * RK, dmg, life, spin });
+    if (ctx.echo && !echo) again.push({ t: 0.28, f: () => fire(x, z, vx, vz, { ...o, echo: true }) });
   }
-  function lob(x0, z0, x1, z1, { dur = 1.1, dmg = 2, r = 0.9, mesh, tg } = {}) {
+  function lob(x0, z0, x1, z1, o = {}) {
+    const { dur = 1.1, dmg = 2, mesh, tg, echo } = o, r = (o.r ?? 0.9) * RK;
     const m = mesh ?? new THREE.Mesh(new THREE.DodecahedronGeometry(0.4), voxMat); m.castShadow = true; m.position.set(x0, 1.5, z0); scene.add(m);
-    tg?.disc(x1, z1, r, dur);
+    tg?.disc(x1, z1, r, dur, 0.05, { noEcho: true, color: echo ? 0xff8a2a : undefined });
     list.push({ m, lob: true, x0, z0, x1, z1, t: 0, dur, dmg, r, life: dur + 0.1 });
+    if (ctx.echo && !echo) again.push({ t: 0.32, f: () => { const P = P2(ctx.player); lob(x0, z0, P.x, P.y, { ...o, mesh: mesh ? mesh.clone() : undefined, echo: true }); } });
   }
   function update(dt, P) {
+    for (const a of [...again]) { a.t -= dt; if (a.t <= 0) { again.splice(again.indexOf(a), 1); a.f(); } }
     for (const s of [...list]) {
       s.life -= dt;
       if (s.lob) {
@@ -57,35 +88,40 @@ function shots(scene, ctx) {
       if (s.life <= 0) { scene.remove(s.m); list.splice(list.indexOf(s), 1); }
     }
   }
-  function clear() { for (const s of list) scene.remove(s.m); list.length = 0; }
+  function clear() { for (const s of list) scene.remove(s.m); list.length = 0; again.length = 0; }
   return { fire, lob, update, clear };
 }
-// a common frame: HP, start / leave / death reset, flashing on hit
-function frame(ctx, { name, sub, hp, zone, onReset }) {
-  hp = Math.round(hp * (ctx.power ?? 1)); // later bosses (more powers back) are sturdier
-  const st = { phase: ctx.done ? 'free' : 'sleep', mt: 0, hp, hpMax: hp, flash: 0, away: 0, started: false };
-  const bar = makeBar(name, sub);
-  const tg = telegraphs(ctx.scene), sh = shots(ctx.scene, ctx);
-  const inZone = (x, y, m = 0) => ((x - zone.x) / (zone.rx + m)) ** 2 + ((y - zone.y) / (zone.ry + m)) ** 2 < 1;
-  function start() { st.started = true; bar.show(true); bar.set(st.hp / st.hpMax); ctx.onStart?.(); ctx.title(name, sub); ctx.shake(0.4); sfx('roar'); }
-  function reset() { st.hp = st.hpMax; st.started = false; st.away = 0; bar.show(false); tg.clear(); sh.clear(); ctx.onReset?.(); onReset?.(); }
-  // once the fight starts there is no walking away: the ground tears open and a ring of basalt columns (주상절리)
-  // bursts up around the arena, one after another, cracks glowing with black breath. They sink back when it is over.
+// once a fight starts there is no walking away: the ground tears open and a ring of basalt columns (주상절리)
+// bursts up around the arena, one after another, cracks glowing with black breath. They sink back when it is over.
+export function arenaLock(ctx, zone) {
   const ring = basaltRing(ctx, zone);
-  let warned = false, wt = 0;
-  function watchLeave(dt, P) {
-    wt += dt;
-    const on = st.started && st.phase !== 'free' && st.phase !== 'dying';
+  let warned = false;
+  return { update(dt, on, P) {
     ring.update(dt, on);
-    if (!on) return false;
+    if (!on) return;
     const dx = (P.x - zone.x) / (zone.rx - 0.2), dy = (P.y - zone.y) / (zone.ry - 0.2), r = Math.hypot(dx, dy);
     if (r > 1) { // step back inside
       const pl = ctx.player; pl.fx = zone.x + (dx / r) * (zone.rx - 0.2) - 0.5; pl.fy = zone.y + (dy / r) * (zone.ry - 0.2) - 0.5; pl.place?.();
       if (!warned) { warned = true; ctx.toast('현무암 기둥이 길을 막는다.', '싸움이 끝나기 전에는 나갈 수 없다'); setTimeout(() => { warned = false; }, 4000); }
     }
-    return false;
-  }
-  return { st, bar, tg, sh, inZone, start, reset, watchLeave };
+  } };
+}
+// a common frame: HP, start / leave / death reset, flashing on hit.
+// In a fight of several (ctx.slot): its own small bar, no title of its own, no ring of its own (the whole fight has one), and
+// it waits (ctx.hold) until the fight says go
+function frame(ctx, { name, sub, hp, zone, onReset }) {
+  hp = Math.round(hp * (ctx.power ?? 1)); // later bosses (more powers back) are sturdier
+  name = ctx.name ?? name; sub = ctx.sub ?? sub;
+  const st = { phase: ctx.done ? 'free' : 'sleep', mt: 0, hp, hpMax: hp, flash: 0, away: 0, started: false };
+  const bar = makeBar(name, sub, ctx.slot ?? null, ctx.tint ?? '');
+  const tg = telegraphs(ctx.scene, ctx), sh = shots(ctx.scene, ctx);
+  const inZone = (x, y, m = 0) => ((x - zone.x) / (zone.rx + m)) ** 2 + ((y - zone.y) / (zone.ry + m)) ** 2 < 1;
+  const wake = (P, m = -1.5) => !ctx.hold?.() && inZone(P.x, P.y, m);
+  function start() { st.started = true; bar.show(true); bar.set(st.hp / st.hpMax); ctx.onStart?.(); if (ctx.slot == null) ctx.title(name, sub); ctx.shake(0.4); sfx('roar'); }
+  function reset() { st.hp = st.hpMax; st.started = false; st.away = 0; bar.show(false); tg.clear(); sh.clear(); ctx.onReset?.(); onReset?.(); }
+  const lock = ctx.ring === false ? null : arenaLock(ctx, zone);
+  function watchLeave(dt, P) { lock?.update(dt, st.started && st.phase !== 'free' && st.phase !== 'dying', P); return false; }
+  return { st, bar, tg, sh, inZone, wake, start, reset, watchLeave };
 }
 const P2 = (player) => new THREE.Vector2(player.fx + 0.5, player.fy + 0.5);
 
@@ -196,7 +232,8 @@ export function createBird(ctx) {
   const wings = [-1, 1].map((s) => { const w = voxMesh(wingVox(s), E, [0, 0, 0]); w.position.set(s * 0.45, 0.85, 0); w.castShadow = true; g.add(w); return w; });
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(1.1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false })); scene.add(shadow);
   g.scale.setScalar(1.25);
-  const pos = new THREE.Vector3(Z.x, 0, Z.y); let ang = 0, alt = 0, aim = new THREE.Vector2();
+  const RK = ctx.reach ?? 1; // 이세계: every blow reaches farther
+  const pos = new THREE.Vector3(...(ctx.home ? [ctx.home[0], 0, ctx.home[1]] : [Z.x, 0, Z.y])); let ang = ctx.home ? Math.atan2(ctx.home[1] - Z.y, ctx.home[0] - Z.x) : 0, alt = 0, aim = new THREE.Vector2();
   if (ctx.done) { st.phase = 'free'; }
   const plumeGeo = new THREE.BoxGeometry(0.12, 0.12, 0.62), plumeMat = new THREE.MeshStandardMaterial({ color: 0x2a1a3a, emissive: 0x6a3aa8, emissiveIntensity: 0.6, roughness: 0.7 });
   const plume = () => new THREE.Mesh(plumeGeo, plumeMat); // a falling black feather
@@ -213,7 +250,7 @@ export function createBird(ctx) {
     st.mt += dt; st.flash = Math.max(0, st.flash - dt);
     tg.update(dt); sh.update(dt, P);
     const rage = st.started ? 1 - st.hp / st.hpMax : 0;
-    if (st.phase === 'sleep') { alt = 0.2; ang += dt * 0.3; if (F.inZone(P.x, P.y, -1.5)) { st.phase = 'fly'; st.mt = 0; F.start(); } }
+    if (st.phase === 'sleep') { alt = 0.2; ang += dt * 0.3; if (F.wake(P)) { st.phase = 'fly'; st.mt = 0; F.start(); } }
     else if (st.phase === 'fly') { // short circling between volleys — it never waits long
       ang += dt * (0.9 + rage * 0.6); alt += (3.2 - alt) * Math.min(1, dt * 2.5);
       pos.x += (Z.x + Math.cos(ang) * (Z.rx - 2) - pos.x) * Math.min(1, dt * 2); pos.z += (Z.y + Math.sin(ang) * (Z.ry - 1.5) - pos.z) * Math.min(1, dt * 2);
@@ -229,11 +266,11 @@ export function createBird(ctx) {
       if (st.shot === 2 && st.mt > 0.95 && rage > 0.35) { st.shot = 3; fan(0.3, 4, 10); sfx('swing'); }
       if (st.mt > 1.15) { st.phase = 'fly'; st.mt = 0; }
     } else if (st.phase === 'mark') { // a red circle where you stand — and feathers rain around it — then it dives
-      if (st.mt < 0.05 && !st.marked) { st.marked = 1; aim.set(P.x, P.y); tg.disc(aim.x, aim.y, 1.3, 0.7 - rage * 0.2); for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.random(); sh.lob(pos.x, pos.z, aim.x + Math.cos(a) * 2.4, aim.y + Math.sin(a) * 2.4, { dur: 0.7, dmg: 2, r: 0.9, tg, mesh: plume() }); } }
+      if (st.mt < 0.05 && !st.marked) { st.marked = 1; aim.set(P.x, P.y); tg.disc(aim.x, aim.y, 1.3 * RK, 0.7 - rage * 0.2); for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + Math.random(); sh.lob(pos.x, pos.z, aim.x + Math.cos(a) * 2.4, aim.y + Math.sin(a) * 2.4, { dur: 0.7, dmg: 2, r: 0.9, tg, mesh: plume() }); } }
       if (st.mt > 0.7 - rage * 0.2) { st.marked = 0; st.phase = 'dive'; st.mt = 0; sfx('swing'); }
     } else if (st.phase === 'dive') {
       const k = Math.min(1, st.mt / 0.26); pos.x += (aim.x - pos.x) * k; pos.z += (aim.y - pos.z) * k; alt = 3.2 * (1 - k);
-      if (k >= 1) { if (Math.hypot(P.x - aim.x, P.y - aim.y) < 1.3) ctx.hurt(2); ctx.shake(0.3); ctx.spark(pos.clone().setY(0.3), 18, 'smoke'); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; sh.fire(pos.x, pos.z, Math.cos(a) * 5, Math.sin(a) * 5, { color: 0x4a2a78, dmg: 1, y: 0.5, size: 0.12, life: 0.9 }); } st.phase = 'ground'; st.mt = 0; }
+      if (k >= 1) { if (Math.hypot(P.x - aim.x, P.y - aim.y) < 1.3 * RK) ctx.hurt(2); ctx.shake(0.3); ctx.spark(pos.clone().setY(0.3), 18, 'smoke'); for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; sh.fire(pos.x, pos.z, Math.cos(a) * 5, Math.sin(a) * 5, { color: 0x4a2a78, dmg: 1, y: 0.5, size: 0.12, life: 0.9 }); } st.phase = 'ground'; st.mt = 0; }
     } else if (st.phase === 'ground') { // tired on the sand: hit it now
       alt = 0; if (st.mt > 2.1 - rage * 0.5) { st.phase = 'fly'; st.mt = 0; }
     } else if (st.phase === 'dying') {
@@ -252,7 +289,7 @@ export function createBird(ctx) {
   const WHITE = new THREE.MeshStandardMaterial({ color: 0xf4f0e6, roughness: 0.8 });
   function purifyLook() { body.material = WHITE; wings.forEach((w) => { w.material = WHITE; }); }
   if (ctx.done) purifyLook();
-  return { update, hit, st, retreat: () => { F.reset(); st.phase = 'sleep'; }, isFree: () => st.phase === 'free', purifyLook };
+  return { update, hit, st, bar, retreat: () => { F.reset(); st.phase = 'sleep'; }, isFree: () => st.phase === 'free', purifyLook, where: () => ({ x: pos.x, z: pos.z, y: alt }), frac: () => Math.max(0, st.hp / st.hpMax) };
 }
 
 // ---------------------------------------------------------------- 바위 거인 (오백장군)
@@ -279,7 +316,8 @@ export function createGiant(ctx) {
   const arms = [-1, 1].map((s) => { const a = voxMesh(armVox(), E, [0, 0, 0]); a.position.set(s * 1.05, 2.9, 0); a.castShadow = true; g.add(a); return a; });
   g.scale.setScalar(1.5);
   const veinLight = new THREE.PointLight(0x9a4ad8, 3, 6, 1.6); veinLight.position.set(0, 2.2, 0.8); g.add(veinLight);
-  const pos = new THREE.Vector2(Z.x, Z.y + 1); let face = 0;
+  const RK = ctx.reach ?? 1;
+  const pos = new THREE.Vector2(...(ctx.home ?? [Z.x, Z.y + 1])); let face = 0;
   function hit(x, z, dmg, src) {
     if (!st.started || st.phase === 'free' || st.phase === 'dying') return false;
     if (Math.hypot(x - pos.x, z - pos.y) > 1.9) return false;
@@ -294,7 +332,7 @@ export function createGiant(ctx) {
     st.mt += dt; st.flash = Math.max(0, st.flash - dt); tg.update(dt); sh.update(dt, P);
     const rage = st.started ? 1 - st.hp / st.hpMax : 0;
     const d = Math.hypot(P.x - pos.x, P.y - pos.y);
-    if (st.phase === 'sleep') { if (F.inZone(P.x, P.y, -1.5)) { st.phase = 'walk'; st.mt = 0; F.start(); } }
+    if (st.phase === 'sleep') { if (F.wake(P)) { st.phase = 'walk'; st.mt = 0; F.start(); } }
     else if (st.phase === 'walk') {
       // once awake it hunts you across all of 영실: far away it breaks into a thundering run
       const far = d > 7 ? Math.min(2.4, (d - 7) * 0.4 + 1.2) : 0;
@@ -302,14 +340,14 @@ export function createGiant(ctx) {
       pos.x = Math.max(1.5, Math.min(ctx.W - 2.5, pos.x)); pos.y = Math.max(1.5, Math.min(ctx.H - 2.5, pos.y));
       if (far && Math.random() < dt * 2.2) { ctx.shake(0.12); sfx('wall'); }
       face = Math.atan2(P.x - pos.x, P.y - pos.y);
-      if (st.mt > 1.2 && d < 3.2) { st.phase = 'raise'; st.mt = 0; slamAt = new THREE.Vector2(pos.x + Math.sin(face) * 1.6, pos.y + Math.cos(face) * 1.6); tg.ring(slamAt.x, slamAt.y, 2.4, 1.05 - rage * 0.25); }
+      if (st.mt > 1.2 && d < 3.2 * RK) { st.phase = 'raise'; st.mt = 0; slamAt = new THREE.Vector2(pos.x + Math.sin(face) * 1.6, pos.y + Math.cos(face) * 1.6); tg.ring(slamAt.x, slamAt.y, 2.4 * RK, 1.05 - rage * 0.25); }
       else if (st.mt > (d > 6 ? 1.6 : 2.6)) { st.phase = 'throw'; st.mt = 0; }
     } else if (st.phase === 'raise') {
       arms.forEach((a) => { a.rotation.x = -Math.min(2.6, st.mt * 3); });
       if (st.mt > 1.05 - rage * 0.25) { st.phase = 'slam'; st.mt = 0; }
     } else if (st.phase === 'slam') {
       arms.forEach((a) => { a.rotation.x = -2.6 + Math.min(1, st.mt * 8) * 3.6; });
-      if (st.mt > 0.12 && !st.did) { st.did = 1; ctx.shake(0.6); sfx('wall'); ctx.spark(new THREE.Vector3(slamAt.x, 0.2, slamAt.y), 26, 'smoke'); if (Math.hypot(P.x - slamAt.x, P.y - slamAt.y) < 2.4) ctx.hurt(2); }
+      if (st.mt > 0.12 && !st.did) { st.did = 1; ctx.shake(0.6); sfx('wall'); ctx.spark(new THREE.Vector3(slamAt.x, 0.2, slamAt.y), 26, 'smoke'); if (Math.hypot(P.x - slamAt.x, P.y - slamAt.y) < 2.4 * RK) ctx.hurt(2); }
       if (st.mt > 0.3) { st.did = 0; st.phase = 'stuck'; st.mt = 0; ctx.toast('주먹이 땅에 박혔다!', '지금이다, 빗창으로 쳐라!'); }
     } else if (st.phase === 'stuck') {
       if (st.mt > 2.8 - rage * 0.8) { st.phase = 'walk'; st.mt = 0; arms.forEach((a) => { a.rotation.x = 0; }); }
@@ -326,7 +364,7 @@ export function createGiant(ctx) {
     if (st.phase === 'free') { g.rotation.x = 0; g.rotation.y = 0.6; }
   }
   if (ctx.done) st.phase = 'free';
-  return { update, hit, st, retreat: () => { F.reset(); st.phase = 'sleep'; pos.set(Z.x, Z.y + 1); }, isFree: () => st.phase === 'free' };
+  return { update, hit, st, bar, retreat: () => { F.reset(); st.phase = 'sleep'; pos.set(...(ctx.home ?? [Z.x, Z.y + 1])); }, isFree: () => st.phase === 'free', where: () => ({ x: pos.x, z: pos.y, y: 0 }), frac: () => Math.max(0, st.hp / st.hpMax) };
 }
 
 // ---------------------------------------------------------------- 검은 돌개바람
@@ -342,7 +380,8 @@ export function createWhirl(ctx) {
     m.position.y = 0.25 + i * 0.32; g.add(m); rings.push(m);
   }
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0), glow(0xb06ae0, 2.6)); core.position.y = 1.4; g.add(core);
-  const pos = new THREE.Vector2(Z.x, Z.y); let drift = 0;
+  const RK = ctx.reach ?? 1;
+  const pos = new THREE.Vector2(...(ctx.home ?? [Z.x, Z.y])); let drift = ctx.home ? 1.6 : 0;
   function hit(x, z, dmg, src) {
     if (!st.started || st.phase === 'free' || st.phase === 'dying') return false;
     if (Math.hypot(x - pos.x, z - pos.y) > 1.5) return false;
@@ -356,16 +395,16 @@ export function createWhirl(ctx) {
     st.mt += dt; st.flash = Math.max(0, st.flash - dt); tg.update(dt); sh.update(dt, P);
     const rage = st.started ? 1 - st.hp / st.hpMax : 0;
     let pull = 0;
-    if (st.phase === 'sleep') { if (F.inZone(P.x, P.y, -1.5)) { st.phase = 'spin'; st.mt = 0; F.start(); } }
+    if (st.phase === 'sleep') { if (F.wake(P)) { st.phase = 'spin'; st.mt = 0; F.start(); } }
     else if (st.phase === 'spin') {
       drift += dt * (0.5 + rage * 0.4); pos.set(Z.x + Math.cos(drift) * (Z.rx - 2.5), Z.y + Math.sin(drift * 1.3) * (Z.ry - 1.6));
       pull = 3.2 + rage * 1.6;
       if (st.mt > 1.5 && Math.random() < dt * 0.8) { const n = 3 + Math.round(rage * 3); const a0 = Math.atan2(P.y - pos.y, P.x - pos.x); for (let i = 0; i < n; i++) { const a = a0 + (i - (n - 1) / 2) * 0.3; sh.fire(pos.x, pos.y, Math.cos(a) * 6, Math.sin(a) * 6, { color: 0xc8d8f0, dmg: 1, y: 0.6, size: 0.16 }); } sfx('swing'); st.mt = 0.6; }
       if (st.t2 === undefined) st.t2 = 0; st.t2 += dt;
-      if (st.t2 > 7 - rage * 2) { st.t2 = 0; st.phase = 'gather'; st.mt = 0; tg.ring(pos.x, pos.y, 2.6, 1.0); }
+      if (st.t2 > 7 - rage * 2) { st.t2 = 0; st.phase = 'gather'; st.mt = 0; tg.ring(pos.x, pos.y, 2.6 * RK, 1.0); }
     } else if (st.phase === 'gather') { // breathes in hard, then a burst all round
       pull = 6.5;
-      if (st.mt > 1.0) { if (Math.hypot(P.x - pos.x, P.y - pos.y) < 2.6) ctx.hurt(2); ctx.shake(0.4); sfx('roar'); st.phase = 'exhale'; st.mt = 0; ctx.toast('바람이 잦아들었다!', '지금 속을 쳐라!'); }
+      if (st.mt > 1.0) { if (Math.hypot(P.x - pos.x, P.y - pos.y) < 2.6 * RK) ctx.hurt(2); ctx.shake(0.4); sfx('roar'); st.phase = 'exhale'; st.mt = 0; ctx.toast('바람이 잦아들었다!', '지금 속을 쳐라!'); }
     } else if (st.phase === 'exhale') { // spent: the core sinks and shows
       if (st.mt > 3.0 - rage) { st.phase = 'spin'; st.mt = 0; }
     } else if (st.phase === 'dying') {
@@ -376,8 +415,8 @@ export function createWhirl(ctx) {
     // suction: pulls you in unless a 돌담 stands between you and it
     if (pull && ctx.push) {
       const dx = pos.x - P.x, dy = pos.y - P.y, d = Math.hypot(dx, dy);
-      if (d > 0.6 && d < 7 && !ctx.sheltered(P.x, P.y, pos.x, pos.y)) ctx.push((dx / d) * pull * (1 - d / 8), (dy / d) * pull * (1 - d / 8), dt);
-      if (d < 0.9 && st.phase !== 'exhale') ctx.hurt(1);
+      if (d > 0.6 && d < 7 * RK && !ctx.sheltered(P.x, P.y, pos.x, pos.y)) ctx.push((dx / d) * pull * (1 - d / (8 * RK)), (dy / d) * pull * (1 - d / (8 * RK)), dt);
+      if (d < 0.9 * RK && st.phase !== 'exhale') ctx.hurt(1);
     }
     const spinSp = st.phase === 'exhale' ? 1.5 : st.phase === 'gather' ? 16 : 9;
     rings.forEach((r, i) => { r.rotation.y += dt * spinSp * (1 + i * 0.1); r.position.x = Math.sin(t * 3 + i) * 0.08 * i; r.position.z = Math.cos(t * 3 + i) * 0.08 * i; r.material.opacity = st.phase === 'exhale' ? 0.25 : 0.75; });
@@ -386,7 +425,7 @@ export function createWhirl(ctx) {
     g.position.set(pos.x, 0, pos.y);
   }
   if (ctx.done) { st.phase = 'free'; g.visible = false; }
-  return { update, hit, st, retreat: () => { F.reset(); st.phase = 'sleep'; pos.set(Z.x, Z.y); }, isFree: () => st.phase === 'free' };
+  return { update, hit, st, bar, retreat: () => { F.reset(); st.phase = 'sleep'; pos.set(...(ctx.home ?? [Z.x, Z.y])); }, isFree: () => st.phase === 'free', where: () => ({ x: pos.x, z: pos.y, y: 0 }), frac: () => Math.max(0, st.hp / st.hpMax) };
 }
 
 // ---------------------------------------------------------------- 검은 숨의 근원 (3 phases)
@@ -404,9 +443,11 @@ function rootVox(form) {
 function handVox(form) { const v = new Vox(); v.ball(0, 0, 0, 3.4, 2.4, 4, (x, y, z) => (h3(x, y, z) < 0.15 ? (form === 2 ? 0xff7a2a : 0x6a3aa8) : 0x140e1c)); for (let i = -2; i <= 2; i++) v.box(i * 1.4 | 0, -1, 3, i * 1.4 | 0, 0, 6, 0x0e0a14); return v; }
 export function createRoot(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const HP = [45, 45, 60].map((h) => Math.round(h * 5 * (ctx.power ?? 1))); // 다섯 배로 질기다
+  const HP = [45, 45, 60].map((h) => Math.round(h * 5 * (ctx.power ?? 1) * (ctx.hpMul ?? 1))); // 다섯 배로 질기다 (이세계에서 다시 일어선 것은 그 두 배)
   const REACH = 2.5; // and every blow of it reaches two and a half times as far (내리치기 · 검은 구슬 · 검은 불길)
-  const F = frame({ ...ctx, power: 1 }, { name: '검은 숨의 근원', sub: '섬을 덮은 모든 검은 숨의 뿌리', hp: HP[0], zone: Z });
+  const RIFT = !!ctx.rift; // 이세계: new blows (검은 별비 · 시공의 균열 · 되감기), and in its last form every blow comes twice
+  const fctx = { ...ctx, power: 1 };
+  const F = frame(fctx, { name: '검은 숨의 근원', sub: '섬을 덮은 모든 검은 숨의 뿌리', hp: HP[0], zone: Z });
   const { st, bar, tg, sh } = F;
   st.stage = 0; // 0: 첫 모습 · 1: 각성 · 2: 다른 모습 (최종)
   const g = new THREE.Group(); scene.add(g);
@@ -439,6 +480,12 @@ export function createRoot(ctx) {
   }
   function attack(rage) {
     const P = P2(player), r = Math.random();
+    if (RIFT) { // beyond the rift it has more to throw at you, and less time between
+      const q = Math.random(), s = st.stage;
+      if (q < 0.28) { st.phase = 'starfall'; st.mt = 0; st.did = 0; return; }
+      if (s >= 1 && q < 0.5) { st.phase = 'cross'; st.mt = 0; st.did = 0; st.crossA = Math.random() * Math.PI; return; }
+      if (s === 2 && q < 0.66) { st.phase = 'pull'; st.mt = 0; st.did = 0; return; }
+    }
     if (st.stage === 2 && r < 0.3) { st.phase = 'beam'; st.mt = 0; beamAng = Math.atan2(P.x - pos.x, P.y - pos.y) - 1.2; return; }
     if (r < 0.45) { st.phase = 'slam'; st.mt = 0; st.marks = []; const n = st.stage ? 3 : 2; for (let i = 0; i < n; i++) { const m = new THREE.Vector2(P.x + (i ? (Math.random() - 0.5) * 4 : 0), P.y + (i ? (Math.random() - 0.5) * 3 : 0)); st.marks.push(m); tg.disc(m.x, m.y, 1.4 * REACH, 1.0 - rage * 0.2); } return; }
     st.phase = 'orbs'; st.mt = 0;
@@ -448,10 +495,11 @@ export function createRoot(ctx) {
     st.mt += dt; st.flash = Math.max(0, st.flash - dt); tg.update(dt); sh.update(dt, P);
     const rage = st.stage === 0 ? 0.1 : st.stage === 1 ? 0.5 : 0.8;
     const dmg = st.stage === 2 ? 4 : st.stage === 1 ? 3 : 2;
-    if (st.phase === 'sleep') { if (F.inZone(P.x, P.y, -2)) { st.phase = 'idle'; st.mt = 0; F.start(); } }
+    fctx.echo = RIFT && st.stage === 2; // its true form, beyond the rift: every warned blow and every volley comes twice
+    if (st.phase === 'sleep') { if (F.wake(P, -2)) { st.phase = 'idle'; st.mt = 0; F.start(); } }
     else if (st.phase === 'idle') {
       pos.x += Math.sign(P.x - pos.x) * Math.min(Math.abs(P.x - pos.x), dt * (0.6 + rage)); // drifts after you, slowly
-      if (st.mt > 1.6 - rage) attack(rage);
+      if (st.mt > (RIFT ? 1.25 : 1.6) - rage) attack(rage);
       summonT -= dt; if (summonT <= 0) { summonT = 16 - st.stage * 3; ctx.summon(st.stage); }
     } else if (st.phase === 'slam') {
       if (st.mt > 1.0 - rage * 0.2 && !st.did) { st.did = 1; for (const m of st.marks) { if (Math.hypot(P.x - m.x, P.y - m.y) < 1.4 * REACH) { ctx.hurt(dmg); break; } } ctx.shake(0.5); sfx('wall'); for (const m of st.marks) ctx.spark(new THREE.Vector3(m.x, 0.3, m.y), 16, 'smoke'); }
@@ -461,6 +509,24 @@ export function createRoot(ctx) {
       if (st.mt > 0.4 && !st.did) { st.did = 1; const a0 = t; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; sh.fire(pos.x, pos.y, Math.cos(a) * 4.2, Math.sin(a) * 4.2, { color: st.stage === 2 ? 0xff7a2a : 0x9a4ad8, dmg: dmg - 1, y: 1.0, life: 4 * REACH, r: 0.35 * REACH, size: 0.18 * REACH }); } sfx('swing'); }
       if (st.stage && st.mt > 1.0 && st.did === 1) { st.did = 2; const d = new THREE.Vector2(P.x - pos.x, P.y - pos.y).normalize(); sh.fire(pos.x, pos.y, d.x * 7, d.y * 7, { color: 0xff3a5a, dmg, y: 1.0, size: 0.26 * REACH, r: 0.35 * REACH, life: 3 * REACH }); }
       if (st.mt > 1.6) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
+    } else if (st.phase === 'starfall') { // 검은 별비: black stars fall where you stand and all round you
+      if (!st.did) { st.did = 1; const n = 8 + st.stage * 4; sfx('vent');
+        for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, rr = i ? 1.5 + Math.random() * 5 : 0, x = Math.max(Z.x - Z.rx + 1, Math.min(Z.x + Z.rx - 1, P.x + Math.cos(a) * rr)), z = Math.max(Z.y - Z.ry + 1, Math.min(Z.y + Z.ry - 1, P.y + Math.sin(a) * rr));
+          sh.lob(pos.x, pos.y, x, z, { dur: 1.0 + i * 0.06, dmg, r: 1.0, tg }); } }
+      if (st.mt > 1.9) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
+    } else if (st.phase === 'cross') { // 시공의 균열: lines of black fire split out from it, then split again, turned
+      const k = st.stage === 2 ? 6 : 4, L = 9 * REACH, Wd = 0.9 * REACH;
+      const wave = (a0) => { for (let i = 0; i < k; i++) tg.line(pos.x, pos.y, a0 + (i / k) * Math.PI * 2, L, Wd, 0.95, 0.05, { hit: () => { const rel = new THREE.Vector2(P2(player).x - pos.x, P2(player).y - pos.y), ang = a0 + (i / k) * Math.PI * 2, d = new THREE.Vector2(-Math.sin(ang), -Math.cos(ang)), along = rel.dot(d), side = Math.abs(rel.x * d.y - rel.y * d.x); if (along > 0 && along < L && side < Wd / 2) ctx.hurt(dmg); ctx.shake(0.12); } }); };
+      if (st.did === 0) { st.did = 1; wave(st.crossA); sfx('swing'); }
+      if (st.did === 1 && st.mt > 1.15) { st.did = 2; wave(st.crossA + Math.PI / k); sfx('swing'); }
+      if (st.mt > 2.5) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
+    } else if (st.phase === 'pull') { // 되감기: it breathes everything back in — you included — while a ring of orbs breaks outward
+      const rel = new THREE.Vector2(pos.x - P.x, pos.y - P.y), d = rel.length();
+      if (st.mt < 2.4 && d > 1.2 && ctx.push) ctx.push((rel.x / d) * 4.2, (rel.y / d) * 4.2, dt);
+      if (d < 2.0) ctx.hurt(dmg);
+      if (!st.did && st.mt > 0.6) { st.did = 1; tg.ring(pos.x, pos.y, 2.0 * REACH, 1.6); }
+      if (st.did === 1 && st.mt > 1.2) { st.did = 2; const n = 18; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t; sh.fire(pos.x, pos.y, Math.cos(a) * 3.4, Math.sin(a) * 3.4, { color: 0xff7a2a, dmg: dmg - 1, y: 1.0, life: 5 * REACH, r: 0.35 * REACH, size: 0.2 * REACH }); } sfx('roar'); }
+      if (st.mt > 2.8) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
     } else if (st.phase === 'beam') { // a sweeping line of black fire (final form only)
       if (!beam) { beam = tg.line(pos.x, pos.y, beamAng, 12 * REACH, 1.0 * REACH, 0.9); }
       if (st.mt > 0.9) {
@@ -473,7 +539,7 @@ export function createRoot(ctx) {
     } else if (st.phase === 'fake') { // 쓰러진 척: it sinks, the music fades, then…
       g.position.y = -Math.min(1.5, st.mt * 0.8); aura.intensity = Math.max(0, 7 - st.mt * 3);
       if (st.mt > 0.1 && !st.said) { st.said = 1; bar.show(false); ctx.toast('검은 숨이 흩어진다…', '끝났나?'); ctx.fakeOut?.(); }
-      if (st.mt > 4.2) { st.phase = 'rise'; st.mt = 0; build(2); st.stage = 2; st.hp = st.hpMax = HP[2]; aura.color.set(0xff7a2a); sfx('roar'); ctx.shake(1); ctx.title('검은 숨의 근원 · 참모습', '바다를 삼킨 불꽃'); bar.title('검은 숨의 근원 · 참모습', '마지막이다'); }
+      if (st.mt > 4.2) { st.phase = 'rise'; st.mt = 0; build(2); st.stage = 2; st.hp = st.hpMax = HP[2]; aura.color.set(0xff7a2a); sfx('roar'); ctx.shake(1); ctx.title('검은 숨의 근원 · 본래의 모습', '바다를 삼킨 불꽃'); bar.title('검은 숨의 근원 · 본래의 모습', '마지막이다'); }
     } else if (st.phase === 'rise') {
       g.position.y = -1.5 + Math.min(1.5, st.mt * 1.2); aura.intensity = Math.min(9, st.mt * 4);
       if (st.mt > 1.6) { g.position.y = 0; bar.show(true); bar.set(1); st.phase = 'idle'; st.mt = 0; }
@@ -492,5 +558,5 @@ export function createRoot(ctx) {
     body.material = st.flash > 0 ? FLASH : voxMat;
   }
   if (ctx.done) { st.phase = 'free'; g.visible = false; hands.forEach((h) => { h.visible = false; }); }
-  return { update, hit, st, retreat: () => { F.reset(); st.phase = 'sleep'; st.stage = 0; build(0); st.hp = st.hpMax = HP[0]; g.position.y = 0; aura.color.set(0x9a4ad8); }, isFree: () => st.phase === 'free' };
+  return { update, hit, st, bar, retreat: () => { F.reset(); st.phase = 'sleep'; st.stage = 0; build(0); st.hp = st.hpMax = HP[0]; g.position.y = 0; aura.color.set(0x9a4ad8); }, isFree: () => st.phase === 'free', where: () => ({ x: pos.x, z: pos.y, y: 0 }), frac: () => Math.max(0, st.hp / st.hpMax), stage: () => st.stage };
 }

@@ -4,6 +4,7 @@
 //  섭지코지 (바람의 신당) — 영실 동쪽. 맞바람 골짜기(돌담 뒤에 숨어 건넘) → 검은 돌개바람 → 방패연
 //  검은 숨의 섬 — 마을 앞바다 너머(자맥질). 갈라진 땅(방패연) → 검은 숨의 근원
 import { W, H, T, WATER, placeSigns } from './map.js';
+import { buildRiftMap } from './rift.js';
 
 const hash = (x, y, s = 0) => { const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -184,4 +185,5 @@ export const NEW_AREAS = {
   yeongsil: { build: buildYeongsilMap, title: ['영실', '돌의 신당 · 오백장군 바위 골짜기'], music: 'oreum' },
   wind: { build: buildWindMap, title: ['섭지코지', '바람의 신당 · 거꾸로 부는 바람'], music: 'oreum' },
   final: { build: buildFinalMap, title: ['우도', '모든 검은 숨이 흘러나오는 곳'], music: 'cave' },
+  rift: { build: buildRiftMap, title: ['이세계', '시공 너머 · 검은 숨이 태어난 곳'], music: 'fog' }, // (not on the island: through the 정낭 문 in 우도's crater)
 };

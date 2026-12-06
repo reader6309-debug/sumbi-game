@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Vox, voxMesh, voxMat } from './voxel.js';
 import { sfx } from './audio.js';
+import { makeBar } from './bosses2.js';
 
 const E = 1 / 8;
 const h3 = (x, y, z) => { const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return s - Math.floor(s); };
@@ -36,8 +37,9 @@ function maskVox() {
 
 export function createBoss(ctx) {
   const { scene, map, player } = ctx;
-  const Z = map.zones.boss;
-  const done = !!ctx.saved.bossDone;
+  const Z = ctx.zone ?? map.zones.boss; // (우도 · 이세계: summoned into another arena, together with the other three)
+  const done = ctx.done ?? !!ctx.saved.bossDone;
+  const RK = ctx.reach ?? 1, NAME = ctx.name ?? '김녕굴 큰 뱀';
   const N = 16, SP = 0.62;
   const PW = ctx.power ?? 1, ARMORED = [2, 4, 6, 8, 10, 12], AHP = Math.max(3, Math.round(4.5 * PW)), MASK = Math.round(7.5 * PW); // the first guardian: six plates and a mask — firm, but fair for someone with no powers yet
   const g = new THREE.Group(); scene.add(g);
@@ -56,28 +58,36 @@ export function createBoss(ctx) {
   const mask = done ? null : voxMesh(maskVox(), E, [0, 0, 0]); if (mask) { mask.castShadow = true; head.m.add(mask); }
   const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(done ? 0xffd870 : 0xff3a5a).multiplyScalar(3) });
   for (const sx of [-3.5, 3.5]) { const e = new THREE.Mesh(new THREE.PlaneGeometry(E * 1.4, E * 1.4), eyeMat); e.position.set(sx * E, 5.6 * E, 6.4 * E); e.rotation.y = sx < 0 ? -0.6 : 0.6; head.m.add(e); }
-  const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 6).translate(0, 3, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a5a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  const lane = new THREE.Mesh(new THREE.PlaneGeometry(0.9 * RK, 6).translate(0, 3, 0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3a5a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
   lane.position.y = 0.04; scene.add(lane);
+  // 메아리 (이세계 — ctx.echo): a shadow of every lunge runs the same lane again a breath later, in orange
+  const echoes = [];
+  const shadow = new THREE.Mesh(new THREE.BoxGeometry(0.7 * RK, 0.5, 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a2a).multiplyScalar(2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }));
+  shadow.visible = false; scene.add(shadow);
+  const echoLane = new THREE.Mesh(lane.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff8a2a).multiplyScalar(1.6), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); echoLane.position.y = 0.05; scene.add(echoLane);
   const auraLight = new THREE.PointLight(done ? 0xffd890 : 0x9a4ad8, done ? 3 : 2.5, 9, 1.6); scene.add(auraLight);
 
   // trail-following body
   const trail = [];
-  const hp = new THREE.Vector2(Z.x + 5, Z.y), hv = new THREE.Vector2(-1, 0);
+  const hp = new THREE.Vector2(...(ctx.home ?? [Z.x + 5, Z.y])), hv = new THREE.Vector2(-1, 0);
   for (let i = 0; i < 400; i++) trail.push(new THREE.Vector2(hp.x + i * 0.05, hp.y));
   const st = { phase: done ? 'free' : 'sleep', mt: 0, ang: 0, aim: new THREE.Vector2(), headY: 0, maskHp: MASK, flash: 0, stunned: 0, summoned: false };
 
   // UI: boss bar
-  const bar = document.createElement('div'); bar.id = 'bossbar'; bar.className = 'hide';
-  bar.innerHTML = '<b>김녕굴 큰 뱀</b><small>검은 숨에 홀린 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(bar);
+  const B = ctx.slot != null ? makeBar(NAME, '', ctx.slot, ctx.tint ?? '') : (() => {
+    const el = document.createElement('div'); el.id = 'bossbar'; el.className = 'hide';
+    el.innerHTML = '<b>김녕굴 큰 뱀</b><small>검은 숨에 홀린 굴의 수호신</small><div><i></i></div>'; document.body.appendChild(el);
+    return { el, set: (f) => { el.querySelector('i').style.width = `${Math.max(0, f) * 100}%`; }, show: (on) => el.classList.toggle('hide', !on), remove: () => el.remove() };
+  })();
   const armorLeft = () => segs.reduce((a, s) => a + Math.max(0, s.ahp), 0) + (mask ? st.maskHp : 0);
   const armorMax = ARMORED.length * AHP + MASK;
-  const drawBar = () => { bar.querySelector('i').style.width = `${(armorLeft() / armorMax) * 100}%`; };
+  const drawBar = () => B.set(armorLeft() / armorMax);
 
   function inArena(x, y) { return ((x - Z.x) / (Z.rx - 1.2)) ** 2 + ((y - Z.y) / (Z.ry - 1.0)) ** 2 < 1; }
   function startFight() {
-    st.phase = 'circle'; st.mt = 0; bar.classList.remove('hide'); drawBar();
-    ctx.seal(true);
-    ctx.title('김녕굴 큰 뱀', '검은 숨에 홀린 굴의 수호신');
+    st.phase = 'circle'; st.mt = 0; B.show(true); drawBar(); st.started = true;
+    ctx.seal?.(true); ctx.onStart?.();
+    if (ctx.slot == null) ctx.title('김녕굴 큰 뱀', '검은 숨에 홀린 굴의 수호신');
     ctx.shake(0.4); sfx('roar');
   }
   function sparkle(p, n, col) { ctx.spark(p, n, col); }
@@ -110,7 +120,7 @@ export function createBoss(ctx) {
     return false;
   }
   function purify() {
-    st.phase = 'free'; st.mt = 0; mask.visible = false; bar.classList.add('hide');
+    st.phase = 'free'; st.mt = 0; mask.visible = false; B.show(false); echoes.length = 0; shadow.visible = false;
     eyeMat.color.setRGB(1, 0.85, 0.44).multiplyScalar(3); auraLight.color.set(0xffd890);
     ctx.shake(0.6); sparkle(head.m.position.clone().setY(1.2), 40, 'gold');
     ctx.onDefeat();
@@ -143,7 +153,7 @@ export function createBoss(ctx) {
     if (st.phase === 'sleep') {
       // coiled, breathing; wakes when you step into the arena
       st.ang += dt * 0.15; target = new THREE.Vector2(Z.x + Math.cos(st.ang) * 2.4, Z.y + Math.sin(st.ang) * 1.6); speed = 0.6;
-      if (inArena(P.x, P.y) && Math.hypot(P.x - Z.x, P.y - Z.y) < Z.rx - 1.5) startFight();
+      if (!ctx.hold?.() && inArena(P.x, P.y) && Math.hypot(P.x - Z.x, P.y - Z.y) < Z.rx - 1.5) startFight();
     } else if (st.phase === 'circle') {
       const rage = (1 - armorLeft() / armorMax) * 0.4; // a little quicker as the armor falls
       st.ang += dt * (0.6 + rage * 0.5); target = new THREE.Vector2(Z.x + Math.cos(st.ang) * (Z.rx - 2.6), Z.y + Math.sin(st.ang) * (Z.ry - 1.8)); speed = 3.6 + rage * 2;
@@ -151,11 +161,11 @@ export function createBoss(ctx) {
     } else if (st.phase === 'rear') {
       st.aim.copy(P).sub(hp).normalize(); hv.lerp(st.aim, Math.min(1, dt * 6));
       st.headY = Math.min(1.1, st.headY + dt * 2.5); speed = 0;
-      if (st.mt > 0.95) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); }
+      if (st.mt > 0.95) { st.phase = 'lunge'; st.mt = 0; sfx('swing'); st.from = hp.clone(); }
     } else if (st.phase === 'lunge') {
       hv.copy(st.aim); speed = 15; st.headY = Math.max(0.15, st.headY - dt * 4);
-      if (hp.distanceTo(P) < 0.85) ctx.hurt(3);
-      if (st.mt > 0.42 || !inArena(hp.x + hv.x * 0.6, hp.y + hv.y * 0.6)) { st.phase = 'recoil'; st.mt = 0; ctx.shake(0.25); }
+      if (hp.distanceTo(P) < 0.85 * RK) ctx.hurt(3);
+      if (st.mt > 0.42 || !inArena(hp.x + hv.x * 0.6, hp.y + hv.y * 0.6)) { st.phase = 'recoil'; st.mt = 0; ctx.shake(0.25); if (ctx.echo) echoes.push({ t: -0.35, from: st.from.clone(), dir: st.aim.clone(), len: st.from.distanceTo(hp), hit: false }); }
     } else if (st.phase === 'recoil') {
       speed = 0; st.headY = Math.max(0, st.headY - dt * 2);
       if (st.mt > 0.7) { st.phase = 'circle'; st.mt = 0; }
@@ -180,12 +190,21 @@ export function createBoss(ctx) {
     // telegraph
     lane.material.opacity = st.phase === 'rear' ? 0.2 + 0.5 * Math.min(1, st.mt / 0.95) : 0;
     lane.position.set(hp.x, 0.04, hp.y); lane.rotation.y = Math.atan2(st.aim.x, st.aim.y) + Math.PI;
+    for (const e of [...echoes]) {
+      e.t += dt;
+      echoLane.position.set(e.from.x, 0.05, e.from.y); echoLane.rotation.y = Math.atan2(e.dir.x, e.dir.y) + Math.PI; echoLane.material.opacity = e.t < 0 ? 0.25 + 0.45 * (1 + e.t / 0.35) : 0.2;
+      if (e.t < 0) continue;
+      const d = Math.min(e.len, e.t * 15), x = e.from.x + e.dir.x * d, z = e.from.y + e.dir.y * d;
+      shadow.visible = true; shadow.position.set(x, 0.45, z); shadow.rotation.y = Math.atan2(e.dir.x, e.dir.y);
+      if (!e.hit && Math.hypot(P.x - x, P.y - z) < 0.85 * RK) { e.hit = true; ctx.hurt(3); }
+      if (d >= e.len) { echoes.splice(echoes.indexOf(e), 1); shadow.visible = false; echoLane.material.opacity = 0; sparkle(new THREE.Vector3(x, 0.4, z), 10, 'smoke'); }
+    }
     // body contact
     if (st.phase !== 'free' && st.phase !== 'sleep' && st.phase !== 'stunned') for (let i = 1; i < N; i++) { const s = segs[i].m.position; if (Math.hypot(P.x - s.x, P.y - s.z) < segs[i].r + 0.3) { ctx.hurt(2); break; } }
     // black breath seeping from armor
     if (st.phase !== 'free') for (const s of segs) if (s.armor && s.ahp > 0 && Math.random() < dt * 6) sparkle(s.m.position.clone().setY(0.9), 1, 'smoke');
     if (st.phase === 'free' && Math.random() < dt * 8) sparkle(segs[Math.floor(Math.random() * N)].m.position.clone().setY(0.8), 1, 'gold');
   }
-  function retreat() { st.summoned = false; st.phase = 'sleep'; st.mt = 0; st.headY = 0; bar.classList.add('hide'); ctx.seal(false); }
-  return { retreat, segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar };
+  function retreat() { st.summoned = false; st.phase = 'sleep'; st.mt = 0; st.headY = 0; st.started = false; B.show(false); ctx.seal?.(false); echoes.length = 0; }
+  return { retreat, segPos: () => segs.map((q) => ({ x: q.m.position.x, z: q.m.position.z })), update, hit, st, isFree: () => st.phase === 'free', bar: B, where: () => ({ x: hp.x, z: hp.y, y: 0 }), frac: () => armorLeft() / armorMax };
 }

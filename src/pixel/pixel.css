@@ -141,7 +141,7 @@ body { font-family: 'Galmuri11', monospace; -webkit-font-smoothing: none; color:
 #growth strong { display: block; color: #2a3a58; } #growth .opts small { display: block; margin-top: 4px; font: 12px 'Galmuri9'; color: #6a7a90; }
 #growth > small { display: block; margin-top: 10px; font: 11px 'Galmuri9'; color: #8a9ab0; }
 
-#bossbar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); width: 460px; text-align: center; z-index: 12; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
+#bossbar { position: fixed; left: calc(50% - 70px); bottom: 44px; transform: translateX(-50%); width: 460px; text-align: center; z-index: 12; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); }
 #bossbar.hide { display: none; }
 #bossbar b { font: 700 18px 'Galmuri11'; letter-spacing: .2em; } #bossbar small { display: block; font: 11px 'Galmuri9'; color: #d8c8f0; margin: 2px 0 6px; }
 #bossbar div { height: 12px; border: 3px solid #2a1a3a; border-radius: 7px; background: #120c18; overflow: hidden; box-shadow: 0 0 18px rgba(154,74,216,.5); }
@@ -571,3 +571,69 @@ body.cinema #arms, body.titling #arms { display: none !important; }
 #qlog .detail .aura b.info { margin: 0 4px 0 0; background: #ff5a4a; }
 #quest.boss { border-color: #b51616; box-shadow: 0 0 0 2px rgba(181,22,22,.35), 0 0 16px rgba(181,22,22,.35); }
 #quest.boss small { color: #c01818; font-weight: 700; }
+
+/* ---- several great ones at once (우도 · 이세계): four small bars in a 2×2 block */
+.bossbar.multi { position: fixed; width: 300px; z-index: 12; text-align: center; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.6); transition: opacity .6s; }
+.bossbar.multi.hide { display: none; }
+.bossbar.multi.down { opacity: .38; }
+.bossbar.multi b { display: block; font: 700 13px 'Galmuri11'; letter-spacing: .14em; margin-bottom: 4px; }
+.bossbar.multi div { height: 9px; border: 2px solid #2a1a3a; border-radius: 6px; background: #120c18; overflow: hidden; box-shadow: 0 0 12px rgba(154,74,216,.5); }
+.bossbar.multi i { display: block; height: 100%; background: linear-gradient(#c48af0, #6a2e9a); transition: width .3s; }
+.bossbar.multi.rift div { border-color: #3a1410; box-shadow: 0 0 14px rgba(255,120,40,.55); }
+.bossbar.multi.rift i { background: linear-gradient(#ffc070, #d0402a); }
+.bossbar.multi.s0 { left: calc(50% - 500px); bottom: 82px; } .bossbar.multi.s1 { left: calc(50% - 180px); bottom: 82px; }
+.bossbar.multi.s2 { left: calc(50% - 500px); bottom: 38px; } .bossbar.multi.s3 { left: calc(50% - 180px); bottom: 38px; } /* (clear of the gear and power cards on the right) */
+body.cutting .bossbar { display: none !important; }
+
+/* ---- 시공의 짓누름: the curse chip under the hearts */
+#curse { position: fixed; left: 16px; top: 146px; z-index: 7; font: 12px 'Galmuri11'; color: #fff; padding: 4px 10px 4px 8px; border-radius: 7px; pointer-events: none;
+  background: linear-gradient(90deg, rgba(90,20,60,.92), rgba(40,14,50,.85)); border: 2px solid #ff8a3a; box-shadow: 0 0 14px rgba(255,120,40,.5); animation: cursePulse 1.6s ease-in-out infinite; }
+#curse.hide { display: none; } #curse b { color: #ffc070; margin-right: 6px; }
+@keyframes cursePulse { 50% { box-shadow: 0 0 22px rgba(255,90,40,.85); } }
+
+/* ---- 추모의 자리: the i over each sign, and its page */
+.memo-i { position: fixed; left: 0; top: 0; z-index: 9; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font: 700 19px Georgia, 'Times New Roman', serif; font-style: italic; color: #fff8e6; background: radial-gradient(circle at 40% 35%, #ffd98a, #c88a2a 70%);
+  border: 2px solid #fff3d0; box-shadow: 0 0 0 3px rgba(200,140,40,.35), 0 0 18px rgba(255,210,120,.9); cursor: pointer; pointer-events: auto; animation: memoPulse 1.8s ease-in-out infinite; }
+.memo-i:not(.new) { animation: none; opacity: .85; }
+.memo-i.hide { display: none; }
+.memo-i:hover { transform-origin: center; filter: brightness(1.15); }
+@keyframes memoPulse { 50% { box-shadow: 0 0 0 7px rgba(255,210,120,.18), 0 0 26px rgba(255,220,140,1); } }
+#memo { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; width: min(640px, 90vw); max-height: 80vh; overflow-y: auto; font: 14px/1.75 'Galmuri11'; }
+#memo.hide { display: none; }
+#memo > b { display: block; font: 700 18px 'Galmuri11'; margin: 4px 0 6px; }
+#memo .lead { margin: 0 0 12px; color: #7a2a1a; }
+#memo section { margin: 0 0 10px; } #memo h4 { margin: 0 0 2px; font: 700 13px 'Galmuri11'; color: #3a5a68; letter-spacing: .06em; } #memo section p { margin: 0; }
+#memo .foot { margin: 14px 0 4px; font: 12px/1.6 'Galmuri9'; color: #6a5440; }
+#memo .help { margin: 0 0 4px; font: 700 12px 'Galmuri9'; color: #8a2a1a; }
+#memo .src { display: block; font: 11px/1.5 'Galmuri9'; color: #7a6a58; }
+#memo em { display: block; margin-top: 8px; text-align: right; font: 11px 'Galmuri9'; color: #8a7a66; font-style: normal; }
+#memo { background: var(--hanji) 0 0 / 160px repeat, #efe4c9; color: #2b1d12; border: 16px solid transparent; border-image: var(--frame) 16 stretch; border-radius: 0;
+  box-shadow: 0 9px 0 rgba(0,0,0,.34); padding: 10px 22px 10px; }
+
+/* ---- 두 번째 엔딩 */
+#credits2 { position: fixed; inset: 0; z-index: 46; overflow: hidden; opacity: 0; transition: opacity 1.6s; background: radial-gradient(ellipse at 50% 45%, rgba(10,8,20,.35), rgba(4,4,10,.82)); color: #f4ead6; }
+#credits2.on { opacity: 1; } #credits2.out { opacity: 0; }
+#credits2 .congrats { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transition: opacity 1.4s, transform 1.4s; }
+#credits2 .congrats h1 { font: 700 76px 'Galmuri11'; letter-spacing: .3em; margin: 0 0 10px .3em; color: #ffe2a0; text-shadow: 0 0 34px rgba(255,200,110,.9), 0 4px 0 rgba(0,0,0,.4); animation: congrats 1.6s cubic-bezier(.2,1.4,.4,1) both; }
+#credits2 .congrats p { font: 22px 'Galmuri11'; letter-spacing: .4em; margin: 0; color: #fff; animation: fadeUp 1.2s .6s both; }
+#credits2 .congrats small { margin-top: 18px; font: 13px 'Galmuri9'; color: #8cf0e0; letter-spacing: .2em; animation: fadeUp 1.2s 1.2s both; }
+@keyframes congrats { 0% { transform: scale(.4); opacity: 0; letter-spacing: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes fadeUp { 0% { transform: translateY(14px); opacity: 0; } 100% { transform: none; opacity: 1; } }
+#credits2.rolling .congrats, #credits2.reading .congrats { opacity: 0; transform: translateY(-40px); pointer-events: none; }
+#credits2 .roll { position: absolute; left: 0; right: 0; top: 100%; text-align: center; }
+#credits2.rolling .roll { animation: roll 46s linear forwards; }
+#credits2 .roll h2 { font: 700 64px 'Galmuri11'; letter-spacing: .35em; margin: 0 0 4px .35em; text-shadow: 0 0 30px rgba(255,210,140,.7); }
+#credits2 .roll .sub { font: 15px 'Galmuri9'; color: #ffd890; letter-spacing: .5em; margin-bottom: 70px; }
+#credits2 .roll h3 { font: 12px 'Galmuri9'; color: #8cf0e0; letter-spacing: .4em; margin: 46px 0 8px; }
+#credits2 .roll p { font: 18px/1.7 'Galmuri11'; margin: 0; } #credits2 .roll p span { font-size: 13px; color: #d8c8a8; }
+#credits2 .roll .thanks { margin-top: 110px; font-size: 24px; color: #ffe0a8; text-shadow: 0 0 18px rgba(255,210,140,.6); }
+#credits2 .roll .note { margin-top: 40px; font: 11px 'Galmuri9'; color: #9a9080; }
+#credits2 .letter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 1.6s; }
+#credits2.reading .letter { opacity: 1; pointer-events: auto; }
+#credits2 .paper { width: min(620px, 88vw); max-height: 84vh; overflow-y: auto; padding: 28px 36px 22px; color: #2b1d12; font: 15px/1.95 'Galmuri11';
+  background: var(--hanji) 0 0 / 160px repeat, #f1e6cc; border: 16px solid transparent; border-image: var(--frame) 16 stretch; box-shadow: 0 14px 0 rgba(0,0,0,.35); }
+#credits2 .paper p { margin: 0 0 12px; text-indent: .6em; } #credits2 .paper p.to { text-indent: 0; font-weight: 700; color: #7a2a1a; }
+#credits2 .paper .sign { text-align: right; text-indent: 0; margin-top: 18px; font-weight: 700; }
+#credits2 .paper em { display: block; text-align: right; font: 11px 'Galmuri9'; color: #8a7a66; font-style: normal; }
+body.cursed #buffs { top: 182px; }

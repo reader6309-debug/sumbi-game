@@ -789,7 +789,7 @@ export function createCombat(ctx) {
     }
     // respawn a few when the field has been cleared for a while
     const L = late();
-    if (ctx.enemySpots && enemies.length < ctx.enemySpots.length * (L ? 2 : 1)) {
+    if (ctx.enemySpots && !ctx.calm?.() && enemies.length < ctx.enemySpots.length * (L ? 2 : 1)) {
       respawnT += dt;
       if (respawnT > (L ? 14 : 40)) {
         respawnT = 0;

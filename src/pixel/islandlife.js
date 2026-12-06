@@ -42,6 +42,7 @@ export function createIslandLife(ctx) {
   let spawnT = 0;
   function updateFoes(dt) {
     spawnT -= dt; if (spawnT > 0) return; spawnT = 0.5;
+    if (ctx.calm?.()) { for (const s of spots) { for (const e of s.e) if (!e.dying) combat.despawn(e); s.e = []; s.had = false; } return; } // the island at peace: none come back
     const late = ctx.late?.(), px = player.fx, py = player.fy;
     let active = spots.reduce((n, s) => n + s.e.length, 0);
     for (const s of spots) {
