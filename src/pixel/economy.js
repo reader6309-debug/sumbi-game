@@ -22,9 +22,9 @@ export const GEAR = {
   },
   armor: {
     none: { name: '평상복', price: 0, fx: {}, desc: '' },
-    leather: { name: '흑우 가죽의 숨결이 깃든 갑옷', price: 40, grade: 1, dura: 60, fx: { def: -0.25 }, desc: '받는 피해 -25%' },
-    stone: { name: '돌하르방의 숨결이 깃든 갑옷', price: 90, grade: 2, dura: 120, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
-    halla: { name: '한라 산신의 숨결이 깃든 갑옷', price: null, from: '한라산 백록담에서', grade: 3, dura: 320, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
+    leather: { name: '흑우 가죽의 숨결이 깃든 갑옷', short: '흑우 가죽 갑옷', price: 40, grade: 1, dura: 60, fx: { def: -0.25 }, desc: '받는 피해 -25%' },
+    stone: { name: '돌하르방의 숨결이 깃든 갑옷', short: '돌하르방 갑옷', price: 90, grade: 2, dura: 120, fx: { def: -0.4, knockResist: 1 }, desc: '받는 피해 -40% · 밀려나지 않는다' },
+    halla: { name: '한라 산신의 숨결이 깃든 갑옷', short: '한라산신 갑옷', price: null, from: '한라산 백록담에서', grade: 3, dura: 320, fx: { def: -0.6, knockResist: 1 }, desc: '받는 피해 -60% · 밀려나지 않는다 · 큰 싸움을 위한 갑옷' },
   },
   // heal: 체력 (반 칸 단위) · sta: 숨 · extra: 기운 (숨 막대 위에 금빛으로 더 쌓이는 숨) — 음식마다 다르다
   food: {
@@ -102,7 +102,7 @@ export function createEconomy(ctx) {
     const G = bag.gear, id = G.armor ?? 'none', it = GEAR.armor[id];
     if (!it || id === 'none') return `<div class="armor empty"><small>갑옷</small><b>평상복</b><span>막아 주는 것 없음</span></div>`;
     const d = it.dura ? Math.max(0, (G.dura[id] ?? it.dura) / it.dura) : 1, def = Math.round(-(it.fx?.def ?? 0) * 100);
-    return `<div class="armor"><small>갑옷</small><b style="color:${GRADE[it.grade ?? 0][1]}">${armorShort(it.name)}</b><span>피해 -${def}%${it.fx?.knockResist ? ' · 안 밀림' : ''}</span><i><u style="width:${d * 100}%;background:${d < 0.2 ? '#d84a3a' : d < 0.5 ? '#e8b030' : '#5ab87a'}"></u></i></div>`;
+    return `<div class="armor"><small>갑옷</small><b style="color:${GRADE[it.grade ?? 0][1]}">${it.short ?? armorShort(it.name)}</b><span>피해 -${def}%${it.fx?.knockResist ? ' · 안 밀림' : ''}</span><i><u style="width:${d * 100}%;background:${d < 0.2 ? '#d84a3a' : d < 0.5 ? '#e8b030' : '#5ab87a'}"></u></i></div>`;
   }
   function drawArms() {
     const G = bag.gear;
