@@ -539,7 +539,7 @@ export function createRoot(ctx) {
     } else if (st.phase === 'fake') { // 쓰러진 척: it sinks, the music fades, then…
       g.position.y = -Math.min(1.5, st.mt * 0.8); aura.intensity = Math.max(0, 7 - st.mt * 3);
       if (st.mt > 0.1 && !st.said) { st.said = 1; bar.show(false); ctx.toast('검은 숨이 흩어진다…', '끝났나?'); ctx.fakeOut?.(); }
-      if (st.mt > 4.2) { st.phase = 'rise'; st.mt = 0; build(2); st.stage = 2; st.hp = st.hpMax = HP[2]; aura.color.set(0xff7a2a); sfx('roar'); ctx.shake(1); ctx.title('검은 숨의 근원 · 본래의 모습', '바다를 삼킨 불꽃'); bar.title('검은 숨의 근원 · 본래의 모습', '마지막이다'); }
+      if (st.mt > 4.2) { st.phase = 'rise'; st.mt = 0; build(2); st.stage = 2; st.hp = st.hpMax = HP[2]; aura.color.set(0xff7a2a); sfx('roar'); ctx.shake(1); ctx.title('검은 숨의 근원 · 본래의 모습', '바다를 삼킨 불꽃'); ctx.onForm?.(2); bar.title('검은 숨의 근원 · 본래의 모습', '마지막이다'); }
     } else if (st.phase === 'rise') {
       g.position.y = -1.5 + Math.min(1.5, st.mt * 1.2); aura.intensity = Math.min(9, st.mt * 4);
       if (st.mt > 1.6) { g.position.y = 0; bar.show(true); bar.set(1); st.phase = 'idle'; st.mt = 0; }

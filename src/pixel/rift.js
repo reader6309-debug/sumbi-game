@@ -4,6 +4,7 @@
 //  지평선 너머: 낯선 푸른 별이 반쯤 떠오른다
 //  문: 제주의 정낭 문. 세 가로대가 모두 걸쳐진 정낭은 '멀리 떠남' — 그 사이로 시공이 소용돌이친다
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { T, W, H } from './map.js';
 
 // ---------------------------------------------------------------- the map (56 × 44): a wide stone field, void all round
@@ -150,6 +151,7 @@ export function createRiftWorld({ scene, renderer, camera, world, sky, bake = 10
   // ---- glowing seams: the field is cracked, and something hot shows through
   const seamMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.42, 0.12).multiplyScalar(2.2), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
   const seamMat2 = seamMat.clone(); seamMat2.color = new THREE.Color(0.62, 0.32, 1.0).multiplyScalar(2.2);
+  const seamGeo = [[], []]; // (one merged mesh per colour: two draw calls instead of a hundred)
   for (let s = 0; s < 9; s++) {
     let x = 6 + hash(s, 9, 1) * 44, z = 6 + hash(s, 8, 1) * 32, a = hash(s, 7, 1) * 6.28;
     if (Math.hypot(x - RIFT.cx, z - RIFT.cy) < 7) continue;
@@ -158,28 +160,31 @@ export function createRiftWorld({ scene, renderer, camera, world, sky, bake = 10
       a += (hash(s, k, 2) - 0.5) * 1.3; const len = 0.6 + hash(s, k, 3) * 0.9, nx2 = x + Math.cos(a) * len, nz2 = z + Math.sin(a) * len;
       if (riftInside(nx2, nz2) < 0.06) break;
       const w = 0.07 + (1 - k / n) * 0.07;
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2), s % 3 ? seamMat : seamMat2);
-      m.position.set((x + nx2) / 2, 0.025, (z + nz2) / 2); m.rotation.y = -a + Math.PI / 2; scene.add(m);
+      const pg = new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2).translate((x + nx2) / 2, 0.025, (z + nz2) / 2);
+      seamGeo[s % 3 ? 0 : 1].push(pg);
       x = nx2; z = nz2;
     }
   }
+  seamGeo.forEach((L, k) => { if (L.length) scene.add(new THREE.Mesh(mergeGeometries(L), k ? seamMat2 : seamMat)); });
   anims.push((t) => { seamMat.opacity = 0.62 + 0.25 * Math.sin(t * 1.7); seamMat2.opacity = 0.55 + 0.25 * Math.sin(t * 1.3 + 2); });
 
   // ---- ruins at the brink: broken basalt columns (the islands' own stone, carried here by the black breath)
   const basalt = new THREE.MeshStandardMaterial({ color: 0x2c2a33, roughness: 0.92, flatShading: true });
   const crackMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.30, 1.0).multiplyScalar(2.0) });
   const hexG = new THREE.CylinderGeometry(0.42, 0.46, 1, 6); hexG.translate(0, 0.5, 0);
-  const cols = [];
+  const colM = [], crackM = [], m4 = new THREE.Matrix4(), qq = new THREE.Quaternion(), ee = new THREE.Euler();
   for (let i = 0; i < 46; i++) {
     const a = (i / 46) * Math.PI * 2 + hash(i, 1, 8) * 0.12, e = 0.05 + hash(i, 2, 8) * 0.09;
     const k = 1 - e, x = RIFT.cx + Math.cos(a) * RIFT.rx * k * 0.98, z = RIFT.cy + Math.sin(a) * RIFT.ry * k * 0.98;
     if (Math.sin(a) > 0.55 && Math.abs(Math.cos(a)) < 0.6) continue; // the near side stays open (the camera looks across it)
     if (riftInside(x, z) < 0.02) continue;
     const hgt = 0.8 + hash(i, 3, 8) ** 2 * 4.2, s = 0.75 + hash(i, 4, 8) * 0.55;
-    const c = new THREE.Mesh(hexG, basalt); c.scale.set(s, hgt, s); c.position.set(x, -0.1, z); c.rotation.set((hash(i, 5, 8) - 0.5) * 0.25, hash(i, 6, 8) * 3, (hash(i, 7, 8) - 0.5) * 0.25);
-    c.castShadow = c.receiveShadow = true; scene.add(c); cols.push(c);
-    if (hash(i, 9, 8) < 0.4) { const cr = new THREE.Mesh(new THREE.BoxGeometry(0.06, hgt * 0.7, 0.02), crackMat); cr.position.set(0, 0.45, 0.42); c.add(cr); cr.scale.set(1 / s, 1 / hgt, 1 / s); }
+    ee.set((hash(i, 5, 8) - 0.5) * 0.25, hash(i, 6, 8) * 3, (hash(i, 7, 8) - 0.5) * 0.25); qq.setFromEuler(ee);
+    const M = new THREE.Matrix4().compose(new THREE.Vector3(x, -0.1, z), qq, new THREE.Vector3(s, hgt, s)); colM.push(M);
+    if (hash(i, 9, 8) < 0.4) crackM.push(M.clone().multiply(m4.makeTranslation(0, 0.45, 0.42).multiply(new THREE.Matrix4().makeScale(0.06 / s, 0.7, 0.02 / s))));
   }
+  const colIm = new THREE.InstancedMesh(hexG, basalt, colM.length); colM.forEach((M, k) => colIm.setMatrixAt(k, M)); colIm.castShadow = colIm.receiveShadow = true; scene.add(colIm);
+  const crIm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), crackMat, Math.max(1, crackM.length)); crackM.forEach((M, k) => crIm.setMatrixAt(k, M)); crIm.count = crackM.length; scene.add(crIm);
   // ---- stones adrift in the void: they turn slowly and rise and fall like breathing
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x3a3640, roughness: 1, flatShading: true });
   const drift = [];
@@ -302,7 +307,7 @@ export function createGate(scene, { x, z, y = 0, open = 1, scale = 1, xray = nul
         float edge = smoothstep(1.0, 0.86, r);
         float tw = a + 2.6 / (r + 0.25) - uT * 0.9;
         float web = 0.0, amp = 0.6, fr = 2.5;
-        for (int i = 0; i < 4; i++) { float q = 1.0 - abs(snoise(vec3(cos(tw)*fr*r, sin(tw)*fr*r, uT*0.15 + float(i)))); web += pow(q, 6.0)*amp; fr *= 2.0; amp *= 0.6; }
+        for (int i = 0; i < 3; i++) { float q = 1.0 - abs(snoise(vec3(cos(tw)*fr*r, sin(tw)*fr*r, uT*0.15 + float(i)))); web += pow(q, 6.0)*amp; fr *= 2.0; amp *= 0.6; }
         vec3 c = mix(vec3(0.62,0.30,1.0), vec3(1.0,0.48,0.12), smoothstep(0.2, 0.9, r)) * web * 2.2;
         c += vec3(0.04,0.02,0.08) + vec3(1.0,0.7,0.35) * smoothstep(0.75, 1.0, r) * edge * 1.6; // the bright lip
         c *= smoothstep(0.0, 0.25, r) * 0.9 + 0.1; // the dark eye
@@ -310,13 +315,16 @@ export function createGate(scene, { x, z, y = 0, open = 1, scale = 1, xray = nul
       }` });
   const face = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 4.0), swirl); face.position.set(0, 2.25, 0.05); G.add(face);
   const lamp = new THREE.PointLight(0xc070ff, 4 * open, 9, 1.6); lamp.position.set(0, 2.3, 1.2); G.add(lamp);
-  const pull = []; const pm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.6, 0.25).multiplyScalar(2.5), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 24; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.045), pm); G.add(m); pull.push({ m, a: (i / 24) * 6.28, r: Math.random() * 2.5 + 0.4, sp: 0.4 + Math.random() * 0.6 }); }
+  // embers drawn into the swirl (one batch of points)
+  const pull = [], pp = new Float32Array(24 * 3), pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pp, 3));
+  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: new THREE.Color(1.0, 0.6, 0.25).multiplyScalar(2.5), size: 0.09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); pts.frustumCulled = false; G.add(pts);
+  for (let i = 0; i < 24; i++) pull.push({ a: (i / 24) * 6.28, r: Math.random() * 2.5 + 0.4, sp: 0.4 + Math.random() * 0.6 });
   let k = open, dimK = 1, dimTo = 1;
   function update(dt, t) {
     dimK += (dimTo - dimK) * Math.min(1, dt * 6);
     swirl.uniforms.uT.value = t; swirl.uniforms.uOpen.value = k * dimK; lamp.intensity = 4 * k * (0.85 + 0.15 * Math.sin(t * 3));
-    for (const p of pull) { p.r -= dt * p.sp; if (p.r < 0.15) p.r = 2.6; p.a += dt * (1.2 / (p.r + 0.3)); p.m.position.set(Math.cos(p.a) * p.r * 0.8, 2.25 + Math.sin(p.a) * p.r, 0.12); p.m.visible = k > 0.05; }
+    pull.forEach((p, i) => { p.r -= dt * p.sp; if (p.r < 0.15) p.r = 2.6; p.a += dt * (1.2 / (p.r + 0.3)); pp[i * 3] = Math.cos(p.a) * p.r * 0.8; pp[i * 3 + 1] = 2.25 + Math.sin(p.a) * p.r; pp[i * 3 + 2] = 0.12; });
+    pg.attributes.position.needsUpdate = true; pts.visible = k > 0.05;
   }
   return { group: G, update, setOpen: (v) => { k = v; }, open: () => k, dim: (v) => { dimTo = v; } };
 }

@@ -140,7 +140,7 @@ export function createLandmarks(ctx) {
   function sheet(width, height, lip, tex, opacity, rep) { // leaps out over the lip, then drops and spreads
     const geo = new THREE.PlaneGeometry(width, height, 2, 16), P = geo.attributes.position;
     for (let i = 0; i < P.count; i++) {
-      const y = P.getY(i), t = 1 - (y / height + 0.5); // 0 at the lip, 1 at the foot
+      const y = P.getY(i), t = Math.min(1, Math.max(0, 1 - (y / height + 0.5))); // 0 at the lip, 1 at the foot (clamped: a hair past the foot made pow() of a negative — NaN — in the thin trickles)
       P.setX(i, P.getX(i) * (1 + t * 0.45)); P.setZ(i, lip * Math.pow(1 - t, 2.2) + t * 0.15);
     }
     geo.computeVertexNormals();
@@ -274,9 +274,9 @@ export function createLandmarks(ctx) {
         for (let y = fy + 1; y <= fy + 2; y++) for (let x = Math.floor(cx + C.falls[1][0] - 1); x <= Math.ceil(cx + C.falls[0][0] + 1); x++) solid(x, y); // under the falling water
       }
       // spray: a soft cloud rising and drifting at each foot, and a faint rainbow in 정방's spray
-      const N = J ? 150 : 110, pos = new Float32Array(N * 3), seeds = [];
+      const N = Math.round((J ? 150 : 110) * (ctx.eco?.() ? 0.55 : 1)), pos = new Float32Array(N * 3), seeds = []; // (절전: a thinner spray)
       for (let i = 0; i < N; i++) { const st = streams[i % C.falls.length]; seeds.push({ x: cx + 0.5 + st.fx + (h3(i, 1, 2) - 0.5) * st.w * 1.6, z: st.zF + 0.4 + h3(i, 2, 2) * 1.2, ph: h3(i, 3, 2), sp: 0.25 + h3(i, 4, 2) * 0.35 }); }
-      const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ map: softDot(), size: 1.05, transparent: true, opacity: 0.36, depthWrite: false, color: 0xeef6ff, sizeAttenuation: true }));
+      const mist = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ map: softDot(), size: ctx.eco?.() ? 0.92 : 1.05, transparent: true, opacity: 0.36, depthWrite: false, color: 0xeef6ff, sizeAttenuation: true }));
       G.add(mist);
       let bow = null;
       if (J) {
@@ -423,7 +423,7 @@ export function createLandmarks(ctx) {
     for (const l of L) {
       const d = Math.hypot(l.x - player.fx, l.y - player.fy);
       if (!l.g && d < 90) {
-        l.g = new THREE.Group(); l.anims = cur = []; const solid = (x, y) => { const k = `${x},${y}`; if (!world.solids.has(k)) { world.solids.add(k); l.solids.push(k); } };
+        l.g = new THREE.Group(); l.g.userData.tag = 'landmark:' + (l.p.id ?? ''); l.anims = cur = []; const solid = (x, y) => { const k = `${x},${y}`; if (!world.solids.has(k)) { world.solids.add(k); l.solids.push(k); } };
         try { l.build(l.g, solid); } catch (e) { console.error(e); }
         cur = null;
         if (!l.p.noSign) { // a wooden board with the place's name, on dry ground nearby, facing the road

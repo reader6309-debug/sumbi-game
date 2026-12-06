@@ -20,7 +20,7 @@ const RANK = { [T.ICE]: 3, [T.DEEP]: 0, [T.SEA]: 1, [T.SHALLOW]: 2, [T.SAND]: 3,
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 
 export const SHADOW_LAYER = 30; // seen only by the sun's shadow camera
-export function createIslandWorld(scene, map, sky, { snow } = {}) {
+export function createIslandWorld(scene, map, sky, { snow, eco = false } = {}) {
   sky?.sun?.shadow?.camera.layers.enable(SHADOW_LAYER);
   const { W, H, hash } = map;
   const solidsDyn = new Set(), treeSolid = new Uint8Array(W * H);
@@ -36,7 +36,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
   const water = buildWater({ typ: map.typ, PW: W, PH: H }, sky); scene.add(water);
 
   // ---- the far island: a coarse mesh so Hallasan and the coast are always on the horizon
-  const FS = 4, fw = Math.floor(W / FS) + 1, fh = Math.floor(H / FS) + 1;
+  const FS = eco ? 6 : 4, fw = Math.floor(W / FS) + 1, fh = Math.floor(H / FS) + 1; // (절전: the far island coarser — it lies under the fog anyway)
   const fpos = new Float32Array(fw * fh * 3), fcol = new Float32Array(fw * fh * 3);
   const c3 = new THREE.Color();
   for (let j = 0; j < fh; j++) for (let i = 0; i < fw; i++) {
@@ -71,7 +71,9 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
     eoksae: [1, 2, 3, 4].map((k) => { const v = halfVox(VM.eoksae(k)); return twin(geoOf(VM.eoksae(k), S), geoOf(v, E), geoOf(halfVox(v), E * 2)); }),
     radish: [1, 2].map((k) => geoOf(VM.radish(k), S)),
   };
-  const HI_R = 16, MID_R = 44; // full detail within 16 tiles of you, the light twin to 44, the lightest beyond
+  // full detail within 16 tiles of you, the light twin to 44, the lightest beyond.
+  // 절전: full detail only right round you (8), the light twin to 26 — past that a tree is a few dozen pixels and the tilt-shift blurs it anyway
+  let HI_R = eco ? 8 : 16, MID_R = eco ? 26 : 44, ECO = eco;
   const windMat = voxMat.clone();
   windMat.onBeforeCompile = (sh) => {
     sh.uniforms.uWind = windClock;
@@ -131,7 +133,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
   function buildChunk(cx, cy) {
     const grp = new THREE.Group(), own = [];
     const tex = bakeTexture(cx, cy), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }); snow?.(mat, 'ground');
-    const gm = new THREE.Mesh(groundGeo(cx, cy), mat); gm.receiveShadow = true; grp.add(gm); own.push(gm.geometry, tex, mat);
+    const gm = new THREE.Mesh(groundGeo(cx, cy), mat); gm.receiveShadow = true; gm.userData.tag = 'ground'; grp.add(gm); own.push(gm.geometry, tex, mat);
     // decorations
     const lists = new Map(); const put = (geo, x, z, s = 1, ry = 0, m = voxMat, dy = 0) => { const key = geo.uuid + m.uuid; if (!lists.has(key)) lists.set(key, { geo, m, list: [] }); lists.get(key).list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, surf(x, z) + dy, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s))); };
     const wallV = new Vox(); let walls = 0;
@@ -161,25 +163,26 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
     const lod = [];
     for (const { geo, m, list } of lists.values()) {
       const grass = G.tuft.includes(geo) || G.eoksae.includes(geo) || G.radish.includes(geo); // tufts and 억새 throw no sun-shadow worth drawing (thousands of them)
-      const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = !grass; im.receiveShadow = true; grp.add(im);
+      const kind = ['tuft', 'eoksae', 'radish', 'pine', 'broad', 'rock'].find((k) => G[k]?.includes(geo)) ?? 'deco';
+      const im = new THREE.InstancedMesh(geo, m, list.length); im.castShadow = !grass; im.receiveShadow = true; im.userData.tag = kind + ':hi'; grp.add(im);
       const loGeo = LO.get(geo);
       if (!loGeo) { list.forEach((mx, k) => im.setMatrixAt(k, mx)); continue; }
-      const lo = new THREE.InstancedMesh(loGeo, m, list.length); lo.castShadow = false; lo.receiveShadow = true; grp.add(lo);
+      const lo = new THREE.InstancedMesh(loGeo, m, list.length); lo.castShadow = false; lo.receiveShadow = true; lo.userData.tag = kind + ':lo'; grp.add(lo);
       im.castShadow = false;
       if (!grass) { // the sun's shadow of every one of them comes from the light twin: a shadow-only copy no camera ever draws
-        const sh = new THREE.InstancedMesh(loGeo, m, list.length); list.forEach((mx, k) => sh.setMatrixAt(k, mx));
+        const sh = new THREE.InstancedMesh((ECO && LO2.get(geo)) || loGeo, m, list.length); list.forEach((mx, k) => sh.setMatrixAt(k, mx)); // (절전: the lightest twin casts the shadow — at the shadow map's size it is the same silhouette)
         sh.castShadow = true; sh.receiveShadow = false; sh.layers.set(SHADOW_LAYER); grp.add(sh);
       }
       const xz = new Float32Array(list.length * 2); list.forEach((mx, k) => { xz[k * 2] = mx.elements[12]; xz[k * 2 + 1] = mx.elements[14]; });
       const lo2Geo = LO2.get(geo);
-      const lo2 = lo2Geo ? new THREE.InstancedMesh(lo2Geo, m, list.length) : null; if (lo2) { lo2.castShadow = false; lo2.receiveShadow = true; grp.add(lo2); }
+      const lo2 = lo2Geo ? new THREE.InstancedMesh(lo2Geo, m, list.length) : null; if (lo2) { lo2.castShadow = false; lo2.receiveShadow = true; lo2.userData.tag = kind + ':lo2'; grp.add(lo2); }
       lod.push({ hi: im, lo, lo2, list, xz, nNear: -1 });
     }
-    if (walls) { const wg = meshVox(wallV, E, [0, 0, 0], { greedy: true }); const wm = new THREE.Mesh(wg, voxMat); wm.castShadow = wm.receiveShadow = true; grp.add(wm); own.push(wg); }
+    if (walls) { const wg = meshVox(wallV, E, [0, 0, 0], { greedy: true }); const wm = new THREE.Mesh(wg, voxMat); wm.castShadow = wm.receiveShadow = true; wm.userData.tag = 'walls'; grp.add(wm); own.push(wg); }
     // houses
     for (const h of map.houses) {
       if (h.x < x0 || h.x >= x0 + CH || h.y < y0 || h.y >= y0 + CH) continue;
-      const hg = houseGeo[Math.floor(h.seed * 4)], hm = new THREE.Group();
+      const hg = houseGeo[Math.floor(h.seed * 4)], hm = new THREE.Group(); hm.userData.tag = 'house';
       const v = new THREE.Mesh(hg.v, voxMat); v.castShadow = v.receiveShadow = true; hm.add(v); hm.add(new THREE.Mesh(hg.p, paperMat));
       hm.position.set(h.x + h.w / 2, surf(h.x + h.w / 2, h.y + h.d / 2), h.y + h.d / 2); grp.add(hm);
     }
@@ -245,5 +248,7 @@ export function createIslandWorld(scene, map, sky, { snow } = {}) {
     }
     if (!todo) farU.uR.value = (NEAR + 0.5) * CH - 0.5;
   }
-  return { ground: far, hill: null, water, solids, lights, anims, mats, matsList: [mats], horses, update, chunks, open: true };
+  // the settings' 화질 switch: new reaches for the detail rings (the shadow twins follow as chunks are rebuilt)
+  function setEco(e) { ECO = e; HI_R = e ? 8 : 16; MID_R = e ? 26 : 44; for (const c of chunks.values()) relodChunk(c, lodAt.x, lodAt.y, true); }
+  return { ground: far, hill: null, water, solids, lights, anims, mats, matsList: [mats], horses, update, chunks, open: true, setEco };
 }

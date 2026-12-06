@@ -115,11 +115,22 @@ export function createCombat(ctx) {
   // ---------------------------------------------------------------- particles
   const parts = [];
   const partGeo = new THREE.BoxGeometry(1, 1, 1);
+  // sparks: drawn as one instanced batch per colour (a burst of thirty is one draw call, not thirty)
+  const pools = new Map(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _m4 = new THREE.Matrix4();
+  function poolOf(mat) {
+    const key = mat.color.getHexString() + (mat.blending ?? 1) + (mat.opacity ?? 1);
+    let P = pools.get(key);
+    if (!P) { P = { mat, cap: 0, im: null, n: 0 }; pools.set(key, P); }
+    return P;
+  }
+  function grow(P, need) {
+    const cap = Math.max(64, 1 << Math.ceil(Math.log2(need)));
+    if (P.im) { scene.remove(P.im); P.im.dispose(); }
+    P.im = new THREE.InstancedMesh(partGeo, P.mat, cap); P.im.frustumCulled = false; P.im.count = 0; P.cap = cap; scene.add(P.im);
+  }
   function spark(pos, opts) {
-    const m = new THREE.Mesh(partGeo, opts.mat);
-    m.position.copy(pos); m.scale.setScalar(opts.size ?? 0.06);
-    scene.add(m);
-    parts.push({ m, v: opts.v ?? new THREE.Vector3(), life: opts.life ?? 0.6, age: 0, grow: opts.grow ?? 0, g: opts.g ?? 0, fade: opts.fade ?? true, s0: opts.size ?? 0.06 });
+    const P = poolOf(opts.mat);
+    parts.push({ P, pos: pos.clone(), rx: 0, ry: 0, v: opts.v ?? new THREE.Vector3(), life: opts.life ?? 0.6, age: 0, grow: opts.grow ?? 0, g: opts.g ?? 0, fade: opts.fade ?? true, s0: opts.size ?? 0.06 });
   }
   const smokeMats = [0x1a1424, 0x2a1e3a, 0x3a2a4e].map((c) => glowMat(c, 1));
   const emberMats = [0xff5a20, 0xffa040, 0xffe080].map((c) => glowMat(c, 2.2));
@@ -127,15 +138,23 @@ export function createCombat(ctx) {
   const holyMat = glowMat(0xffe7a0, 2.4);
   const waterMats = [0xb8f0ff, 0x6ac8e0].map((c) => glowMat(c, 1.4));
   function updateParts(dt) {
+    for (const P of pools.values()) P.n = 0;
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.age += dt;
-      if (p.age >= p.life) { scene.remove(p.m); parts.splice(i, 1); continue; }
+      if (p.age >= p.life) { parts.splice(i, 1); continue; }
       p.v.y -= p.g * dt;
-      p.m.position.addScaledVector(p.v, dt);
+      p.pos.addScaledVector(p.v, dt);
       const k = p.age / p.life;
-      p.m.scale.setScalar(p.s0 * (1 + p.grow * k) * (p.fade ? 1 - k * 0.6 : 1));
-      p.m.rotation.x += dt * 3; p.m.rotation.y += dt * 2;
+      p.rx += dt * 3; p.ry += dt * 2;
+      p.P.n++;
     }
+    for (const P of pools.values()) { if (P.n > P.cap) grow(P, P.n); if (P.im) P.im.count = 0; }
+    for (const p of parts) {
+      const P = p.P, k = p.age / p.life, sc = p.s0 * (1 + p.grow * k) * (p.fade ? 1 - k * 0.6 : 1);
+      _e.set(p.rx, p.ry, 0); _q.setFromEuler(_e); _s.set(sc, sc, sc);
+      P.im.setMatrixAt(P.im.count++, _m4.compose(p.pos, _q, _s));
+    }
+    for (const P of pools.values()) if (P.im) { P.im.visible = P.im.count > 0; if (P.im.count) P.im.instanceMatrix.needsUpdate = true; }
   }
 
   // ---------------------------------------------------------------- tiles
@@ -209,7 +228,7 @@ export function createCombat(ctx) {
   function hurtEnemy(e, dmg, from, kb = 0.9) {
     if (e.dying) return;
     const M = MODS();
-    e.hp -= scaled(dmg, (M.atk ?? 1) * (1 + (G().atk ?? 0))); e.flash = 0.18; sfx('hit');
+    e.hp -= scaled(dmg, (M.atk ?? 1) * (1 + (G().atk ?? 0)) * (ctx.weak?.() ?? 1)); e.flash = 0.18; sfx('hit');
     const heavy = e.kind === 'brute';
     if (!heavy || e.mode === 'recover') { e.stun = 0.35; if (e.mode === 'wind') { e.mode = 'move'; e.cd = 1.2; } } // interrupting a wind-up
     const d = new THREE.Vector2(e.x - from.x, e.y - from.y).normalize();

@@ -91,7 +91,8 @@ const camera = new THREE.PerspectiveCamera(32, innerWidth / innerHeight, 0.5, 40
 
 const sky = createSky(scene);
 Object.assign(sky.sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 200 });
-sky.sun.shadow.mapSize.set(2048, 2048); // the sun's shadow box is ±26 tiles: 2048 is already finer than one voxel
+const SHADOW_PX = (eco) => (eco ? 1536 : 2048); // the sun's shadow box is ±26 tiles: 2048 is finer than one voxel; 1536 (절전) is still about one
+sky.sun.shadow.mapSize.set(SHADOW_PX(ECO0), SHADOW_PX(ECO0));
 sky.sun.shadow.bias = -0.0006; sky.sun.shadow.normalBias = 0.02;
 sky.sun.shadow.radius = 3;
 sky.moon.color.set(0xc4ccdc);
@@ -119,7 +120,7 @@ const NEWAREA = NEW_AREAS[MAPNAME];
 const ISLAND = MAPNAME === 'jeju'; // the one big island (open world)
 const RIFT = MAPNAME === 'rift'; // 이세계: through the 정낭 문 in 우도's crater, after the island is at peace
 const ENDING2 = !TEST && !!saved.ending2; // back from the rift: 축하합니다 · credits · the letter
-const curse = { on: false }; // 시공의 짓누름 (이세계, once the four awaken): slower steps, 70% strength
+const curse = { on: false }; // 시공의 짓누름: ONLY in the root's last page in 이세계, inside its arena — slower steps, 70% strength
 let memo = null, omen = null, udoGate = null, riftGate = null; // 추모의 자리 · 우도의 빛기둥 · 이세계의 문 (both ways) — made further down
 // 손으로 만든 곳들을 섬의 실제 자리에 앉힌다: 하도 마을 · 김녕 오름 들녘(신당, 김녕사굴 입구) · 영실(바위 거인) · 신양 바닷가(돌개바람) · 우도(마지막)
 const DISTRICT_DEFS = [
@@ -184,7 +185,7 @@ function legacySpawn() { // where an old small-map save stands now on the island
   const D = DIST(LEGACY);
   return D && saved.spawn ? [saved.spawn[0] + D.ox, saved.spawn[1] + D.oy] : [vx(17), vy(22)];
 }
-const world = ISLAND ? createIslandWorld(scene, map, sky, { snow: applySnow }) : buildWorld(scene, map, sky);
+const world = ISLAND ? createIslandWorld(scene, map, sky, { snow: applySnow, eco: ECO0 }) : buildWorld(scene, map, sky);
 if (ISLAND) { map.enemySpots = []; map.zones = {}; placeDistricts(); }
 if (ISLAND) { scene.fog.near = 70; scene.fog.far = 260; camera.far = 700; camera.updateProjectionMatrix(); }
 if (!map.cave) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (map.at(x, y) === T.CWALL) world.solids.add(`${x},${y}`); // 갈라진 땅
@@ -380,7 +381,7 @@ const combat = createCombat({
   },
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   calm: () => !!saved.peace, // the island at peace: no more 잡귀 come back
-  mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => { stats.inc('swings'); economy.wear('weapon'); }, onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => { stats.inc('hurt', n); economy.wear('armor', n); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: saved.peace ? null : enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
+  mods: weather.W.mods, weak: () => (curse.on ? 0.7 : 1), gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => { stats.inc('swings'); economy.wear('weapon'); }, onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => { stats.inc('hurt', n); economy.wear('armor', n); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: saved.peace ? null : enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
   fanfare: (o, done) => cine.fanfare(o, done),
   onEmber: (x, z) => shrines.onEmber(x, z),
   bossHit: (x, z, d, src) => { if (!boss) return false; const g = mergeFx(closet.fx(), economy.fx()); const m = d * (1 + (g.atk ?? 0)) * (curse.on ? 0.7 : 1); return boss.hit(x, z, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0), src); }, // a better weapon cracks armor faster
@@ -517,7 +518,6 @@ const BOSSDEF = {
   wind: { make: createWhirl, flag: 'windDone', skill: 'yeon', dex: 'whirl', icon: 'yeon', kicker: '바람의 신당을 정화했다 · 신당의 힘', title: '방패연', desc: 'C로 방패연을 타고 앞으로 세 칸까지 날아간다 · 갈라진 땅도 건넌다',
     say: [['돌개바람이 잦아들자, 섭지코지에 다시 바닷바람이 순하게 불었다.', ''], ['"영등할망이 바람을 데리고 왔다 가는 철이여. 바람을 무서워 말고 타라."', '영등할망이 바람을 데리고 왔다 가는 철이란다. 바람을 무서워 말고 타거라.'], ['"네 할망이 지녔던 네 숨이 이제 다 네게 돌아왔다. 성산 앞바다 건너 우도, 검은 숨이 솟는 곳으로 가라."', '네 할머니가 지녔던 네 숨이 이제 모두 네게 돌아왔다. 성산 앞바다 건너 우도, 검은 숨이 솟는 곳으로 가거라.']] },
   final: { make: createRoot, flag: 'finalDone', dex: 'root' },
-  rush: { flag: 'rushDone', dex: 'root' }, // 우도: the four great ones, woken all at once (after the island is at peace)
   riftGods: { flag: 'trueDone', dex: 'root' }, // 이세계: their dark originals
 };
 const BD = BOSSDEF[MAPNAME];
@@ -528,7 +528,7 @@ function powerN() { let sk; try { sk = combat.st.skills; } catch (e) { sk = save
 function bossPower() { return 0.85 + powerN() * 0.12; } // a boss fought later (with more powers back) is sturdier and hits harder
 function bossBlow(key, n) { const m = n * (BOSS_BLOW[key] ?? 1) * bossPower(); return Math.max(1, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0)); }
 function makeBoss(key, Z, base = 0) {
-  if (key === 'rush' || key === 'riftGods') return makeGroup(key, Z, base);
+  if (key === 'riftGods') return makeGroup(key, Z, base);
   const BD = BOSSDEF[key];
   const grp = new THREE.Group(); grp.position.y = base; scene.add(grp); // a boss up a mountain stands on its own floor
   return BD.make({ W, H, ground: ISLAND ? (x, z) => map.surface(x, z) - base : null,
@@ -582,6 +582,7 @@ function makeGroup(kind, Z, base) {
     const g = new THREE.Group(); g.visible = false; grp.add(g);
     const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.5, 40).rotateX(-Math.PI / 2), ringMat); r.visible = false; grp.add(r);
     const inst = d.make({ ...common, scene: g, slot: i, tint: rift ? 'rift' : '', ring: false, done: false, home: homes[i],
+      spark: (p, n, k) => { if (g.visible) common.spark(p, n, k); }, // (asleep and unseen: no smoke from nowhere)
       hold: () => call < 1.9, force: () => call >= 1.9,
       power: bossPower() * (rift ? 0.95 : 0.75), echo: rift, reach: rift ? 1.5 : 1, name: rift ? d.rift : d.name,
       hurt: (n) => combat.hurt(bossBlow(d.key, n)), // (beyond the rift every blow already comes twice)
@@ -611,13 +612,14 @@ function makeGroup(kind, Z, base) {
     setTimeout(() => subs.forEach((s) => s.inst.bar?.remove?.()), 2600);
     setTimeout(() => {
       shake(1.0); sfx('roar'); sfx('rumble'); playMusic('boss', { fade: 0.4 });
-      cine.areaTitle('검은 숨의 근원이 다시 일어섰다', '시공이 짓누른다 · 걸음이 느려지고 힘이 70%로 줄었다', 4.5);
-      curseOn(); st.awake = true;
+      cine.areaTitle('검은 숨의 근원이 다시 일어섰다', '체력 두 배 · 처음 보는 공격 · 본래의 모습을 드러내면 시공이 짓누른다', 4.5);
+      st.awake = true;
       const rg = new THREE.Group(); grp.add(rg);
       root = createRoot({ ...common, scene: rg, zone: Z, ring: false, done: false, power: bossPower(), hpMul: 2, rift: true,
         sub: '시공 너머에서 다시 일어선 뿌리', title: (a, b) => cine.areaTitle(a, b, 3.6), hold: () => false, force: () => true,
         hurt: (n) => combat.hurt(Math.max(1, Math.round(bossBlow('final', n) * 1.3))),
         summon: (stage) => summonFoes(2 + stage, 5), fakeOut: () => playMusic('fog', { fade: 1.5 }), onStart: () => playMusic('boss', { fade: 0.6 }),
+        onForm: (stage) => { if (stage === 2) shake(1.0); }, // its last page (시공의 짓누름 follows from update(): only then, only here)
         onDefeat: () => { dex.found('foe', 'root'); stats.add('kills', 'root'); win(); } });
       combat.fx(new THREE.Vector3(Z.x, 1.5, Z.y - 2), 40, 'smoke');
     }, 4200);
@@ -627,7 +629,7 @@ function makeGroup(kind, Z, base) {
     for (const e of [...combat.enemies]) if (!e.dying) { combat.fx(new THREE.Vector3(e.x, base + gy(e.x, e.y) + 0.6, e.y), 12, 'holy'); combat.despawn(e); }
     setTimeout(() => subs.forEach((s) => s.inst.bar?.remove?.()), 3200);
     playMusic(rift ? 'fog' : 'village', { fade: 3 });
-    if (rift) riftWon(); else rushWon();
+    riftWon();
   }
   const frac = () => subs.reduce((a, s) => a + (s.down ? 0 : Math.max(0, Math.min(1, s.inst.frac?.() ?? 1))), 0) / subs.length;
   function begin() {
@@ -638,8 +640,7 @@ function makeGroup(kind, Z, base) {
   function awaken() {
     st.awake = true; shake(1.1); sfx('roar'); setTimeout(() => sfx('roar'), 420);
     for (const s of subs) if (!s.down) { const w = s.inst.where?.(); if (w) combat.fx(new THREE.Vector3(w.x, 1.2, w.z), 30, 'smoke'); }
-    cine.areaTitle('각성', '네 신의 그림자가 깨어났다 · 시공이 짓누른다', 4);
-    curseOn();
+    cine.areaTitle('각성', '네 신의 그림자가 깨어났다', 4);
   }
   function update(dt, t) {
     const P = new THREE.Vector2(player.fx + 0.5, player.fy + 0.5);
@@ -653,6 +654,8 @@ function makeGroup(kind, Z, base) {
     for (const s of subs) s.inst.update(dt, t);
     root?.update(dt, t);
     lock.update(dt, st.started && !st.done, P);
+    // 시공의 짓누름 — ONLY while the root stands in its last page (본래의 모습) and you are inside its arena. Step out, beat it, die, leave: it lets go.
+    if (rift) { const inA = ((P.x - Z.x) / (Z.rx + 1.5)) ** 2 + ((P.y - Z.y) / (Z.ry + 1.5)) ** 2 < 1; if (!!root && !st.done && root.st?.stage === 2 && root.st?.phase !== 'dying' && inA) curseOn(); else curseOff(); }
     ringMat.opacity = st.started && !st.done ? (st.awake ? 0.6 : 0.32) + 0.14 * Math.sin(t * 4) : 0;
     for (const s of subs) { const w = s.inst.where?.(); s.r.visible = !!w && s.g.visible && !s.down && st.started; if (w && s.r.visible) { s.r.position.set(w.x, gy(w.x, w.z) + 0.06, w.z); s.r.scale.setScalar((st.awake ? 1.4 : 1) * (1 + 0.06 * Math.sin(t * 5 + s.r.id))); } }
     if (!st.started || st.done) return;
@@ -669,19 +672,11 @@ function makeGroup(kind, Z, base) {
 }
 // 시공의 짓누름: the curse beyond the rift
 const curseEl = document.createElement('div'); curseEl.id = 'curse'; curseEl.className = 'hide'; curseEl.innerHTML = '<b>시공의 짓누름</b>걸음이 무겁다 · 힘 70%'; document.body.appendChild(curseEl);
-function curseOn() { if (curse.on) return; curse.on = true; weather.W.mods.atk = 0.7; curseEl.classList.remove('hide'); document.body.classList.add('cursed'); setTimeout(() => toast('시공의 짓누름!', '걸음이 느려지고, 힘이 70%로 줄었다 · 끝까지 버티자'), 1200); }
-function curseOff() { if (!curse.on) return; curse.on = false; weather.W.mods.atk = 1; curseEl.classList.add('hide'); document.body.classList.remove('cursed'); }
-// 우도의 네 신을 모두 잠재웠다: the omen fades and, in the middle of the crater, the 정낭 문 rises out of the ground
-function rushWon() {
-  saved.rushDone = true; saveGame(gatherState(), true);
-  setTimeout(() => {
-    omen?.hide(); if (!udoGate || udoGate.broken) openUdoGate(true);
-    cine.areaTitle('이세계의 문이 열렸다', '분화구 한가운데 · 세 가로대가 모두 걸린 정낭 문', 4.5);
-    setTimeout(() => toast('정낭 세 개가 모두 걸쳐져 있다 — "멀리 떠남"', '문 앞에서 E · 그 너머는 검은 숨이 태어난 곳'), 5200);
-  }, 3200);
-}
+// (the weakness itself lives only in curse.on: slow ×0.7 in updatePlayer/stepActor, blows ×0.7 in bossHit and combat's weak())
+function curseOn() { if (curse.on) return; curse.on = true; curseEl.classList.remove('hide'); document.body.classList.add('cursed'); if (!curse.told) { curse.told = true; setTimeout(() => curse.on && toast('시공의 짓누름!', '걸음이 느려지고, 힘이 70%로 줄었다 · 끝까지 버티자'), 1200); } }
+function curseOff() { if (!curse.on) return; curse.on = false; curseEl.classList.add('hide'); document.body.classList.remove('cursed'); }
 function openUdoGate(rise, broken = false) {
-  const Zf = bossSites.find((b) => b.key === 'rush' || b.key === 'final')?.Z; if (!Zf) return;
+  const Zf = bossSites.find((b) => b.key === 'final')?.Z; if (!Zf) return;
   if (udoGate) { scene.remove(udoGate.gate.group); udoGate = null; } // (rubble → a whole gate, or back)
   const gx = Math.round(Zf.x - 0.5), gy2 = Math.round(Zf.y - 0.5), y0 = map.surface(gx + 0.5, gy2 + 0.5);
   const gate = createGate(scene, { x: gx + 0.5, z: gy2 + 0.5, y: y0, open: rise ? 0 : 1, xray: applyXray, broken });
@@ -699,14 +694,13 @@ function updateGates(dt, t) {
     G.gate.dim(player.ty < G.y && G.y - player.ty < 10 && Math.abs(player.tx - G.x) < 3 ? 0.18 : 1); // standing beyond it: the swirl thins so it never hides you
     // stepping into the swirl asks (once each time you come to it)
     const on = player.tx === G.x && Math.abs(player.ty - G.y) <= 0 && !player.moving;
-    if (on && !G.asked && G.k >= 1 && (G === riftGate || (saved.rushDone && !saved.trueDone)) && !dq && !choiceCb && !cut.active() && !cine.busy() && !leaving) { G.asked = true; gateAsk(G); }
+    if (on && !G.asked && G.k >= 1 && (G === riftGate || (saved.peace && !saved.trueDone)) && !dq && !choiceCb && !cut.active() && !cine.busy() && !leaving) { G.asked = true; gateAsk(G); }
     if (!on && Math.hypot(player.tx - G.x, player.ty - G.y) > 1.5) G.asked = false;
   }
 }
 const nearGate = (G) => G && G.k >= 1 && Math.abs(player.tx - G.x) <= 2 && player.ty >= G.y - 1 && player.ty <= G.y + 2;
 function gateAsk(G) {
   if (G === udoGate && G.broken) { say('', saved.trueDone ? [['다시 무너진 돌기둥과 정낭 세 개. 그 너머에는 이제 아무것도 없다.', '']] : [['쓰러진 돌기둥 몇 개와 썩은 나무토막이 흩어져 있다.', ''], ['무엇이었는지 알 수 없다. 다만, 가까이 서면 아주 희미하게 숨이 막힌다.', '']]); return; }
-  if (G === udoGate && !saved.rushDone) { toast('문 앞을 네 신이 지키고 있다', '분화구 한가운데로 들어서면 깨어난다'); return; }
   if (G === udoGate) choose('정낭 세 개가 모두 걸린 문. 그 너머로 시공이 소용돌이친다. 들어갈까?', ['들어간다', '아직은 아니다'], (i) => { if (i === 0) enterRift(); });
   else choose('우도로 돌아가는 문이다. 돌아갈까?', ['돌아간다', '아직은 아니다'], (i) => { if (i === 0) leaveRift(); });
 }
@@ -753,7 +747,7 @@ function riftWon() {
     await c.narr('이제 섬을 해칠 검은 숨은, 어디에도 없다.', '', 4);
   }).then(() => {
     leaving = true;
-    const state = gatherState({ map: 'jeju', spawn: saved.homeTile ?? saved.riftReturn, dir: 'down', hours: 8.4, trueDone: true, rushDone: true, peace: true, enter: false });
+    const state = gatherState({ map: 'jeju', spawn: saved.homeTile ?? saved.riftReturn, dir: 'down', hours: 8.4, trueDone: true, peace: true, enter: false });
     state.hp = state.hpMax ?? combat.st.hpMax;
     sessionStorage.setItem('sumbi', JSON.stringify({ ...state, ending2: true })); saveGame(state, true);
     location.href = location.pathname;
@@ -765,7 +759,7 @@ if (ISLAND && !INTRO && !TITLE && !ENDING) {
   const grow = (z, k) => ({ ...z, rx: z.rx * k, ry: z.ry * k }); // wider arenas on the island
   if (Y?.zones.boss) bossSites.push({ key: 'yeongsil', Z: grow(Y.zones.boss, 1.18), base: Y.base });
   if (Wd?.zones.boss) bossSites.push({ key: 'wind', Z: grow(Wd.zones.boss, 1.3), base: Wd.base });
-  if (F?.zones.boss) bossSites.push({ key: saved.peace && !saved.rushDone ? 'rush' : 'final', Z: grow(F.zones.boss, 1.1), base: F.base });
+  if (F?.zones.boss) bossSites.push({ key: 'final', Z: grow(F.zones.boss, 1.1), base: F.base });
   if (map.birdArena) bossSites.push({ key: 'cliff', Z: grow(map.birdArena, 1.2), base: map.birdArena.base });
 } else if (RIFT && !INTRO && !TITLE) bossSites.push({ key: 'riftGods', Z: map.zones.boss, base: 0 });
 else if (BD && map.zones.boss && !INTRO && !TITLE && !ENDING) bossSites.push({ key: MAPNAME, Z: map.zones.boss, base: 0 });
@@ -1029,12 +1023,12 @@ function halmangMemory() {
     cine.fanfare({ icon: SKILL_ICONS.heom, kicker: '할망의 마지막 물질', title: '순덕 할망의 빗창', desc: `공격 +90% · 물속에서 숨이 덜 찬다 · 숨결 ${bag.sum} / 40` });
   });
 }
-const marks = ISLAND && !INTRO && !TITLE && !ENDING ? createLandmarks({ scene, map, world, player, paintSign }) : null; // 명소
+const marks = ISLAND && !INTRO && !TITLE && !ENDING ? createLandmarks({ scene, map, world, player, paintSign, eco: () => gfxEco }) : null; // 명소
 // 추모의 길 (이세계에서 돌아온 뒤의 섬): 4·3의 동백 숲, 그리고 2026년 연동 · 남원 · 한림
 memo = ISLAND && saved.trueDone && !INTRO && !TITLE && !ENDING ? createMemorials({ scene, map, world, player, camera, bag, VM, voxMesh, E: 1 / 8, paintSign, say, choose, toast: (a, b) => toast(a, b), onRemember: () => { stats.inc('story'); hud(); } }) : null;
 // 숨결 마흔 줌 · 검은 기운이 걷힌 뒤: 우도의 빛기둥 (네 신을 다시 잠재울 때까지), 그 뒤엔 분화구의 정낭 문 (이세계에서 돌아올 때까지)
 const peaceFx = ISLAND ? createPeaceFx(scene, (x, z) => map.surface(x, z)) : null;
-if (ISLAND && !INTRO && !TITLE && !ENDING && saved.peace && !saved.rushDone && DIST('final')?.zones?.boss) { const Zf = DIST('final').zones.boss; omen = createOmen(scene, Zf.x, Zf.y, map.surface(Zf.x, Zf.y)); }
+if (ISLAND && !INTRO && !TITLE && !ENDING && saved.peace && !saved.trueDone && DIST('final')?.zones?.boss) { const Zf = DIST('final').zones.boss; omen = createOmen(scene, Zf.x, Zf.y, map.surface(Zf.x, Zf.y)); }
 if (ISLAND && !INTRO && !TITLE && !ENDING && saved.finalDone) openUdoGate(false, !saved.peace || !!saved.trueDone); // rubble until the breath is whole · a gate after · rubble again once the other world is gone
 if (RIFT) { const g = map.gate; riftGate = { x: g.x, y: g.y, y0: 0, gate: createGate(scene, { x: g.x + 0.5, z: g.y + 0.5, y: 0, xray: applyXray }), k: 1 }; world.solids.add(`${g.x - 2},${g.y}`); world.solids.add(`${g.x + 2},${g.y}`); }
 if (RIFT && !saved.riftSeen && !TITLE) { saved.riftSeen = true; setTimeout(riftArrival, 700); }
@@ -1060,15 +1054,14 @@ function startPeace() {
       await c.shot([from.x, from.y, from.z], [U.x, U.y + 26, U.z], 3.2);
       shakeV.a = 0.6; sfx('roar');
       await c.say('@voice', '…그런데.', '');
-      await c.narr('바다 건너 우도 쪽에서, 다시 불길한 기운이 느껴진다.', '쓰러뜨린 줄 알았던 것들이 — 한꺼번에 깨어나고 있다', 4.8);
+      await c.narr('바다 건너 우도 쪽에서, 다시 불길한 기운이 느껴진다.', '분화구의 무너진 돌기둥에 — 다시 빛이 들어왔다', 4.8);
     }
     await c.fade(1, 0.8); fogHold = null; await c.fade(0, 0.8);
   }, { onSkip: () => { fogHold = null; if (Zf) { omen ??= createOmen(scene, Zf.x, Zf.y, map.surface(Zf.x, Zf.y)); omen.show(); } } }).then(() => {
     fogHold = null;
-    const i = bossSites.findIndex((b) => b.key === 'final'); if (i >= 0) bossSites[i] = { key: 'rush', Z: bossSites[i].Z, base: bossSites[i].base }; // the crater's next fight
     openUdoGate(true); // the rubble in the crater stands up again: a gate, lit
     boss = null; questKey = ''; saveGame(gatherState(), true);
-    setTimeout(() => cine.areaTitle('우도의 불길한 기운', '다시 깨어난 네 신 · J 퀘스트', 4.5), 600);
+    setTimeout(() => cine.areaTitle('우도의 불길한 기운', '분화구의 문이 열렸다 · J 퀘스트', 4.5), 600);
   });
 }
 window.__marks = marks;
@@ -1327,7 +1320,7 @@ function stepActor(a, dt) {
 }
 let leaving = false, exitArmed = false, exitStill = 0; // a way out only works once you have stepped away from it (or stood still) after arriving
 function gatherState(over = {}) {
-  return { map: MAPNAME, spawn: [player.tx, player.ty], dir: player.dir, bag, talked, hours, islandHome: saved.islandHome, caveReturn: saved.caveReturn, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, birdDone: saved.birdDone, giantDone: saved.giantDone, windDone: saved.windDone, finalDone: saved.finalDone, endingSeen: saved.endingSeen, peace: saved.peace, rushDone: saved.rushDone, trueDone: saved.trueDone, riftReturn: saved.riftReturn, homeTile: saved.homeTile, riftSeen: saved.riftSeen, sum1: sumTaken && HAS_VILLAGE ? true : saved.sum1, introDone: true, hero: HERO, world: WORLDNAME, ...combat.save(), ...over };
+  return { map: MAPNAME, spawn: [player.tx, player.ty], dir: player.dir, bag, talked, hours, islandHome: saved.islandHome, caveReturn: saved.caveReturn, ...closet.save(), maps: mapui.save(), shrines: shrines.save(), bossDone: saved.bossDone, birdDone: saved.birdDone, giantDone: saved.giantDone, windDone: saved.windDone, finalDone: saved.finalDone, endingSeen: saved.endingSeen, peace: saved.peace, trueDone: saved.trueDone, riftReturn: saved.riftReturn, homeTile: saved.homeTile, riftSeen: saved.riftSeen, sum1: sumTaken && HAS_VILLAGE ? true : saved.sum1, introDone: true, hero: HERO, world: WORLDNAME, ...combat.save(), ...over };
 }
 function saveGame(state, quiet) {
   if (SLOT < 0 || TEST) return false;
@@ -1641,6 +1634,11 @@ composer.addPass(tilt);
 if (titleSea) tilt.uniforms.uAmt.value = 0; // the horizon stays sharp (the pass stays on: it also guards against NaNs)
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.7, 0.86);
 composer.addPass(bloom);
+// 절전: the glow is worked out at half the size (it is a soft blur either way) — a quarter of its cost
+let bloomK = 1; const bloomSet = bloom.setSize.bind(bloom);
+bloom.setSize = (w, h) => bloomSet(Math.max(2, Math.round(w * bloomK)), Math.max(2, Math.round(h * bloomK)));
+function bloomScale(eco) { bloomK = eco ? 0.5 : 1; composer.setSize(innerWidth, innerHeight); }
+bloomScale(gfxEco);
 // 빛내림 (god rays): the low sun pours through the gaps between island, sails and cloud — on the start page
 const rays = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.5) }, uOn: { value: 0 }, uAspect: { value: innerWidth / innerHeight } },
@@ -1730,7 +1728,8 @@ function setGfx(eco) {
   renderer.setPixelRatio(PR_MAX); composer.setPixelRatio(PR_MAX); composer.setSize(innerWidth, innerHeight);
   ao.setQualityMode(eco ? 'Low' : 'Medium'); ao.configuration.halfRes = true;
   renderer.shadowMap.autoUpdate = !eco; renderer.shadowMap.needsUpdate = true;
-  if (sky.sun.shadow.mapSize.x !== 2048) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
+  world.setEco?.(eco); bloomScale(eco); syncPr();
+  const sp = SHADOW_PX(eco); if (sky.sun.shadow.mapSize.x !== sp) { sky.sun.shadow.mapSize.set(sp, sp); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; }
 }
 function adaptQuality(rawDt) {
   if (STILL || LOGIC || document.hidden || window.__noAdapt) return;
@@ -1758,7 +1757,7 @@ function adaptQuality(rawDt) {
     if (perf.good >= 3) { // steady and smooth for a while: give back one step
       perf.good = 0;
       if (perf.pr < maxPr) setPr(Math.min(maxPr, perf.pr + 0.25));
-      else if (perf.lv > perf.base) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(2048, 2048); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
+      else if (perf.lv > perf.base) { if (perf.lv === 3) { sky.sun.shadow.mapSize.set(SHADOW_PX(gfxEco), SHADOW_PX(gfxEco)); sky.sun.shadow.map?.dispose(); sky.sun.shadow.map = null; } perf.lv--; LV[Math.min(perf.lv, 2)](); }
     }
   } else perf.good = 0;
 }
@@ -1944,18 +1943,12 @@ function questList() {
       progress: `숨결 ${bag.sum ?? 0} / 40 · 체력 ${combat.st.hpMax / 2}칸 · 무기: ${economy.gearName?.() ?? ''}`,
       target: () => ISLAND && ZB('final') ? { x: ZB('final').x, y: ZB('final').y, label: '우도 분화구', todo: '성산 앞바다를 헤엄쳐 우도로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'final' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '분화구', todo: '갈라진 땅은 방패연(C)으로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'village' ? { x: 26, y: 3.5, label: '북쪽 바다', todo: '마을 북쪽 바다로 헤엄쳐 나가자' } : null },
     // ---- 이야기가 끝난 뒤 (근원을 쓰러뜨린 섬)
-    ...(saved.peace ? [{ id: 'omen', title: '우도 · 다시 깨어난 네 신', area: 'final', est: 15, where: '성산 앞바다 건너 우도 · 분화구',
-      how: ['흩어진 숨결 마흔 줌을 모두 모으면 섬의 검은 기운이 걷힌다', '그 뒤 우도 분화구 위로 붉고 검은 빛기둥이 솟는다', '분화구에 들어서면 큰 뱀 · 큰 새 · 바위 거인 · 돌개바람이 한꺼번에 깨어난다', '넷을 모두 쓰러뜨리면 분화구 한가운데에 이세계로 가는 정낭 문이 열린다'],
-      main: !!saved.peace && !saved.rushDone, boss: true,
-      aura: '우도 쪽에서 다시 불길한 기운이 느껴진다… 쓰러뜨렸던 네 신당의 큰 것들이 한꺼번에 깨어나 분화구에서 기다린다.',
-      done: !!saved.rushDone, locked: saved.peace ? null : `흩어진 숨결을 모두 모으자 (${bag.sum ?? 0} / 40)`,
-      target: () => ISLAND && ZB('final') ? { x: ZB('final').x, y: ZB('final').y, label: '우도 분화구', todo: '우도 분화구로 · 네 신이 한꺼번에 깨어난다' } : null }] : []),
-    ...(saved.rushDone ? [{ id: 'rift', title: '이세계 · 검은 숨이 태어난 곳', area: RIFT ? 'rift' : 'final', est: 15, where: RIFT ? '돌 들판 한가운데' : '우도 분화구 한가운데의 정낭 문 너머',
-      how: ['우도 분화구 한가운데의 정낭 문으로 들어간다 (문 앞에서 E)', '이세계의 네 신: 모든 공격이 한 번 더 몰아친다 (주황빛 메아리) · 공격이 닿는 거리도 1.5배 · 잡귀도 계속 불려 나온다', '넷을 모두 쓰러뜨리면 검은 숨의 근원이 다시 일어선다 · 체력 두 배, 더 아프고, 처음 보는 공격 (검은 별비 · 시공의 균열 · 되감기)', '근원과 싸우는 동안 시공의 짓누름: 걸음이 느려지고 힘이 70%로 줄어든다 · 몸국 · 전복죽 · 액막이 부적을 넉넉히'],
-      main: !!saved.rushDone && !saved.trueDone, boss: true,
-      aura: '정낭 문 너머, 시공 바깥에서 네 신의 그림자가 기다린다. 그리고 그 뒤에 — 쓰러진 줄 알았던 근원이…',
-      done: !!saved.trueDone, locked: saved.rushDone ? null : '먼저 우도에서 다시 깨어난 네 신을 쓰러뜨리자',
-      target: () => RIFT ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '돌 들판 한가운데', todo: '네 신의 그림자에게로' } : udoGate ? { x: udoGate.x + 0.5, y: udoGate.y + 1.5, label: '정낭 문', todo: '문 앞에서 E · 이세계로' } : null }] : []),
+    ...(saved.peace ? [{ id: 'omen', title: '우도 · 다시 깨어난 네 신', area: RIFT ? 'rift' : 'final', est: 25, where: RIFT ? '돌 들판 한가운데' : '성산 앞바다 건너 우도 · 분화구 한가운데의 정낭 문',
+      how: ['우도 분화구 한가운데의 정낭 문이 다시 빛난다 · 문 앞에서 E로 이세계로 들어간다', '이세계의 네 신: 모든 공격이 한 번 더 몰아친다 (주황빛 메아리) · 공격이 닿는 거리도 1.5배 · 잡귀도 계속 불려 나온다', '넷을 모두 쓰러뜨리면 검은 숨의 근원이 다시 일어선다 · 체력 두 배, 더 아프고, 처음 보는 공격 (검은 별비 · 시공의 균열 · 되감기)', '근원이 본래의 모습을 드러내면 시공의 짓누름: 걸음이 느려지고 힘이 70%로 줄어든다 · 몸국 · 전복죽 · 액막이 부적을 넉넉히'],
+      main: !saved.trueDone, boss: true,
+      aura: '우도 쪽에서 다시 불길한 기운이 느껴진다… 분화구의 정낭 문 너머, 시공 바깥에서 네 신이 깨어나 기다린다. 그리고 그 뒤에 — 쓰러진 줄 알았던 근원이…',
+      done: !!saved.trueDone,
+      target: () => RIFT ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '돌 들판 한가운데', todo: '네 신에게로' } : udoGate && !udoGate.broken ? { x: udoGate.x + 0.5, y: udoGate.y + 1.5, label: '우도 · 정낭 문', todo: '분화구 한가운데의 문 앞에서 E · 이세계로' } : ISLAND && DIST('final')?.zones?.boss ? { x: DIST('final').zones.boss.x, y: DIST('final').zones.boss.y, label: '우도 분화구', todo: '우도 분화구로' } : null }] : []), // (asked before ZB exists, on the first frame: DIST)
     ...(memo ? [{ id: 'memorial', title: '추모의 길 · 잊지 말아야 할 자리', area: MAPNAME, est: 30, where: '동백 숲 (4·3) · 제주시 연동 · 서귀포시 남원읍 · 제주시 한림읍',
       progress: `추모 ${memo.done()} / ${memo.total()}`,
       how: ['지도와 미니맵의 花 표시가 추모의 자리다', '가까이 가면 마음이 숙연해진다 · 추모할지 고른다', '표지판 위의 i를 누르면 (또는 표지판 앞에서 E) 실제로 일어난 일을 읽을 수 있다'],
@@ -2010,7 +2003,7 @@ function walkable(cx, cy, nx, ny) {
   else if (Math.abs(map.height(nx, ny) - map.height(cx, cy)) > 0.55) return false;
   return true;
 }
-window.__fx = { composer, ao, tilt, bloom, grade, rays }; window.__setGfx = (e) => setGfx(e); window.__renderer = renderer; window.__sky = sky; window.__sceneCount = () => { let n = 0, vis = 0; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) { n++; if (o.visible) vis++; } }); return [n, vis]; }; window.__route = (gx, gy) => routeTo(gx, gy); window.__npcs = () => npcs.map((n) => [n.id, n.actor.tx, n.actor.ty]); window.__canStand = (x, y) => canStand(x, y); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
+window.__fx = { composer, ao, tilt, bloom, grade, rays, cam: camera }; window.__scene = scene; window.THREE_ = THREE; window.__setGfx = (e) => setGfx(e); window.__renderer = renderer; window.__sky = sky; window.__sceneCount = () => { let n = 0, vis = 0; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isInstancedMesh) { n++; if (o.visible) vis++; } }); return [n, vis]; }; window.__route = (gx, gy) => routeTo(gx, gy); window.__npcs = () => npcs.map((n) => [n.id, n.actor.tx, n.actor.ty]); window.__canStand = (x, y) => canStand(x, y); window.__walkable = (a, b, c, d) => walkable(a, b, c, d);
 function routeTo(gx, gy) {
   const sx = player.tx, sy = player.ty, tx = Math.floor(gx), ty = Math.floor(gy);
   if (sx === tx && sy === ty) return [];
@@ -2143,7 +2136,13 @@ function updateLightPool() {
 setSkipGate(() => TITLE || INTRO || ENDING || !!cut?.active() || cine.busy() || !!ending2?.busy() || !!document.querySelector('#prologue, #credits, #credits2'));
 // on battery (the browser can tell: Chrome's Battery API) 절전 spends even less
 let unplugged = false, capFps = 60;
-navigator.getBattery?.().then((b) => { const f = () => { unplugged = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
+navigator.getBattery?.().then((b) => { const f = () => { unplugged = !b.charging; syncPr(); }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
+// 절전 on battery: the picture is drawn at 80% and stretched to the window (the tilt-shift softens it anyway) — under 2/3 of the pixels
+function syncPr() {
+  const want = Math.min(devicePixelRatio, gfxEco ? (unplugged ? 0.8 : 1) : 1.5);
+  if (Math.abs(want - PR_MAX) < 0.01) return;
+  PR_MAX = want; perf.pr = want; renderer.setPixelRatio(want); composer.setPixelRatio(want); composer.setSize(innerWidth, innerHeight);
+}
 let nextFrame = 0, lastInput = performance.now(), lastMove = 0, lastPX = 0, lastPY = 0;
 const fightNear = () => (boss && boss.st.started && boss.st.phase !== 'free') || combat.enemies.some((e) => !e.dying && Math.abs(e.x - player.fx) + Math.abs(e.y - player.fy) < 16);
 for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
@@ -2156,12 +2155,16 @@ function loop() {
     const idle = now - lastInput > 30000 && !cut?.active() && !cine.busy();
     // 절전: standing still with nothing happening round you — the sea and grass still move, just 30 times a second
     const calm = gfxEco && now - lastInput > 1200 && now - lastMove > 1200 && !cut?.active() && !cine.busy() && !dq && !fightNear();
-    // frames per second: 절전 on battery 30 (20 standing still) · 절전 plugged in 60 (30 still) · 고화질 60 · menus and a window
-    // in the background less still. A frame not drawn is the only frame that costs nothing.
-    const fps = !document.hasFocus() ? (unplugged ? 10 : 15)
-      : menuUp() || idle ? (unplugged && gfxEco ? 15 : 30)
-      : gfxEco && unplugged ? (calm ? 20 : 30)
-      : calm ? 30 : 60;
+    // frames per second. A frame not drawn is the only frame that costs nothing.
+    //  절전 (기본): walking and looking about 30 · in a fight 60 (30 on battery) · standing still 20 (15 on battery)
+    //  고화질: 60 (30 standing still) · either: a menu or nobody at the keys 10–30 · the window in the background 5
+    //  (30 and 60 divide every screen's refresh evenly — no judder on a 60 Hz or a 120 Hz display)
+    const fight = fightNear() || !!boss?.st?.started;
+    const fps = !document.hasFocus() ? 5
+      : menuUp() || idle ? (gfxEco ? 10 : 30)
+      : !gfxEco ? (calm ? 30 : 60)
+      : calm ? (unplugged ? 15 : 20)
+      : fight && !unplugged ? 60 : 30;
     const step = 1000 / fps; capFps = fps;
     nextFrame = Math.max(nextFrame + step, now + step * 0.5);
     if (nextFrame > now + step * 1.5) nextFrame = now + step;
@@ -2284,7 +2287,7 @@ function loop() {
   }
   sky.dome.position.copy(camera.position); // the sky goes wherever you look from (the island is far bigger than the dome)
   const P1 = performance.now();
-  if (gfxEco && frames % 2 === 0) renderer.shadowMap.needsUpdate = true; // 절전: the sun's shadows drawn every other frame
+  if (gfxEco && frames % (unplugged ? 3 : 2) === 0) renderer.shadowMap.needsUpdate = true; // 절전: the sun's shadows every other frame (every third on battery)
   if (Math.abs(player.fx - lastPX) + Math.abs(player.fy - lastPY) > 0.0005) { lastMove = performance.now(); lastPX = player.fx; lastPY = player.fy; }
   updateLightPool();
   if (!LOGIC || frames % 120 === 0) composer.render();
