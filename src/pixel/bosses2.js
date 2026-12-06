@@ -404,7 +404,8 @@ function rootVox(form) {
 function handVox(form) { const v = new Vox(); v.ball(0, 0, 0, 3.4, 2.4, 4, (x, y, z) => (h3(x, y, z) < 0.15 ? (form === 2 ? 0xff7a2a : 0x6a3aa8) : 0x140e1c)); for (let i = -2; i <= 2; i++) v.box(i * 1.4 | 0, -1, 3, i * 1.4 | 0, 0, 6, 0x0e0a14); return v; }
 export function createRoot(ctx) {
   const { scene, player } = ctx, Z = ctx.zone;
-  const HP = [45, 45, 60].map((h) => Math.round(h * (ctx.power ?? 1)));
+  const HP = [45, 45, 60].map((h) => Math.round(h * 5 * (ctx.power ?? 1))); // 다섯 배로 질기다
+  const REACH = 2.5; // and every blow of it reaches two and a half times as far (내리치기 · 검은 구슬 · 검은 불길)
   const F = frame({ ...ctx, power: 1 }, { name: '검은 숨의 근원', sub: '섬을 덮은 모든 검은 숨의 뿌리', hp: HP[0], zone: Z });
   const { st, bar, tg, sh } = F;
   st.stage = 0; // 0: 첫 모습 · 1: 각성 · 2: 다른 모습 (최종)
@@ -439,7 +440,7 @@ export function createRoot(ctx) {
   function attack(rage) {
     const P = P2(player), r = Math.random();
     if (st.stage === 2 && r < 0.3) { st.phase = 'beam'; st.mt = 0; beamAng = Math.atan2(P.x - pos.x, P.y - pos.y) - 1.2; return; }
-    if (r < 0.45) { st.phase = 'slam'; st.mt = 0; st.marks = []; const n = st.stage ? 3 : 2; for (let i = 0; i < n; i++) { const m = new THREE.Vector2(P.x + (i ? (Math.random() - 0.5) * 4 : 0), P.y + (i ? (Math.random() - 0.5) * 3 : 0)); st.marks.push(m); tg.disc(m.x, m.y, 1.4, 1.0 - rage * 0.2); } return; }
+    if (r < 0.45) { st.phase = 'slam'; st.mt = 0; st.marks = []; const n = st.stage ? 3 : 2; for (let i = 0; i < n; i++) { const m = new THREE.Vector2(P.x + (i ? (Math.random() - 0.5) * 4 : 0), P.y + (i ? (Math.random() - 0.5) * 3 : 0)); st.marks.push(m); tg.disc(m.x, m.y, 1.4 * REACH, 1.0 - rage * 0.2); } return; }
     st.phase = 'orbs'; st.mt = 0;
   }
   function update(dt, t) {
@@ -453,20 +454,20 @@ export function createRoot(ctx) {
       if (st.mt > 1.6 - rage) attack(rage);
       summonT -= dt; if (summonT <= 0) { summonT = 16 - st.stage * 3; ctx.summon(st.stage); }
     } else if (st.phase === 'slam') {
-      if (st.mt > 1.0 - rage * 0.2 && !st.did) { st.did = 1; for (const m of st.marks) { if (Math.hypot(P.x - m.x, P.y - m.y) < 1.4) { ctx.hurt(dmg); break; } } ctx.shake(0.5); sfx('wall'); for (const m of st.marks) ctx.spark(new THREE.Vector3(m.x, 0.3, m.y), 16, 'smoke'); }
+      if (st.mt > 1.0 - rage * 0.2 && !st.did) { st.did = 1; for (const m of st.marks) { if (Math.hypot(P.x - m.x, P.y - m.y) < 1.4 * REACH) { ctx.hurt(dmg); break; } } ctx.shake(0.5); sfx('wall'); for (const m of st.marks) ctx.spark(new THREE.Vector3(m.x, 0.3, m.y), 16, 'smoke'); }
       if (st.mt > 1.6) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
     } else if (st.phase === 'orbs') {
       const n = st.stage === 2 ? 14 : st.stage === 1 ? 10 : 6;
-      if (st.mt > 0.4 && !st.did) { st.did = 1; const a0 = t; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; sh.fire(pos.x, pos.y, Math.cos(a) * 4.2, Math.sin(a) * 4.2, { color: st.stage === 2 ? 0xff7a2a : 0x9a4ad8, dmg: dmg - 1, y: 1.0, life: 4 }); } sfx('swing'); }
-      if (st.stage && st.mt > 1.0 && st.did === 1) { st.did = 2; const d = new THREE.Vector2(P.x - pos.x, P.y - pos.y).normalize(); sh.fire(pos.x, pos.y, d.x * 7, d.y * 7, { color: 0xff3a5a, dmg, y: 1.0, size: 0.26 }); }
+      if (st.mt > 0.4 && !st.did) { st.did = 1; const a0 = t; for (let i = 0; i < n; i++) { const a = a0 + (i / n) * Math.PI * 2; sh.fire(pos.x, pos.y, Math.cos(a) * 4.2, Math.sin(a) * 4.2, { color: st.stage === 2 ? 0xff7a2a : 0x9a4ad8, dmg: dmg - 1, y: 1.0, life: 4 * REACH, r: 0.35 * REACH, size: 0.18 * REACH }); } sfx('swing'); }
+      if (st.stage && st.mt > 1.0 && st.did === 1) { st.did = 2; const d = new THREE.Vector2(P.x - pos.x, P.y - pos.y).normalize(); sh.fire(pos.x, pos.y, d.x * 7, d.y * 7, { color: 0xff3a5a, dmg, y: 1.0, size: 0.26 * REACH, r: 0.35 * REACH, life: 3 * REACH }); }
       if (st.mt > 1.6) { st.did = 0; st.phase = 'idle'; st.mt = 0; }
     } else if (st.phase === 'beam') { // a sweeping line of black fire (final form only)
-      if (!beam) { beam = tg.line(pos.x, pos.y, beamAng, 12, 1.0, 0.9); }
+      if (!beam) { beam = tg.line(pos.x, pos.y, beamAng, 12 * REACH, 1.0 * REACH, 0.9); }
       if (st.mt > 0.9) {
         beamAng += dt * 1.4; beam.m.rotation.y = beamAng; beam.t = beam.dur; beam.m.material.opacity = 0.85;
         const rel = new THREE.Vector2(P.x - pos.x, P.y - pos.y), dir = new THREE.Vector2(Math.sin(beamAng), Math.cos(beamAng));
         const along = rel.dot(dir), side = Math.abs(rel.x * dir.y - rel.y * dir.x);
-        if (along > 0 && along < 12 && side < 0.6) ctx.hurt(dmg);
+        if (along > 0 && along < 12 * REACH && side < 0.6 * REACH) ctx.hurt(dmg);
       }
       if (st.mt > 3.2) { st.phase = 'idle'; st.mt = 0; beam = null; tg.clear(); }
     } else if (st.phase === 'fake') { // 쓰러진 척: it sinks, the music fades, then…

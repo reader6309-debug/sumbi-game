@@ -364,8 +364,9 @@ const combat = createCombat({
   under: () => !!sea?.active(), diveDown: () => { if (!sea) return false; if (sea.active()) { sea.exit(); return true; } if (sea.canDive(player.tx, player.ty)) { sea.enter(); return true; } return false; },
   tough: VILLAGE || INTRO ? null : { // 던전일수록 질기고, 신당의 힘을 되찾을수록(이야기가 갈수록) 세상의 검은 숨도 세진다
     // 난이도 곡선: 네 힘을 찾기 전에는 쉬움~보통(잘 피하면 평이하게), 힘을 되찾을수록 · 엔딩에 가까울수록 단단하고 아프게
-    get hp() { const n = powerN(); return (CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0); },
-    get dmg() { const n = powerN(); return (CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0); },
+    // 우도의 근원을 쓰러뜨린 뒤의 섬: 남은 잡귀들은 두 배로 질기고 두 배로 아프다
+    get hp() { const n = powerN(); return ((CAVE ? 1.0 : NEWAREA ? 1.2 : 0.8) + n * 0.17 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? 2 : 1); },
+    get dmg() { const n = powerN(); return ((CAVE ? 0.95 : 0.85) + n * 0.12 + (n >= 4 ? 0.15 : 0)) * (saved.finalDone ? 2 : 1); },
   },
   scene, map, world, player, W, H, saved: INTRO ? { skills: ['heom'], hpMax: 6, hp: 6 } : saved, params, waterFoes: INTRO, bag, hud, DIRS, toast, say,
   mods: weather.W.mods, gear: () => mergeFx(closet.fx(), economy.fx()), onKill: (kind) => { economy.onKill(kind); dex.found('foe', kind); stats.add('kills', kind); }, onSwing: () => { stats.inc('swings'); economy.wear('weapon'); }, onSkill: (id) => stats.add('skills', id), onForage: (k) => stats.add('picks', k), onHurt: (n) => { stats.inc('hurt', n); economy.wear('armor', n); }, onBat: () => dex.found('foe', 'bat'), ridingCow: () => !!riding?.cow, enemySpots: enemySpots(), fireShrine: CAVE ? [46, 26] : null, batRoosts: CAVE ? [[30, 25, 5], [35, 24, 6], [39, 25, 4]] : null, trailPts: map.trailPts,
@@ -509,7 +510,7 @@ const BOSSDEF = {
 const BD = BOSSDEF[MAPNAME];
 // On the island each boss lives at its own place; it is made when you come near, and only the one you are near takes turns.
 // 난이도 곡선: 앞의 네 신당 보스는 체력은 많아도 잘 피하면 평이하게 깰 수 있게, 뒤로 갈수록 세게
-const BOSS_BLOW = { snake: 0.6, bird: 0.65, giant: 0.75, wind: 0.8, final: 1 };
+const BOSS_BLOW = { snake: 0.6, bird: 0.65, giant: 0.75, wind: 0.8, final: 2 }; // 우도의 근원: 두 배로 아프게
 function powerN() { let sk; try { sk = combat.st.skills; } catch (e) { sk = saved.skills ?? []; } return sk.filter((k) => MAIN_SKILLS.includes(k)).length; } // how many of the four powers are back
 function bossPower() { return 0.85 + powerN() * 0.12; } // a boss fought later (with more powers back) is sturdier and hits harder
 function bossBlow(key, n) { const m = n * (BOSS_BLOW[key] ?? 1) * bossPower(); return Math.max(1, Math.floor(m) + (Math.random() < m % 1 ? 1 : 0)); }
@@ -1616,7 +1617,7 @@ const ZB = (name) => DIST(name)?.zones?.boss; // a boss's arena on the island
 function caveGoal() { const e = map.exits.find((x) => x.to === 'cave'); return e ? { x: e.tiles[0][0] + 0.5, y: e.tiles[0][1] + 0.5, label: '김녕사굴 입구', todo: '김녕 들녘의 굴 입구로 들어가자 · 굴 가장 깊은 곳에 큰 뱀이 있다' } : null; }
 function questList() {
   const D = shrineDone(), B = !!saved.bossDone, mainDone = MAIN_SKILLS.every(skillOf);
-  const lookoutDone = bag.dex?.places?.lookout === 2;
+  const lookoutDone = bag.dex?.places?.lookout === 2 || !!bag.lookoutHit;
   const q = [
     { id: 'sum1', main: true, title: '할망의 숨결', area: 'village', est: 2, where: '할망 집 마당 (마을 서쪽)', how: ['할망 집 마당으로 간다', '푸르게 빛나는 숨결 바로 옆에서 E'], done: !!(saved.sum1 || (HAS_VILLAGE && sumTaken)),
       target: () => ({ x: sum.position.x, y: sum.position.z, label: '할망 집 · 숨결', todo: '할망 집 마당에서 빛나는 할망의 숨결을 줍자 (E)' }) },
@@ -1665,6 +1666,9 @@ function questList() {
       target: () => { const c = life.nearestCache(); return c ? { x: c.x + 0.5, y: c.y + 0.5, label: `${c.name} 꼭대기`, todo: '꼭대기의 보따리를 풀자 (E)' } : null; } }] : []),
     { id: 'final', title: '우도 · 검은 숨의 근원', area: 'final', est: 25, where: '성산 앞바다 건너 우도 · 분화구',
       how: ['성산 앞바다를 헤엄쳐 우도로 건너간다 (자맥질)', '섬의 갈라진 땅은 방패연(C)으로 건넌다', '분화구의 검은 숨의 근원: 세 번 모습을 바꾸는 마지막 보스', '아주 세다 · 숨결을 모아 체력을 키우고, 장터의 가장 좋은 무기·갑옷, 몸국·전복죽·액막이 부적을 챙기자'],
+      main: mainDone, boss: true, // once the four gods are woken this is the story: listed first, in red, with its warning
+      aura: mainDone ? '알 수 없는 검은 기운이 느껴진다… 섬의 숨을 모두 삼킨 큰 것이 우도 분화구에서 기다린다. 네 신의 힘을 얻은 지금, 그것과 맞설 차례다.'
+        : '알 수 없는 검은 기운이 바다 건너에서 느껴진다… 네 신당의 힘을 모두 모으면 그곳으로 가는 길이 보일 것이다.',
       done: !!saved.finalDone, locked: mainDone ? null : `네 신당의 힘이 모두 필요하다 (${MAIN_SKILLS.filter(skillOf).length}/4)`,
       progress: `숨결 ${bag.sum ?? 0} / 40 · 체력 ${combat.st.hpMax / 2}칸 · 무기: ${economy.gearName?.() ?? ''}`,
       target: () => ISLAND && ZB('final') ? { x: ZB('final').x, y: ZB('final').y, label: '우도 분화구', todo: '성산 앞바다를 헤엄쳐 우도로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'final' ? { x: map.zones.boss.x, y: map.zones.boss.y, label: '분화구', todo: '갈라진 땅은 방패연(C)으로 · 분화구의 검은 숨의 근원' } : MAPNAME === 'village' ? { x: 26, y: 3.5, label: '북쪽 바다', todo: '마을 북쪽 바다로 헤엄쳐 나가자' } : null },
@@ -1785,7 +1789,9 @@ function updateQuest(t, dt = 1 / 60) {
     const fresh = !questKey.startsWith(`${g.label}|`);
     questKey = key;
     const mq = mainQuest();
-    questEl.innerHTML = `<small>${mq && !mq.locked ? '이야기 · ' + mq.title : '추적 중 · J'}</small><b>${g.todo ?? g.label}</b><span><i>${arrow}</i>${g.label} · ${d < 2 ? '바로 여기' : `${d}걸음`}</span>`;
+    const bossOn = mq ? !!(mq.boss && !mq.locked) : !!questList().find((q) => q.id === bag.track)?.boss;
+    questEl.classList.toggle('boss', !!bossOn);
+    questEl.innerHTML = `<small>${bossOn ? '⚠ 보스 · 알 수 없는 기운 · ' + (mq?.title ?? '') : mq && !mq.locked ? '이야기 · ' + mq.title : '추적 중 · J'}</small><b>${g.todo ?? g.label}</b><span><i>${arrow}</i>${g.label} · ${d < 2 ? '바로 여기' : `${d}걸음`}</span>`;
     if (fresh) {
       questEl.classList.remove('pop'); void questEl.offsetWidth; questEl.classList.add('pop');
       if (!INTRO && updateQuest.seen) { sfx('chime'); toast(`목적지 · ${g.label}`, `${g.todo ?? ''} · 빛기둥과 빛 발자국을 따라가자`); }
@@ -1902,10 +1908,12 @@ function loop() {
   }
   for (const it of items) if (!it.taken) { const k = 0.5 + 0.5 * Math.sin(t * 3 + it.ph); it.glint.scale.setScalar(0.5 + k * 0.7); it.glint.material.opacity = 0.35 + k * 0.65; it.glint.position.y = 0.45 + k * 0.15; }
   // 오름 전망대: reaching the summit draws the whole area onto the map
-  if (map.lookout && !mapui.isFull() && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && mapui.revealAll(map.lookout[0], map.lookout[1])) {
+  // (on the island the map is drawn from the start, so reaching the top must not wait for a map to unroll — it counts by itself)
+  if (map.lookout && !bag.lookoutHit && bag.dex?.places?.lookout !== 2 && Math.hypot(player.tx - map.lookout[0], player.ty - map.lookout[1]) < 2.5 && !cine.busy()) {
+    bag.lookoutHit = 1; const drew = mapui.revealAll(map.lookout[0], map.lookout[1]);
     dex.found('places', 'lookout');
     if (!bag.lookoutSum) { bag.lookoutSum = 1; bag.sum = (bag.sum ?? 0) + 1; hud(); }
-    cine.areaTitle('오름 정상', '들녘이 먹물 번지듯 지도에 새겨졌다 · M 지도', 3.6);
+    cine.areaTitle('오름 정상', drew ? '들녘이 먹물 번지듯 지도에 새겨졌다 · M 지도' : '들녘이 한눈에 내려다보인다 · 숨결 한 줌', 3.6);
     if (closet.give('acc', 'pinwheel')) setTimeout(() => cine.fanfare({ icon: 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M8 8L8 1L13 4Z" fill="%23c8283a"/><path d="M8 8L15 8L12 13Z" fill="%232a5aa8"/><path d="M8 8L8 15L3 12Z" fill="%23f2c33a"/><path d="M8 8L1 8L4 3Z" fill="%233a9a5a"/></svg>'), kicker: '전설 장신구', title: '영등할망의 바람개비', desc: '바람의 여신이 남긴 바람개비 · 걸음 +15% · 세 번 휘두를 때마다 바람 칼날' }), 4200);
   }
   for (const n of npcs) n.actor.update(dt, t, talkingTo === n ? 1 : 0);

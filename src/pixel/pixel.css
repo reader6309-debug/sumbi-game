@@ -559,3 +559,15 @@ body:has(#region:not(.hide)) #weather { top: 326px; }
 #arms em { position: absolute; right: 2px; top: -17px; font: 10px 'Galmuri9'; color: #fff; text-shadow: 0 1px 2px #000; font-style: normal; }
 .gr { font: 700 10px 'Galmuri9'; font-style: normal; margin-right: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 3px; }
 body.cinema #arms, body.titling #arms { display: none !important; }
+
+/* 큰 것 (boss) quest: red, a horned mask, an i that warns */
+#qlog ul li.boss span { color: #b51616; font-weight: 700; }
+#qlog ul li.boss { background: rgba(181,22,22,.07); }
+#qlog ul li.boss.on { background: #f6cfc0; box-shadow: inset 0 0 0 2px #b51616; }
+#qlog ul li.boss.main span::before { background: #b51616; content: '보스'; }
+#qlog .bossmark { vertical-align: -3px; filter: drop-shadow(0 0 3px rgba(200,30,30,.55)); }
+#qlog b.info { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 4px; border-radius: 50%; background: #b51616; color: #fff; font: 700 10px/1 Georgia, serif; font-style: italic; vertical-align: 1px; }
+#qlog .detail .aura { margin: 4px 0 8px; padding: 7px 9px; border-radius: 6px; background: #3a0c0c; color: #ffd9c8; box-shadow: inset 0 0 0 1px #b51616, 0 0 10px rgba(181,22,22,.35); }
+#qlog .detail .aura b.info { margin: 0 4px 0 0; background: #ff5a4a; }
+#quest.boss { border-color: #b51616; box-shadow: 0 0 0 2px rgba(181,22,22,.35), 0 0 16px rgba(181,22,22,.35); }
+#quest.boss small { color: #c01818; font-weight: 700; }

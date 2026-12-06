@@ -2,6 +2,8 @@
 // only follows the quest you choose to track — wandering stays free.
 import { sfx } from './audio.js';
 import { pic } from './uiskin.js';
+// 큰 것 (boss) mark: a horned red mask
+const BOSS = '<svg class="bossmark" viewBox="0 0 16 16" width="16" height="16"><path d="M1.5 1.5l3.2 4h6.6l3.2-4v6.2c0 3.9-2.9 6.8-6.5 6.8S1.5 11.6 1.5 7.7z" fill="#b51616"/><path d="M4.2 7.4l2.6 1.2M11.8 7.4l-2.6 1.2" stroke="#ffe9a8" stroke-width="1.5"/><path d="M5.4 11.2h5.2" stroke="#2a0606" stroke-width="1.3"/></svg>';
 
 export function createQuestLog(ctx) {
   const el = document.createElement('div'); el.id = 'qlog'; el.className = 'hide'; document.body.appendChild(el);
@@ -13,7 +15,7 @@ export function createQuestLog(ctx) {
   function measure() { far = new Map(); for (const q of ctx.list()) if (!q.done && !q.locked) { const d = ctx.dist?.(q); if (d != null && isFinite(d)) far.set(q.id, d); } }
   function sorted() {
     const all = ctx.list();
-    const rank = (q) => (q.done ? 3e6 : q.locked ? 2e6 : 0) + (far.has(q.id) ? far.get(q.id) : 1e6 + q.est); // nearest first; a task with no one place goes after them
+    const rank = (q) => (q.boss && !q.done && !q.locked ? -1 : 0) + (q.done ? 3e6 : q.locked ? 2e6 : 0) + (q.boss && !q.done && !q.locked ? 0 : far.has(q.id) ? far.get(q.id) : 1e6 + q.est); // the boss once it's open, then nearest first
     return all.sort((a, b) => rank(a) - rank(b));
   }
   function render() {
@@ -21,10 +23,11 @@ export function createQuestLog(ctx) {
     const cur = L[row], tracked = ctx.tracked();
     const todo = L.filter((q) => !q.done && !q.locked).length;
     el.innerHTML = `<b>퀘스트</b><span class="pct">할 수 있는 일 ${todo}개 · 가까운 순</span>
-      <div class="cols"><ul>${L.map((q, i) => `<li class="${i === row ? 'on' : ''} ${q.done ? 'done' : q.locked ? 'locked' : ''} ${q.main && !q.done ? 'main' : ''}">
-        <i>${pic(q.done ? 'done' : q.locked ? 'closed' : q.id === tracked ? 'track' : 'todo')}</i><span>${q.title}</span><em>${q.done ? '완료' : q.locked ? '잠김' : (far.has(q.id) ? (far.get(q.id) < 3 ? '바로 여기' : `${far.get(q.id).toLocaleString()}걸음`) : `${AREA[q.area] ?? ''} · 약 ${q.est}분`)}</em></li>`).join('')}</ul>
+      <div class="cols"><ul>${L.map((q, i) => `<li class="${i === row ? 'on' : ''} ${q.done ? 'done' : q.locked ? 'locked' : ''} ${q.main && !q.done ? 'main' : ''} ${q.boss && !q.done ? 'boss' : ''}">
+        <i>${q.boss && !q.done ? BOSS : pic(q.done ? 'done' : q.locked ? 'closed' : q.id === tracked ? 'track' : 'todo')}</i><span>${q.title}${q.boss && !q.done ? ' <b class="info">i</b>' : ''}</span><em>${q.done ? '완료' : q.locked ? '잠김' : (far.has(q.id) ? (far.get(q.id) < 3 ? '바로 여기' : `${far.get(q.id).toLocaleString()}걸음`) : `${AREA[q.area] ?? ''} · 약 ${q.est}분`)}</em></li>`).join('')}</ul>
       <div class="detail">${cur ? `<h4>${cur.title}</h4>
         <p class="where">${pic('pin')} ${AREA[cur.area] ?? ''} · ${cur.where}</p>
+        ${cur.aura && !cur.done ? `<p class="aura"><b class="info">i</b> ${cur.aura}</p>` : ''}
         ${cur.locked ? `<p class="lock">${pic('closed')} ${cur.locked}</p>` : ''}
         <ol>${cur.how.map((h) => `<li>${h}</li>`).join('')}</ol>
         ${cur.progress ? `<p class="prog">${cur.progress}</p>` : ''}
