@@ -13,7 +13,6 @@ installSkin();
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { N8AOPass } from 'n8ao';
 import { createSky } from '../game/sky.js';
 import { buildMap, buildOreumMap, W, H, T, WATER, shoreRow, setDims } from './map.js';
@@ -66,11 +65,13 @@ const AREA_KO = { village: '바닷가 마을', oreum: '오름 들녘', cave: '�
 const MAIN_SKILLS = ['bulssi', 'heom', 'dodam', 'yeon'];
 
 // ---------------- renderer
-const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: STILL });
+const ECO0 = (() => { try { return localStorage.getItem('sumbi_gfx') !== 'high'; } catch (e) { return true; } })();
+// low-power: on a Mac with two graphics chips this keeps the game on the frugal one; the screen buffer needs no stencil
+const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: ECO0 ? 'low-power' : 'high-performance', preserveDrawingBuffer: STILL });
 // 화질: 절전 (기본 — 노트북이 뜨거워지지 않고 배터리가 오래 가게) / 고화질. 설정 창에서 바꾼다.
 //  절전: 화면 한 점에 한 픽셀 · 그림자는 두 프레임에 한 번 · AO 가볍게 · 가만히 서 있으면 초당 30
 //  고화질: 레티나 1.5배 · 그림자 매 프레임 · AO 보통 · 언제나 60
-let gfxEco = (() => { try { return localStorage.getItem('sumbi_gfx') !== 'high'; } catch (e) { return true; } })();
+let gfxEco = ECO0;
 let PR_MAX = Math.min(devicePixelRatio, gfxEco ? 1 : 1.5);
 renderer.setPixelRatio(PR_MAX);
 renderer.setSize(innerWidth, innerHeight);
@@ -1428,6 +1429,10 @@ const grade = new ShaderPass({
       float fib = vn(vUv * vec2(uAspect, 1.0) * 380.0) * 0.6 + vn(vUv * vec2(uAspect * 40.0, 900.0)) * 0.4;
       c.rgb *= 0.985 + fib * 0.03;
       gl_FragColor = c;
+      // the last pass draws straight to the screen: tone mapping and sRGB here, so there is no separate output pass
+      // (one whole-screen read and write less, every frame)
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`,
 });
 composer.addPass(grade);
@@ -1438,7 +1443,7 @@ const story = createStory({ scene, cut, player, grade, inWater: () => WATER(map.
   gameplayShot: () => { const g = camGoal(); return { pos: g.clone().add(CAM).toArray(), look: g.toArray() }; },
   summit: map.summit, ground: map.open ? (x, z) => map.surface(x, z) : null, holdFog: (v) => { fogHold = v; if (v) { scene.fog.near = v[0]; scene.fog.far = v[1]; holdFar ??= camera.far; camera.far = Math.max(camera.far, v[1] + 200); } else if (holdFar) { camera.far = holdFar; holdFar = null; } camera.updateProjectionMatrix(); } });
 let holdFar = null;
-composer.addPass(new OutputPass());
+// (no OutputPass: the 숨결 filter above finishes the picture itself)
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
@@ -1457,7 +1462,7 @@ function setGfx(eco) {
 }
 function adaptQuality(rawDt) {
   if (STILL || LOGIC || document.hidden || window.__noAdapt) return;
-  if (menuUp() || !document.hasFocus() || performance.now() - lastInput > 30000) { perf.t = 0; perf.n = 0; return; } // slowed on purpose: not a slow machine
+  if (capFps < 55 || menuUp() || !document.hasFocus() || performance.now() - lastInput > 30000) { perf.t = 0; perf.n = 0; return; } // held back on purpose (battery, standing still, a menu): not a slow machine
   perf.t += rawDt; perf.n++;
   if (perf.t < 2) return;
   const fps = perf.n / perf.t; perf.t = 0; perf.n = 0;
@@ -1813,7 +1818,37 @@ function dexWatch(dt) {
 let mystGoal = 0;
 const mystSpots = [...(map.places ?? []).filter((p) => /당|굴|폭포|백록담/.test(p.name ?? '')).map((p) => p.xy ?? [p.x, p.y]).filter((q) => q && q[0] != null)];
 // 60 frames a second at most (a 120 Hz screen would otherwise draw every frame twice for nothing), 30 while a full menu covers the game
+// ---- 빛 모음 (light pool): every lantern, glowing 보따리, 숨빛 and torch in the world is a point light, and a forward renderer
+// pays for every one of them on every pixel of every lit surface — ~20 at once, most of them far off or not even lit.
+// Instead the world's lights only describe themselves (they sit on a layer no camera draws), and a fixed handful of real
+// lights is moved each frame to the ones that matter for this view. Same glow where you are looking, a fraction of the cost,
+// and the light count never changes (so no shader ever has to be rebuilt mid-game).
+const POOL_K = 6, LIGHT_LAYER = 31;
+const lightPool = Array.from({ length: POOL_K }, () => { const l = new THREE.PointLight(0xffffff, 0, 1, 2); l.userData.pool = true; scene.add(l); return l; });
+const _lp = new THREE.Vector3(), _lc = [];
+function updateLightPool() {
+  const fx = player.group.position.x, fz = player.group.position.z - 3; // the middle of the view (a little ahead of you)
+  _lc.length = 0;
+  scene.traverseVisible((o) => {
+    if (!o.isPointLight || o.userData.pool) return;
+    if (o.layers.mask !== 1 << LIGHT_LAYER) o.layers.set(LIGHT_LAYER);
+    if (o.intensity <= 0.002) return;
+    o.getWorldPosition(_lp);
+    const reach = o.distance || 12, d = Math.max(0, Math.hypot(_lp.x - fx, _lp.z - fz) - reach);
+    if (d > 30) return; // its light falls nowhere on screen
+    _lc.push({ o, x: _lp.x, y: _lp.y, z: _lp.z, s: o.intensity / (1 + d * d * 0.03) });
+  });
+  _lc.sort((a, b) => b.s - a.s);
+  for (let i = 0; i < POOL_K; i++) {
+    const P = lightPool[i], c = _lc[i];
+    if (!c) { P.intensity = 0; continue; }
+    P.position.set(c.x, c.y, c.z); P.color.copy(c.o.color); P.intensity = c.o.intensity; P.distance = c.o.distance; P.decay = c.o.decay;
+  }
+}
 setSkipGate(() => TITLE || INTRO || ENDING || !!cut?.active() || cine.busy() || !!document.querySelector('#prologue, #credits'));
+// on battery (the browser can tell: Chrome's Battery API) 절전 spends even less
+let unplugged = false, capFps = 60;
+navigator.getBattery?.().then((b) => { const f = () => { unplugged = !b.charging; }; f(); b.addEventListener('chargingchange', f); }).catch(() => {});
 let nextFrame = 0, lastInput = performance.now(), lastMove = 0, lastPX = 0, lastPY = 0;
 const fightNear = () => (boss && boss.st.started && boss.st.phase !== 'free') || combat.enemies.some((e) => !e.dying && Math.abs(e.x - player.fx) + Math.abs(e.y - player.fy) < 16);
 for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
@@ -1826,7 +1861,13 @@ function loop() {
     const idle = now - lastInput > 30000 && !cut?.active() && !cine.busy();
     // 절전: standing still with nothing happening round you — the sea and grass still move, just 30 times a second
     const calm = gfxEco && now - lastInput > 1200 && now - lastMove > 1200 && !cut?.active() && !cine.busy() && !dq && !fightNear();
-    const step = !document.hasFocus() ? 1000 / 15 : menuUp() || idle || calm ? 1000 / 30 : 1000 / 60;
+    // frames per second: 절전 on battery 30 (20 standing still) · 절전 plugged in 60 (30 still) · 고화질 60 · menus and a window
+    // in the background less still. A frame not drawn is the only frame that costs nothing.
+    const fps = !document.hasFocus() ? (unplugged ? 10 : 15)
+      : menuUp() || idle ? (unplugged && gfxEco ? 15 : 30)
+      : gfxEco && unplugged ? (calm ? 20 : 30)
+      : calm ? 30 : 60;
+    const step = 1000 / fps; capFps = fps;
     nextFrame = Math.max(nextFrame + step, now + step * 0.5);
     if (nextFrame > now + step * 1.5) nextFrame = now + step;
   }
@@ -1942,6 +1983,7 @@ function loop() {
   const P1 = performance.now();
   if (gfxEco && frames % 2 === 0) renderer.shadowMap.needsUpdate = true; // 절전: the sun's shadows drawn every other frame
   if (Math.abs(player.fx - lastPX) + Math.abs(player.fy - lastPY) > 0.0005) { lastMove = performance.now(); lastPX = player.fx; lastPY = player.fy; }
+  updateLightPool();
   if (!LOGIC || frames % 120 === 0) composer.render();
   if (window.__prof) { const q = window.__prof, P2 = performance.now(); q.n++; q.js += P1 - P0; q.gl += P2 - P1; q.calls += renderer.info.render.calls; q.tris += renderer.info.render.triangles; }
   frames++;

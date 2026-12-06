@@ -77,15 +77,19 @@ function bed(kind) {
   if (kind === 'wind') { flt.type = 'bandpass'; flt.frequency.value = 500; flt.Q.value = 0.8; lfo.frequency.value = 0.07; lg.gain.value = 260; lfo.connect(lg).connect(flt.frequency); }
   if (kind === 'cave') { flt.type = 'lowpass'; flt.frequency.value = 160; lfo.frequency.value = 0.05; lg.gain.value = 40; lfo.connect(lg).connect(flt.frequency); }
   src.connect(flt).connect(g).connect(ambBus); src.start(); lfo.start();
+  g.stopAll = () => { src.stop(); lfo.stop(); src.disconnect(); lfo.disconnect(); flt.disconnect(); g.disconnect(); };
   return g;
 }
 let dripT = 0, birdT = 3;
+const quiet = {}; // seconds each bed has sat silent: a silent bed is stopped (no noise generator running for nothing), and started again when wanted
 export function ambience(kind, dt, windLevel = 0) {
   if (!ctx) return;
   for (const k of ['sea', 'wind', 'cave']) {
-    if (!amb[k]) amb[k] = bed(k);
     const want = k === 'wind' ? Math.max(kind === 'wind' ? 0.35 : 0, windLevel * 0.5) : k === kind ? (k === 'sea' ? 0.55 : 0.6) : 0;
+    if (!amb[k]) { if (want <= 0.001) continue; amb[k] = bed(k); }
     amb[k].gain.value += (want - amb[k].gain.value) * Math.min(1, dt * 1.5);
+    quiet[k] = want <= 0.001 && amb[k].gain.value < 0.002 ? (quiet[k] ?? 0) + dt : 0;
+    if (quiet[k] > 4) { try { amb[k].stopAll(); } catch (e) { /* already gone */ } amb[k] = null; quiet[k] = 0; }
   }
   if (kind === 'cave') { dripT -= dt; if (dripT <= 0) { dripT = 0.8 + Math.random() * 2.5; tone(1400 + Math.random() * 900, 0.12, { f2: 600, gain: 0.05 * Math.random() + 0.03, bus: ambBus }); } }
   if (kind !== 'cave') { birdT -= dt; if (birdT <= 0) { birdT = 5 + Math.random() * 9; const f = 2400 + Math.random() * 800; for (let i = 0; i < 3; i++) tone(f + i * 120, 0.08, { gain: 0.025, at: i * 0.11, bus: ambBus }); } }
